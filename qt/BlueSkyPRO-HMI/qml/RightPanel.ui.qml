@@ -752,14 +752,17 @@ Item {
             x: 8; y: 38; width: parent.width - 16; spacing: 3
             visible: root.selectedOperationalTool === "" || root.selectedOperationalTool === "CHECKLIST"
 
-            Row {
+            Item {
                 visible: panelSettingsPopup.enabledTools.indexOf("Weather") >= 0
                          || root.weatherPilotAttentionRequired
                 width: parent.width; height: 23
-                spacing: 8
-                Text { id: weatherStatusLabel; width: parent.width * 0.42; text: "WEATHER"; color: root.weatherStreamConnected ? "#64FF00" : root.amber; font.family: "B612"; font.pixelSize: 11; verticalAlignment: Text.AlignVCenter }
-                Text { width: parent.width - weatherStatusLabel.width - parent.spacing; text: "NO DATA"; color: root.amber; font.family: "B612"; font.pixelSize: 10; font.bold: true; horizontalAlignment: Text.AlignRight; verticalAlignment: Text.AlignVCenter }
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.selectedOperationalTool = "WEATHER" }
+                Row {
+                    anchors.fill: parent
+                    spacing: 8
+                    Text { id: weatherStatusLabel; width: parent.width * 0.42; text: "WEATHER"; color: root.weatherStreamConnected ? "#64FF00" : root.amber; font.family: "B612"; font.pixelSize: 11; verticalAlignment: Text.AlignVCenter }
+                    Text { width: parent.width - weatherStatusLabel.width - parent.spacing; text: "NO DATA"; color: root.amber; font.family: "B612"; font.pixelSize: 10; font.bold: true; horizontalAlignment: Text.AlignRight; verticalAlignment: Text.AlignVCenter }
+                }
+                MouseArea { anchors.fill: parent; z: 1; cursorShape: Qt.PointingHandCursor; onClicked: root.selectedOperationalTool = "WEATHER" }
             }
             Row {
                 visible: panelSettingsPopup.enabledTools.indexOf("NOTAM") >= 0
