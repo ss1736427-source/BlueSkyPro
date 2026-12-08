@@ -62,6 +62,24 @@ bool samePoint(const GeoPoint &a, const GeoPoint &b) {
     return qAbs(a.lon-b.lon) < 1e-9 && qAbs(a.lat-b.lat) < 1e-9;
 }
 
+QJsonArray ringWithOrientation(QJsonArray ring, bool counterClockwise) {
+    if (ring.size() < 4) return {};
+    double twiceArea = 0.0;
+    for (int i = 0; i + 1 < ring.size(); ++i) {
+        GeoPoint a, b;
+        if (!toGeoPoint(ring.at(i), a) || !toGeoPoint(ring.at(i + 1), b)) return {};
+        twiceArea += a.lon * b.lat - b.lon * a.lat;
+    }
+    if (!qIsFinite(twiceArea) || qAbs(twiceArea) < 1e-12) return {};
+    if ((twiceArea > 0.0) != counterClockwise) {
+        QJsonArray reversed;
+        for (int i = ring.size() - 2; i >= 0; --i) reversed.append(ring.at(i));
+        reversed.append(reversed.first());
+        return reversed;
+    }
+    return ring;
+}
+
 QJsonArray closedValidRing(QJsonArray ring) {
     if (ring.size() < 3) return {};
     QJsonArray compact;
@@ -168,7 +186,8 @@ QJsonObject sanitiseRawAreaGeometry(const QJsonObject &geometry) {
         QJsonArray rings;
         for (int ringIndex = 0; ringIndex < sourceRings.size(); ++ringIndex) {
             const QJsonArray rawRing = sourceRings.at(ringIndex).toArray();
-            const QJsonArray ring=closedValidRing(rawRing);
+            const QJsonArray closedRing=closedValidRing(rawRing);
+            const QJsonArray ring=ringWithOrientation(closedRing, ringIndex == 0);
             if (ring.isEmpty()) {
                 return {};
             }
@@ -191,7 +210,11 @@ QJsonObject sanitiseRawAreaGeometry(const QJsonObject &geometry) {
             if (!pointInRing(innerPoint, outerRing)) { independentRings=true; break; }
         }
         if (independentRings) {
-            for (const QJsonValue &ringValue : rings) { QJsonArray polygon; polygon.append(ringValue); outputPolygons.append(polygon); }
+            for (const QJsonValue &ringValue : rings) {
+                QJsonArray polygon;
+                polygon.append(ringWithOrientation(ringValue.toArray(), true));
+                outputPolygons.append(polygon);
+            }
         } else {
             outputPolygons.append(rings);
         }

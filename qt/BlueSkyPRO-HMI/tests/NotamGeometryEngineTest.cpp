@@ -6,6 +6,7 @@
 #include <cassert>
 int main(int argc,char**argv){
  QCoreApplication app(argc,argv);
+ auto signedTwiceArea=[](const QJsonArray &ring){double area=0.0;for(int i=0;i+1<ring.size();++i){const auto a=ring.at(i).toArray(),b=ring.at(i+1).toArray();area+=a.at(0).toDouble()*b.at(1).toDouble()-b.at(0).toDouble()*a.at(1).toDouble();}return area;};
  QVariantMap p{{"id","V7637/26"},{"originalText","E)AIRSPACE CLSD WI AREA: 433650N0393600E-433539N0394029E-433438N0394038E-433338N0394213E-433020N0393900E-433650N0393600E\nF)GND\nG)6000M AGL"},{"lowerLimitRaw","GND"},{"upperLimitRaw","6000M AGL"}};
  auto a=NotamGeometryEngine::normalize(p);assert(a["geometryValidated"].toBool());assert(a["lowerDatum"].toString()=="AGL");assert(a["upperDatum"].toString()=="AGL");assert(qAbs(a["lowerMeters"].toDouble())<0.001);assert(qAbs(a["upperMeters"].toDouble()-6000.0)<0.001);auto g=QJsonDocument::fromJson(a["geometryJson"].toString().toUtf8()).object();assert(g["type"].toString()=="Polygon");assert(g["coordinates"].toArray().first().toArray().size()==6);
  assert(a["notamInterpretationVersion"].toInt()==1);
@@ -25,6 +26,7 @@ int main(int argc,char**argv){
  auto disjointGeometry=QJsonDocument::fromJson(disjointResult["geometryJson"].toString().toUtf8()).object();
  assert(disjointGeometry["type"].toString()=="MultiPolygon");
  assert(disjointGeometry["coordinates"].toArray().size()==2);
+ for(const auto &polygonValue:disjointGeometry["coordinates"].toArray())assert(signedTwiceArea(polygonValue.toArray().first().toArray())>0.0);
  QVariantMap bowTie{{"geometryJson",QStringLiteral(R"({"type":"Polygon","coordinates":[[[39.0,43.0],[40.0,44.0],[39.0,44.0],[40.0,43.0],[39.0,43.0]]]})")}};
  auto bowTieResult=NotamGeometryEngine::normalize(bowTie);
  assert(bowTieResult["geometryJson"].toString().isEmpty());
@@ -187,6 +189,8 @@ int main(int argc,char**argv){
  auto holeGeo=QJsonDocument::fromJson(holeResult["geometryJson"].toString().toUtf8()).object();
  assert(holeGeo["type"].toString()=="Polygon");
  assert(holeGeo["coordinates"].toArray().size()==2);
+ assert(signedTwiceArea(holeGeo["coordinates"].toArray().at(0).toArray())>0.0);
+ assert(signedTwiceArea(holeGeo["coordinates"].toArray().at(1).toArray())<0.0);
  assert(holeResult["planningComponents"].toList().size()==1);
  assert(holeResult["planningComponents"].toList().first().toMap()["interiorRingCount"].toInt()==1);
  QVariantMap bad{{"text","Informational NOTAM only"}};auto d=NotamGeometryEngine::normalize(bad);assert(!d["geometryValidated"].toBool());
