@@ -762,3 +762,25 @@ NO UNCONTROLLED BASELINE CHANGES
 ## 42. Status
 
 **DRAFT_FOR_AGREEMENT**
+
+<details>
+<summary>Уникальный текст исходной версии — не согласован с baseline</summary>
+
+Источник: <code>PROJECT_KNOWLEDGE_IMPORT/00_PROJECT/DOCUMENT_CONTROL_AND_BASELINE_PROCESS.md</code>; снимок GitHub-коммита <code>380657de</code>. Фрагменты сохранены для сверки и не меняют статус канонического текста.
+
+<b>Раздел источника:</b> 10. Document front matter
+<pre>
+а не выдуманное значение.
+</pre>
+
+<b>Раздел источника:</b> 12. Requirement creation rule
+<pre>
+а не создаётся второй requirement.
+</pre>
+
+<b>Раздел источника:</b> 25. Duplicate prevention
+<pre>
+а не создавать новый.
+</pre>
+
+</details>

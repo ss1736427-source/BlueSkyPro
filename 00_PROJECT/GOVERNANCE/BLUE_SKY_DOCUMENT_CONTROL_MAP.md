@@ -149,3 +149,22 @@ Archive
 ```
 
 The Master Document Index is the authoritative inventory of document identity and current path. The control map defines relationships and control responsibilities; it does not replace primary engineering records.
+
+<details>
+<summary>Уникальный текст исходной версии — не согласован с baseline</summary>
+
+Источник: <code>PROJECT_KNOWLEDGE_IMPORT/00_PROJECT/BLUE_SKY_DOCUMENT_CONTROL_MAP.md</code>; снимок GitHub-коммита <code>380657de</code>. Фрагменты сохранены для сверки и не меняют статус канонического текста.
+
+<b>Раздел источника:</b> Certification chain
+<pre>
+`SYSTEM ARCHITECTURE BASELINE`
+`SYSTEM DESIGN DESCRIPTION`
+`INTERFACE CONTROL DOCUMENT`
+</pre>
+
+<b>Раздел источника:</b> C2
+<pre>
+→ `ICD`
+</pre>
+
+</details>

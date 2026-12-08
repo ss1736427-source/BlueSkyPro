@@ -413,3 +413,15 @@ HAZARD LOG
 **DRAFT_FOR_AGREEMENT**
 
 Это первоначальный controlled hazard register. Окончательные risk levels, acceptance criteria и assurance levels устанавливаются после определения применимой certification basis и safety methodology.
+
+<details>
+<summary>Уникальный текст исходной версии — не согласован с baseline</summary>
+
+Источник: <code>PROJECT_KNOWLEDGE_IMPORT/00_PROJECT/HAZARD_LOG.md</code>; снимок GitHub-коммита <code>380657de</code>. Фрагменты сохранены для сверки и не меняют статус канонического текста.
+
+<b>Раздел источника:</b> 7. Risk assessment
+<pre>
+а не выдуманные численные значения.
+</pre>
+
+</details>

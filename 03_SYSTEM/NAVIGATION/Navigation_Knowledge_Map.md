@@ -581,3 +581,15 @@ NavigationState
 Не является окончательной спецификацией Navigation.
 
 Следующее действие — сравнение терминологии и структуры Navigation с первичным источником и внешним авторитетным источником, после чего GAP/CONFLICT records переводятся в согласованные решения.
+
+<details>
+<summary>Уникальный текст исходной версии — не согласован с baseline</summary>
+
+Источник: <code>PROJECT_KNOWLEDGE_IMPORT/00_PROJECT/Navigation_Knowledge_Map.md</code>; снимок GitHub-коммита <code>380657de</code>. Фрагменты сохранены для сверки и не меняют статус канонического текста.
+
+<b>Раздел источника:</b> 6.2 C2 / Communication
+<pre>
+а не просто UI-индикатором.
+</pre>
+
+</details>

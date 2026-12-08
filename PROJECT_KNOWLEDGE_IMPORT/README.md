@@ -21,3 +21,7 @@ Do not overwrite existing working documentation blindly. The source material is 
 
 
 
+
+## Duplicate source variants are reconciled
+
+When an imported note matched a controlled record by identity and title, text unique to the imported version was retained in a collapsed, explicitly unreconciled section of the controlled note. The redundant imported copy was removed from the active Obsidian tree. Earlier versions remain recoverable from Git history.

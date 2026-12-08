@@ -59,3 +59,41 @@ A zero result from a known-damage diagnostic means:
 **zero previously defined known damage**
 
 It does not mean that every spelling, punctuation, grammar, encoding or structural issue in every source has been independently reviewed.
+
+<details>
+<summary>Уникальный текст исходной версии — не согласован с baseline</summary>
+
+Источник: <code>PROJECT_KNOWLEDGE_IMPORT/00_PROJECT/PROJECT_KNOWLEDGE_BASE.md</code>; снимок GitHub-коммита <code>380657de</code>. Фрагменты сохранены для сверки и не меняют статус канонического текста.
+
+<b>Раздел источника:</b> Purpose
+<pre>
+This is the navigation and control layer for the project knowledge stored in Obsidian.
+The original source material is preserved separately in `01_SOURCE_MATERIAL/`.
+</pre>
+
+<b>Раздел источника:</b> How to use this base
+<pre>
+1. For a project question, first consult the relevant source material.
+4. Record confirmed project decisions in `DECISIONS.md`.
+7. Never treat absence of a finding in one diagnostic as proof that all grammar errors are absent.
+</pre>
+
+<b>Раздел источника:</b> Source preservation
+<pre>
+All 98 uploaded source files available in this conversation have been copied into `01_SOURCE_MATERIAL/` unchanged.
+The source archive includes text files, DOCX documents, PDFs and PNG images. Binary source formats remain in their original formats so that no information is lost through conversion.
+</pre>
+
+<b>Раздел источника:</b> Known named source groups
+<pre>
+The inventory explicitly contains:
+The remaining `Вставленный текст...` files are preserved as separate chronological source materials and must not be merged blindly.
+</pre>
+
+<b>Раздел источника:</b> Important distinction
+<pre>
+A zero result from the known-damage diagnostic means:
+It does not mean that every spelling, punctuation or grammar issue in every source has been independently reviewed.
+</pre>
+
+</details>

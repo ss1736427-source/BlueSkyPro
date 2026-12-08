@@ -366,3 +366,24 @@ Baseline gate:
 authority → applicability → safety → architecture → verification → evidence → configuration.
 
 No certification claim is made by this integration.
+
+<details>
+<summary>Уникальный текст исходной версии — не согласован с baseline</summary>
+
+Источник: <code>PROJECT_KNOWLEDGE_IMPORT/00_PROJECT/VERIFICATION_EVIDENCE_INDEX.md</code>; снимок GitHub-коммита <code>380657de</code>. Фрагменты сохранены для сверки и не меняют статус канонического текста.
+
+<b>Раздел источника:</b> 5. Verification Case ID convention
+<pre>
+V-NAV-xxx    Navigation
+</pre>
+
+<b>Раздел источника:</b> 6. Initial verification index
+<pre>
+| EVD-006 | V-NAV-001 | CRB-NAV-001 | Test / Analysis | Verify Navigation State | PLANNED |
+| EVD-007 | V-NAV-002 | CRB-NAV-002 | Failure Test | Verify invalid/stale data handling | PLANNED |
+| EVD-008 | V-NAV-003 | CRB-NAV-003 | Analysis / Test | Verify reference frame | PLANNED |
+| EVD-009 | V-NAV-004 | CRB-NAV-004 | Analysis / Test | Verify Course/Heading/Track distinction | PLANNED |
+| EVD-010 | V-NAV-005 | CRB-NAV-005 | Simulation / Test | Verify navigation deviation | PLANNED |
+</pre>
+
+</details>

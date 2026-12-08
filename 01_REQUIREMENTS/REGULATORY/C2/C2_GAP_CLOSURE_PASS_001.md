@@ -109,3 +109,21 @@ KEEP / DERIVED / MERGE / GAP / CONFLICT
 ## 10. Status
 
 **CONTROLLED WORKING DRAFT — NOT BASELINED**
+
+<details>
+<summary>Уникальный текст исходной версии — не согласован с baseline</summary>
+
+Источник: <code>05_VERIFICATION/C2/C2_GAP_CLOSURE_PASS_001.md</code>; снимок GitHub-коммита <code>380657de</code>. Фрагменты сохранены для сверки и не меняют статус канонического текста.
+
+<b>Раздел источника:</b> 5. C2-REQ-003 — Quality Parameters
+<pre>
+**Disposition: PARTIAL / CONTROLLED BASIS IDENTIFIED; QUANTITATIVE BASIS HOLD.**
+`SYS-C2-003`, `C2-142-004/011/013/014`, `IF-C2-001` и `IV-C2-004` обеспечивают controlled qualitative basis, applicability gate, interface allocation и verification path для параметров качества C2. Произвольные численные значения не вводятся: quantitative baseline остаётся на hold до утверждения применимой operational/certification basis.
+</pre>
+
+<b>Раздел источника:</b> 9. Gate result
+<pre>
+`C2-REQ-003`, `C2-REQ-008` — не порождают новый SYS-REQ на текущем evidence level; для `C2-REQ-003` quantitative closure остаётся открытым.
+</pre>
+
+</details>

@@ -664,3 +664,15 @@ The C2 candidate IDs remain derived working allocations. Equivalent existing req
 No real test result is implied by this linkage. Execution and evidence remain pending until the real test stage.
 
 **Status: CONTROLLED WORKING DRAFT — C2 TRACEABILITY SYNCHRONIZED.**
+
+<details>
+<summary>Уникальный текст исходной версии — не согласован с baseline</summary>
+
+Источник: <code>PROJECT_KNOWLEDGE_IMPORT/00_PROJECT/MASTER_REQUIREMENTS_REGISTER.md</code>; снимок GitHub-коммита <code>380657de</code>. Фрагменты сохранены для сверки и не меняют статус канонического текста.
+
+<b>Раздел источника:</b> 23. Status
+<pre>
+## 23. Status
+</pre>
+
+</details>

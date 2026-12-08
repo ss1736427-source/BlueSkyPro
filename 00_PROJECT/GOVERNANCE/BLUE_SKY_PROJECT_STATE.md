@@ -413,3 +413,24 @@ The repository-wide audit does not promote draft or working records to certifica
 6. Не заменять нормативный источник учебными материалами.
 7. Не пересматривать approved decisions без документированного основания.
 8. При изменении baseline обновлять затронутые связанные документы и traceability.
+
+<details>
+<summary>Уникальный текст исходной версии — не согласован с baseline</summary>
+
+Источник: <code>PROJECT_KNOWLEDGE_IMPORT/00_PROJECT/BLUE_SKY_PROJECT_STATE.md</code>; снимок GitHub-коммита <code>380657de</code>. Фрагменты сохранены для сверки и не меняют статус канонического текста.
+
+<b>Раздел источника:</b> BLUE SKY — PROJECT STATE
+<pre>
+&gt; Дата состояния: 2026-09-02.
+</pre>
+
+<b>Раздел источника:</b> 12. Current Work Package
+<pre>
+## 12. Current Work Package
+**Текущий приоритет:**
+разобрать Приказ №142 по требованиям непосредственно к BlueSky и связать их с:
+`SRS → ICD → Safety → Verification Plan → RTM → Evidence`.
+Затем аналогично обработать применимые положения №140/№312/№367/№354.
+</pre>
+
+</details>
