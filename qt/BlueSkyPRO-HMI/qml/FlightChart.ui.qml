@@ -103,6 +103,8 @@ Item {
         notamSnapshotId: root.notamSnapshotId
         notamDataScope: root.notamDataScope
         selectedNotamId: root.selectedNotamId
+        leftPanelWidth: root.leftPanelWidth
+        rightPanelWidth: root.rightPanelWidth
         onUseLegacyMapRequested: root.useMapTilerWebGL = false
     }
 

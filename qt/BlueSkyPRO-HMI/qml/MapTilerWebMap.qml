@@ -413,8 +413,9 @@ Item {
         id: legacyMapButton
         z: 20
         anchors.left: parent.left
+        anchors.leftMargin: root.leftPanelWidth + 10
         anchors.top: parent.top
-        anchors.margins: 10
+        anchors.topMargin: 10
         text: "LEGACY MAP"
         onClicked: root.useLegacyMapRequested()
     }
