@@ -12,7 +12,7 @@ option(BLUESKY_ENABLE_ECCODES "Build the ecCodes GRIB2 weather decoder" OFF)
 
 # Bundle the pinned MapLibre GL JS runtime into the Qt resource system.
 # This removes the application's runtime dependency on a third-party CDN.
-set(MAPLIBRE_VERSION "5.12.0")
+set(MAPLIBRE_VERSION "5.24.1")
 set(MAPLIBRE_ARCHIVE "${CMAKE_CURRENT_BINARY_DIR}/maplibre-gl-${MAPLIBRE_VERSION}.tgz")
 set(MAPLIBRE_EXTRACT_DIR "${CMAKE_CURRENT_BINARY_DIR}/maplibre-npm")
 file(DOWNLOAD
