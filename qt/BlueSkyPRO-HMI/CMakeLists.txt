@@ -12,7 +12,7 @@ option(BLUESKY_ENABLE_ECCODES "Build the ecCodes GRIB2 weather decoder" OFF)
 
 # Bundle the pinned MapLibre GL JS runtime into the Qt resource system.
 # This removes the application's runtime dependency on a third-party CDN.
-set(MAPLIBRE_VERSION "5.24.1")
+set(MAPLIBRE_VERSION "6.21.0")
 set(MAPLIBRE_ARCHIVE "${CMAKE_CURRENT_BINARY_DIR}/maplibre-gl-${MAPLIBRE_VERSION}.tgz")
 set(MAPLIBRE_EXTRACT_DIR "${CMAKE_CURRENT_BINARY_DIR}/maplibre-npm")
 file(DOWNLOAD
@@ -27,12 +27,14 @@ if(NOT MAPLIBRE_DOWNLOAD_CODE EQUAL 0)
     message(FATAL_ERROR "Failed to download pinned MapLibre GL JS ${MAPLIBRE_VERSION}: ${MAPLIBRE_DOWNLOAD_MESSAGE}")
 endif()
 file(ARCHIVE_EXTRACT INPUT "${MAPLIBRE_ARCHIVE}" DESTINATION "${MAPLIBRE_EXTRACT_DIR}")
-set(MAPLIBRE_JS "${MAPLIBRE_EXTRACT_DIR}/package/dist/maplibre-gl.js")
+set(MAPLIBRE_JS "${MAPLIBRE_EXTRACT_DIR}/package/dist/maplibre-gl.mjs")
+set(MAPLIBRE_WORKER "${MAPLIBRE_EXTRACT_DIR}/package/dist/maplibre-gl-worker.mjs")
 set(MAPLIBRE_CSS "${MAPLIBRE_EXTRACT_DIR}/package/dist/maplibre-gl.css")
-if(NOT EXISTS "${MAPLIBRE_JS}" OR NOT EXISTS "${MAPLIBRE_CSS}")
-    message(FATAL_ERROR "Pinned MapLibre GL JS package is missing its dist JavaScript or CSS file")
+if(NOT EXISTS "${MAPLIBRE_JS}" OR NOT EXISTS "${MAPLIBRE_WORKER}" OR NOT EXISTS "${MAPLIBRE_CSS}")
+    message(FATAL_ERROR "Pinned MapLibre GL JS package is missing its dist JavaScript module, worker, or CSS file")
 endif()
-set_source_files_properties("${MAPLIBRE_JS}" PROPERTIES QT_RESOURCE_ALIAS "maplibre-gl.js")
+set_source_files_properties("${MAPLIBRE_JS}" PROPERTIES QT_RESOURCE_ALIAS "maplibre-gl.mjs")
+set_source_files_properties("${MAPLIBRE_WORKER}" PROPERTIES QT_RESOURCE_ALIAS "maplibre-gl-worker.mjs")
 set_source_files_properties("${MAPLIBRE_CSS}" PROPERTIES QT_RESOURCE_ALIAS "maplibre-gl.css")
 
 qt_standard_project_setup(REQUIRES 6.5)
@@ -141,6 +143,7 @@ qt_add_resources(appBlueSkyPRO maplibre_vendor
     PREFIX "/"
     FILES
         "${MAPLIBRE_JS}"
+        "${MAPLIBRE_WORKER}"
         "${MAPLIBRE_CSS}"
 )
 
