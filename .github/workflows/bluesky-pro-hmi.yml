@@ -154,7 +154,9 @@ jobs:
           if ($source -notmatch "let terrainOn=false;") {
             throw "3D terrain must default to OFF to match the UI control."
           }
-          if ($source -notmatch "notamData=\{type:'FeatureCollection',features:features\};updateNotamLegend") {
+          if ($source -notmatch "notamData=\{type:'FeatureCollection',features:features\};" -or
+              $source -notmatch "function applyNotams\(" -or
+              $source -notmatch "updateNotamLegend\(") {
             throw "NOTAM horizontal geometry must remain visible regardless of terrain toggle state."
           }
           if (-not $source.Contains("p.renderBaseMeters=p.verticalVolumeEligible?p.lowerMeters:null") -or
