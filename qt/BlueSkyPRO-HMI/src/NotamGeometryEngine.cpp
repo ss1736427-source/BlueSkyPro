@@ -2,9 +2,11 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMap>
 #include <QRegularExpression>
 #include <QSet>
 #include <QStringList>
+#include <QVariantList>
 #include <QVector>
 #include <QtMath>
 
@@ -41,6 +43,93 @@ bool alt(QString s,double &m,QString &datum) {
     m=u.captured(1).replace(',','.').toDouble()*(u.captured(2)=="FT"?0.3048:1.0);
     datum="UNSPECIFIED";
     return true;
+}
+QVariantMap activationSchedule(const QString &text) {
+    static const QRegularExpression itemD(QStringLiteral("(?:^|\\n)\\s*D\\)\\s*([^\\r\\n]+)"),
+                                         QRegularExpression::CaseInsensitiveOption);
+    const auto item = itemD.match(text);
+    if (!item.hasMatch()) {
+        return {{QStringLiteral("status"), QStringLiteral("UNRESTRICTED")},
+                {QStringLiteral("raw"), QString()},
+                {QStringLiteral("days"), QVariantList{0, 1, 2, 3, 4, 5, 6}},
+                {QStringLiteral("intervals"), QVariantList{{QVariantMap{
+                    {QStringLiteral("startMinute"), 0},
+                    {QStringLiteral("endMinute"), 1440}}}}}};
+    }
+
+    const QString raw = item.captured(1).trimmed().toUpper();
+    QVariantMap result{{QStringLiteral("status"), QStringLiteral("UNSUPPORTED")},
+                       {QStringLiteral("raw"), raw}};
+    static const QRegularExpression timeRange(QStringLiteral("(\\d{4})\\s*-\\s*(\\d{4})"));
+    const auto firstTime = timeRange.match(raw);
+    if (!firstTime.hasMatch()) return result;
+
+    QString dayText = raw.left(firstTime.capturedStart()).trimmed();
+    QVariantList days;
+    const QMap<QString, int> weekday{{QStringLiteral("MON"), 1}, {QStringLiteral("TUE"), 2},
+                                     {QStringLiteral("WED"), 3}, {QStringLiteral("THU"), 4},
+                                     {QStringLiteral("FRI"), 5}, {QStringLiteral("SAT"), 6},
+                                     {QStringLiteral("SUN"), 0}};
+    const bool daily = dayText.contains(QStringLiteral("DAILY"))
+        || dayText.contains(QStringLiteral("DLY"));
+    QString dayRemainder = dayText;
+    if (daily) {
+        dayRemainder.replace(QRegularExpression(QStringLiteral("\\b(?:DAILY|DLY)\\b")), QString());
+        for (int day = 0; day <= 6; ++day) days.push_back(day);
+        dayRemainder.remove(QRegularExpression(QStringLiteral("[\\s,;/&]+")));
+        if (!dayRemainder.isEmpty()) return result;
+    } else {
+        static const QRegularExpression dayRange(QStringLiteral("\\b(MON|TUE|WED|THU|FRI|SAT|SUN)(?:\\s*-\\s*(MON|TUE|WED|THU|FRI|SAT|SUN))?\\b"));
+        auto dayMatch = dayRange.globalMatch(dayText);
+        while (dayMatch.hasNext()) {
+            const auto match = dayMatch.next();
+            const int start = weekday.value(match.captured(1));
+            const int end = match.captured(2).isEmpty() ? start : weekday.value(match.captured(2));
+            int current = start;
+            for (int count = 0; count < 7; ++count) {
+                if (!days.contains(current)) days.push_back(current);
+                if (current == end) break;
+                current = (current + 1) % 7;
+            }
+        }
+        dayRemainder.replace(dayRange, QString());
+        dayRemainder.remove(QRegularExpression(QStringLiteral("[\\s,;/&]+")));
+        if (!dayRemainder.isEmpty()) return result;
+        if (days.isEmpty()) {
+            for (int day = 0; day <= 6; ++day) days.push_back(day);
+        }
+    }
+
+    const QString timeText = raw.mid(firstTime.capturedStart());
+    QVariantList intervals;
+    auto timeMatch = timeRange.globalMatch(timeText);
+    while (timeMatch.hasNext()) {
+        const auto match = timeMatch.next();
+        auto minuteOfDay = [](const QString &value, bool allow2400, int &minutes) {
+            const int hour = value.left(2).toInt();
+            const int minute = value.mid(2, 2).toInt();
+            if (minute > 59 || hour > 24 || (hour == 24 && (!allow2400 || minute != 0))) return false;
+            minutes = hour * 60 + minute;
+            return true;
+        };
+        int startMinute = 0;
+        int endMinute = 0;
+        if (!minuteOfDay(match.captured(1), false, startMinute)
+            || !minuteOfDay(match.captured(2), true, endMinute)
+            || startMinute == endMinute) return result;
+        intervals.push_back(QVariantMap{{QStringLiteral("startMinute"), startMinute},
+                                        {QStringLiteral("endMinute"), endMinute}});
+    }
+    if (intervals.isEmpty()) return result;
+    QString timeRemainder = timeText;
+    timeRemainder.remove(timeRange);
+    timeRemainder.remove(QRegularExpression(QStringLiteral("\\bAND\\b|[\\s,;/&]+")));
+    if (!timeRemainder.isEmpty()) return result;
+
+    result[QStringLiteral("status")] = QStringLiteral("PARSED");
+    result[QStringLiteral("days")] = days;
+    result[QStringLiteral("intervals")] = intervals;
+    return result;
 }
 QJsonArray circle(double lat,double lon,double km) {
     QJsonArray ring;const double rad=qDegreesToRadians(lat);constexpr double pi=3.14159265358979323846;
@@ -331,6 +420,7 @@ QVariantMap NotamGeometryEngine::normalize(const QVariantMap &source) {
     text.replace(QStringLiteral("\\r\\n"), QStringLiteral("\n"));
     text.replace(QStringLiteral("\\n"), QStringLiteral("\n"));
     text.replace(QStringLiteral("\\r"), QStringLiteral("\n"));
+    out[QStringLiteral("activationSchedule")] = activationSchedule(text);
     QString lower=source.value("lowerLimitRaw").toString().trimmed(),upper=source.value("upperLimitRaw").toString().trimmed();
     static const QRegularExpression fr(QStringLiteral("(?:^|\\n)F\\)\\s*([^\\r\\n]+)"),QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression gr(QStringLiteral("(?:^|\\n)G\\)\\s*([^\\r\\n]+)"),QRegularExpression::CaseInsensitiveOption);
