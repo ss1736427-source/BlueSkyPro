@@ -67,6 +67,7 @@ QVariantMap activationSchedule(const QString &text) {
     QString dayText = raw.left(firstTime.capturedStart()).trimmed();
     QVariantList days;
     QVariantList monthDays;
+    QVariantList monthDayRanges;
     const QMap<QString, int> weekday{{QStringLiteral("MON"), 1}, {QStringLiteral("TUE"), 2},
                                      {QStringLiteral("WED"), 3}, {QStringLiteral("THU"), 4},
                                      {QStringLiteral("FRI"), 5}, {QStringLiteral("SAT"), 6},
@@ -94,6 +95,15 @@ QVariantMap activationSchedule(const QString &text) {
             }
         }
         dayRemainder.replace(dayRange, QString());
+        static const QRegularExpression monthDayRange(QStringLiteral("\\b(0?[1-9]|[12]\\d|3[01])\\s*-\\s*(0?[1-9]|[12]\\d|3[01])\\b"));
+        auto monthDayRangeMatch = monthDayRange.globalMatch(dayRemainder);
+        while (monthDayRangeMatch.hasNext()) {
+            const auto match = monthDayRangeMatch.next();
+            monthDayRanges.push_back(QVariantMap{
+                {QStringLiteral("startDay"), match.captured(1).toInt()},
+                {QStringLiteral("endDay"), match.captured(2).toInt()}});
+        }
+        dayRemainder.remove(monthDayRange);
         static const QRegularExpression monthDay(QStringLiteral("\\b(0?[1-9]|[12]\\d|3[01])\\b"));
         auto monthDayMatch = monthDay.globalMatch(dayRemainder);
         while (monthDayMatch.hasNext()) {
@@ -104,8 +114,8 @@ QVariantMap activationSchedule(const QString &text) {
         dayRemainder.remove(monthDay);
         dayRemainder.remove(QRegularExpression(QStringLiteral("[\\s,;/&]+")));
         if (!dayRemainder.isEmpty()) return result;
-        if (!days.isEmpty() && !monthDays.isEmpty()) return result;
-        if (days.isEmpty() && monthDays.isEmpty()) {
+        if (!days.isEmpty() && (!monthDays.isEmpty() || !monthDayRanges.isEmpty())) return result;
+        if (days.isEmpty() && monthDays.isEmpty() && monthDayRanges.isEmpty()) {
             for (int day = 0; day <= 6; ++day) days.push_back(day);
         }
     }
@@ -139,6 +149,7 @@ QVariantMap activationSchedule(const QString &text) {
     result[QStringLiteral("status")] = QStringLiteral("PARSED");
     result[QStringLiteral("days")] = days;
     if (!monthDays.isEmpty()) result[QStringLiteral("monthDays")] = monthDays;
+    if (!monthDayRanges.isEmpty()) result[QStringLiteral("monthDayRanges")] = monthDayRanges;
     result[QStringLiteral("intervals")] = intervals;
     return result;
 }
