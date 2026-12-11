@@ -13,6 +13,8 @@ Item {
     property color divider: "#7F7F7F"
     property bool leftOpen: true
     property bool rightOpen: true
+    property string clockTimeZone: "MSK"
+    property int clockTick: 0
 
     // Bottom-toolbar configuration is presentation state only.
     // It never changes mission data, flight logic, or safety state.
@@ -37,6 +39,7 @@ signal workspaceContextRequested(string tool)
         property string toolOrderJson: ""
         property string enabledToolsJson: ""
         property string activeTool: "MAP"
+        property string clockTimeZone: "MSK"
     }
 
     ListModel {
@@ -163,6 +166,7 @@ signal workspaceContextRequested(string tool)
             requestedActive = firstEnabled(order, enabled)
 
         root.activeTool = requestedActive
+        root.clockTimeZone = settings.clockTimeZone === "UTC" ? "UTC" : "MSK"
         saveConfiguration()
     }
 
@@ -240,7 +244,25 @@ signal workspaceContextRequested(string tool)
         settings.toolOrderJson = JSON.stringify(order)
         settings.enabledToolsJson = JSON.stringify(enabled)
         settings.activeTool = root.activeTool
+        settings.clockTimeZone = root.clockTimeZone
         root.toolConfigurationChanged(settings.toolOrderJson, settings.enabledToolsJson)
+    }
+
+    function formattedClock() {
+        var now = new Date()
+        var shiftHours = root.clockTimeZone === "UTC" ? 0 : 3
+        var displayDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(),
+                                            now.getUTCHours() + shiftHours, now.getUTCMinutes()))
+        var hours = ("0" + displayDate.getUTCHours()).slice(-2)
+        var minutes = ("0" + displayDate.getUTCMinutes()).slice(-2)
+        return hours + ":" + minutes + (root.clockTimeZone === "UTC" ? " UTC" : " МСК")
+    }
+
+    function setClockTimeZone(zone) {
+        if (zone !== "MSK" && zone !== "UTC")
+            return
+        root.clockTimeZone = zone
+        settings.clockTimeZone = zone
     }
 
     function activateTool(key) {
@@ -369,11 +391,11 @@ signal workspaceContextRequested(string tool)
     }
 
     Timer {
-        interval: 30000
+        interval: 1000
         repeat: true
         running: true
         triggeredOnStart: true
-        onTriggered: clockText.text = Qt.formatTime(new Date(), "hh:mm")
+        onTriggered: root.clockTick += 1
     }
 
     Row {
@@ -408,7 +430,7 @@ signal workspaceContextRequested(string tool)
 
         Item {
             id: toolArea
-            width: Math.max(1, toolbarRow.width - 76 - 76 - 58 - 1 - 30 - toolsButton.width)
+            width: Math.max(1, toolbarRow.width - 76 - 76 - 90 - 1 - 30 - toolsButton.width)
             height: 40
 
             Item {
@@ -604,14 +626,17 @@ signal workspaceContextRequested(string tool)
         }
 
         Rectangle {
-            width: 58
+            width: 90
             height: 38
             color: "transparent"
 
             Text {
                 anchors.centerIn: parent
                 id: clockText
-                text: Qt.formatTime(new Date(), "hh:mm")
+                text: {
+                    root.clockTick
+                    return root.formattedClock()
+                }
                 color: root.secondary
                 font.family: "B612 Mono"
                 font.pixelSize: 14
@@ -655,8 +680,8 @@ signal workspaceContextRequested(string tool)
         }
         // Fit the panel to the longest tool label and the number of rows.
         // Keep a small minimum for touch targets, but avoid a fixed oversized box.
-        width: Math.min(root.width - 16, Math.max(220, configLabelMetrics.width + 112))
-        height: 70 + toolModel.count * 45
+        width: Math.min(root.width - 16, Math.max(280, configLabelMetrics.width + 112))
+        height: 126 + toolModel.count * 45
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.bottomMargin: root.height + 6
@@ -709,7 +734,7 @@ signal workspaceContextRequested(string tool)
             anchors.top: parent.top
             anchors.topMargin: 58
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: 12
+            anchors.bottomMargin: 62
             anchors.leftMargin: 12
             anchors.rightMargin: 12
             spacing: 5
@@ -783,6 +808,65 @@ signal workspaceContextRequested(string tool)
                             return
 
                         root.moveTool(current, target)
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            id: clockSettingsRow
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.leftMargin: 12
+            anchors.rightMargin: 12
+            anchors.bottomMargin: 10
+            height: 42
+            color: "#0C1725"
+            border.color: root.divider
+            border.width: 1
+
+            Text {
+                anchors.left: parent.left
+                anchors.leftMargin: 10
+                anchors.verticalCenter: parent.verticalCenter
+                text: "ЧАСОВОЙ ПОЯС"
+                color: root.secondary
+                font.family: "B612 Mono"
+                font.pixelSize: 9
+            }
+
+            Row {
+                anchors.right: parent.right
+                anchors.rightMargin: 6
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 4
+
+                Repeater {
+                    model: [
+                        { key: "MSK", label: "МСК" },
+                        { key: "UTC", label: "UTC" }
+                    ]
+
+                    delegate: Rectangle {
+                        width: 62
+                        height: 30
+                        color: root.clockTimeZone === modelData.key ? "#111F30" : "#08111D"
+                        border.color: root.clockTimeZone === modelData.key ? root.cyan : root.divider
+                        border.width: 1
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: modelData.label
+                            color: root.clockTimeZone === modelData.key ? root.cyan : root.secondary
+                            font.family: "B612 Mono"
+                            font.pixelSize: 10
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: root.setClockTimeZone(modelData.key)
+                        }
                     }
                 }
             }
