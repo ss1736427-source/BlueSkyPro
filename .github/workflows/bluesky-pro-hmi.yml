@@ -147,8 +147,9 @@ jobs:
           if ($source -notmatch "property\s+int\s+notamSearchRadiusNm\s*:\s*20") {
             throw "MapTilerWebMap must declare the NOTAM search-radius property passed by FlightChart.ui.qml."
           }
-          if ($source -match "'fill-extrusion-opacity'\s*:\s*\[") {
-            throw "fill-extrusion-opacity must be a constant; MapLibre rejects data expressions for this property."
+          if ($source -notmatch "MapLibre GL JS v6" -or
+              -not $source.Contains("'fill-extrusion-opacity':['case',['boolean',['get','selected'],false],0.32,0.22]")) {
+            throw "NOTAM extrusion opacity must use the selected and default styling supported by MapLibre GL JS v6."
           }
           if ($source -notmatch "let terrainOn=false;") {
             throw "3D terrain must default to OFF to match the UI control."
@@ -156,27 +157,16 @@ jobs:
           if ($source -notmatch "notamData=\{type:'FeatureCollection',features:features\};updateNotamLegend") {
             throw "NOTAM horizontal geometry must remain visible regardless of terrain toggle state."
           }
-          if (-not $source.Contains("p.renderBaseMeters=lower;p.renderUpperMeters=upper;p.sourceUpperPlaneMeters=upper") -or
-              -not $source.Contains("p.renderBaseMeters=plane+lower;p.renderUpperMeters=p.heightDatumIsGroundToAmsl?upper:plane+upper") -or
-              -not $source.Contains("AGL_FLAT_PLANE_FROM_DEM_MINIMUM") -or
-              -not $source.Contains("AMSL_CEILING_FROM_DEM_MINIMUM") -or
-              -not $source.Contains("SOURCE_DATUM_PLANE") -or
-              -not $source.Contains("heightDatumIsAgl||p.heightDatumIsGroundToAmsl")) {
-            throw "NOTAM vertical rendering must preserve source bounds, anchor GND-to-AMSL lower plane to DEM, and keep AMSL upper plane absolute."
+          if (-not $source.Contains("p.renderBaseMeters=p.verticalVolumeEligible?p.lowerMeters:null") -or
+              -not $source.Contains("p.renderUpperMeters=p.verticalVolumeEligible?p.upperMeters:null") -or
+              -not $source.Contains("SOURCE_DATUM_HEIGHTS_VISUAL_APPROXIMATION")) {
+            throw "NOTAM visual volumes must use their source altitude bounds as sea-level-referenced display heights."
           }
-          if ($source -notmatch "'fill-extrusion-height':\['get','renderUpperMeters'\],'fill-extrusion-opacity':0\.28") {
-            throw "Expected compatible constant-opacity NOTAM extrusion layer."
+          if ($source -notmatch "'fill-extrusion-height':\['get','renderUpperMeters'\],'fill-extrusion-opacity':\['case'") {
+            throw "Expected a MapLibre v6 NOTAM extrusion layer with selected-state opacity."
           }
           if ($source -match "\\['==',\\['literal',terrainOn\\],true\\]") {
             throw "NOTAM vertical volumes must remain visible when 3D terrain is OFF."
-          }
-          if (-not $source.Contains("terrainActivationFailed?'DEM_ACTIVATION_FAILED'") -or
-              -not $source.Contains("AMSL_REQUIRES_ACTIVE_TERRAIN_DEM") -or
-              -not $source.Contains("AGL_REQUIRES_ACTIVE_TERRAIN_DEM")) {
-            throw "AGL and ground-to-AMSL NOTAM extrusion must require a successfully activated and sampled DEM."
-          }
-          if ($source -notmatch "heightDatumIsAgl") {
-            throw "Only explicitly AGL-referenced NOTAM volumes may use terrain-relative rendering."
           }
           if ($source -notmatch "'boolean',\['get','terrainPlaneFlat'\],true") {
             throw "NOTAM extrusion must require a validated flat upper plane."
@@ -187,12 +177,8 @@ jobs:
           if ($source -match "RAISED_TO_HIGHEST_TERRAIN|adjustedToTerrainPeak=true") {
             throw "NOTAM ceiling must not be raised to terrain peaks."
           }
-          if (-not $source.Contains("exaggeration:terrainOn?1.0:TERRAIN_QUERY_EXAGGERATION") -or
-              -not $source.Contains("const TERRAIN_QUERY_EXAGGERATION=0.0001") -or
-              -not $source.Contains("elevations.push(h/sampleExaggeration)") -or
-              -not $source.Contains("if(needsTerrain&&!map.getTerrain())") -or
-              $source.Contains("map.setTerrain(null)")) {
-            throw "Turning 3D terrain OFF must preserve unexaggerated DEM sampling while keeping the rendered terrain visually flat."
+          if ($source -notmatch "function applyTerrainPlanes\(features\)") {
+            throw "NOTAM vertical display planes must be prepared before the map layer is updated."
           }
           if ($source -notmatch "notam-debug-open" -or $source -notmatch "NOTAM RENDER DIAGNOSTICS" -or $source -notmatch "notam-debug-refresh") {
             throw "Temporary NOTAM diagnostics panel and refresh control must be present."
