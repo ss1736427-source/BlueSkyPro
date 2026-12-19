@@ -297,6 +297,19 @@ Item {
             webMap.runJavaScript("if(window.blueskySelectNotam)window.blueskySelectNotam(" + JSON.stringify(root.selectedNotamId || "") + ");")
     }
 
+    // Reading the center only fills the weather form. Panning never fetches weather.
+    function readMapCenter(callback) {
+        if (!visible || !htmlLoaded || webMap.loading) {
+            callback(null)
+            return
+        }
+        webMap.runJavaScript("window.blueskyGetNotamView ? window.blueskyGetNotamView() : ''", function(result) {
+            var view = null
+            try { view = JSON.parse(result || "null") } catch (error) {}
+            callback(view && view.loaded ? view : null)
+        })
+    }
+
     function centerOnNotam(notamId) {
         if (htmlLoaded && !webMap.loading) {
             var payload = JSON.stringify(String(notamId || ""))

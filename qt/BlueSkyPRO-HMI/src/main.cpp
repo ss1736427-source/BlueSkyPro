@@ -23,6 +23,7 @@
 #include "CredentialVault.h"
 #include "FaaNmsClient.h"
 #include "WeatherDataService.h"
+#include "PointWeatherService.h"
 #include "WeatherCalculationService.h"
 #include "WeatherCoverageBridge.h"
 #include "gfs_forecast_availability_service.hpp"
@@ -164,6 +165,10 @@ int main(int argc, char *argv[])
 
     writeStartupLog(QStringLiteral("CHECKPOINT: before WeatherDataService constructor"));
     WeatherDataService weatherDataService;
+    // Keep administrator probes isolated from the pilot and active mission.
+    PointWeatherService pilotPointWeather;
+    PointWeatherService adminPointWeather;
+    bluesky::weather::GfsForecastAvailabilityService adminWindAvailability;
     writeStartupLog(QStringLiteral("CHECKPOINT: after WeatherDataService constructor"));
     WeatherCalculationService weatherCalculationService;
     WeatherCoverageBridge weatherCoverageBridge;
@@ -186,6 +191,9 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("terrainDataServiceContext"), &terrainDataService);
     engine.rootContext()->setContextProperty(QStringLiteral("credentialVault"), &credentialVault);
     engine.rootContext()->setContextProperty(QStringLiteral("faaNmsClient"), &faaNmsClient);
+    engine.rootContext()->setContextProperty(QStringLiteral("pilotPointWeather"), &pilotPointWeather);
+    engine.rootContext()->setContextProperty(QStringLiteral("adminPointWeather"), &adminPointWeather);
+    engine.rootContext()->setContextProperty(QStringLiteral("adminWindAvailability"), &adminWindAvailability);
     engine.rootContext()->setContextProperty(QStringLiteral("weatherDataService"), &weatherDataService);
     engine.rootContext()->setContextProperty(QStringLiteral("weatherCalculationService"), &weatherCalculationService);
     // Explicit aliases prevent MissionProfileWindow properties from shadowing context objects.

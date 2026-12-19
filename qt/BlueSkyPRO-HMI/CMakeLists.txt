@@ -87,6 +87,9 @@ qt_add_executable(appBlueSkyPRO
     src/FaaNmsClient.h
     src/WeatherDataService.cpp
     src/WeatherDataService.h
+    src/PointWeatherService.cpp
+    src/PointWeatherService.h
+    ../../04_SOFTWARE/WEATHER/weather_provider_registry.cpp
     src/WeatherCalculationService.cpp
     src/WeatherCalculationService.h
     src/WeatherCoverageBridge.cpp
@@ -125,6 +128,7 @@ qt_add_qml_module(appBlueSkyPRO
         qml/ContextOverlay.ui.qml
         qml/ToolContext.ui.qml
         qml/IntegrationConsole.qml
+        qml/PointWeatherCard.qml
         qml/ExternalIntegrationsWorkspace.qml
         qml/AdminWorkspace.qml
         qml/VirtualFlightTestConsole.qml
@@ -446,12 +450,32 @@ target_compile_options(orchestrator_weather_integration_test PRIVATE
 add_test(NAME orchestrator_weather_candidate_rerank_contract
          COMMAND orchestrator_weather_integration_test)
 
+add_executable(point_weather_service_test
+    tests/PointWeatherServiceTest.cpp
+    src/PointWeatherService.cpp
+    src/PointWeatherService.h
+)
+target_include_directories(point_weather_service_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(point_weather_service_test PRIVATE Qt6::Core Qt6::Network)
+add_test(NAME point_weather_service_contract COMMAND point_weather_service_test)
+
 add_executable(weather_data_service_test
     tests/WeatherDataServiceTest.cpp
     src/WeatherDataService.cpp
     src/WeatherDataService.h
+    ../../04_SOFTWARE/WEATHER/weather_provider_registry.cpp
+    ../../04_SOFTWARE/WEATHER/gfs_forecast_planner.cpp
 )
-target_include_directories(weather_data_service_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_include_directories(weather_data_service_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../04_SOFTWARE/WEATHER
+)
+target_compile_features(weather_data_service_test PRIVATE cxx_std_20)
+foreach(weather_test IN ITEMS weather_data_service_test point_weather_service_test)
+    target_compile_options(${weather_test} PRIVATE
+        "$<$<CXX_COMPILER_ID:GNU,Clang,AppleClang>:-UNDEBUG>"
+        "$<$<CXX_COMPILER_ID:MSVC>:/UNDEBUG>")
+endforeach()
 target_link_libraries(weather_data_service_test PRIVATE Qt6::Core Qt6::Network)
 add_test(NAME weather_data_service_contract COMMAND weather_data_service_test)
 

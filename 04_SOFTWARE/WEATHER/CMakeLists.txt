@@ -104,6 +104,7 @@ if(BLUESKY_ENABLE_ECCODES)
         ../PLANNING/notam_prohibited_zone_validator.cpp
         ../PLANNING/flight_safety_constraints.cpp
     )
+    target_include_directories(grib2_decoder_contract_test PRIVATE ${ECCODES_INCLUDE_DIR})
     target_link_libraries(grib2_decoder_contract_test PRIVATE bluesky_weather)
     target_compile_options(grib2_decoder_contract_test PRIVATE
         "$<$<CXX_COMPILER_ID:GNU,Clang>:-UNDEBUG>"

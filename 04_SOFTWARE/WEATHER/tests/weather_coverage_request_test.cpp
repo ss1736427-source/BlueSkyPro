@@ -173,8 +173,14 @@ int main()
     lowAltitudeRoute.waypoints.back().altitude_m = 5.0;
     const auto lowAltitude = WeatherCoverageRequestBuilder::build(
         mission, lowAltitudeRoute, lowAltitudeOptions);
-    assert(lowAltitude.valid);
-    assert((lowAltitude.request.provider_levels_agl_m == std::vector<int>{2, 10}));
+    assert(!lowAltitude.valid); // No paired U/V at 2 m to bracket 5 m.
+    lowAltitudeOptions.required_area_altitudes_agl_m = {15.0};
+    lowAltitudeRoute.waypoints.front().altitude_m = 15.0;
+    lowAltitudeRoute.waypoints.back().altitude_m = 15.0;
+    const auto lowWind = WeatherCoverageRequestBuilder::build(
+        mission, lowAltitudeRoute, lowAltitudeOptions);
+    assert(lowWind.valid);
+    assert((lowWind.request.provider_levels_agl_m == std::vector<int>{10, 20}));
 
     auto unsupportedAltitudeOptions = options;
     unsupportedAltitudeOptions.required_area_altitudes_agl_m = {200.0};

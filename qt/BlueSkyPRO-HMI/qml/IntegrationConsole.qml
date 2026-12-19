@@ -6,7 +6,6 @@ Item {
     property int selectedIntegration: 0
     property string latitudeText: ""
     property string longitudeText: ""
-    property string wxStatus: "NOT TESTED"
     property string demStatus: "NOT TESTED"
     property string notamStatus: "ACCESS NOT CONFIGURED"
     property string notamBaseUrl: "https://notac.aero/api/v1"
@@ -36,9 +35,7 @@ Item {
     property string faaNotamSnapshot: ""
     property string faaNotamQueryMessage: "NOTAM query not run. Connection test does not download records."
     property real faaNotamRadiusNm: 25
-    property var wxResult: null
     property var demResult: null
-    property string wxError: ""
     property string demError: ""
     readonly property color panel: "#0B1724"
     readonly property color line: "#26394B"
@@ -140,48 +137,6 @@ Item {
         return latitudeText.trim() !== "" && longitudeText.trim() !== ""
                 && isFinite(lat) && isFinite(lon)
                 && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180
-    }
-
-    function requestWeather() {
-        if (!coordinatesValid()) {
-            wxStatus = "INVALID COORDINATES"
-            wxError = "Enter latitude (-90…90) and longitude (-180…180)."
-            wxResult = null
-            return
-        }
-        wxStatus = "CONNECTING"
-        wxError = ""
-        wxResult = null
-        var lat = Number(latitudeText)
-        var lon = Number(longitudeText)
-        var url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat
-                + "&longitude=" + lon
-                + "&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m"
-                + "&hourly=visibility,cloud_base"
-                + "&forecast_days=1&timezone=UTC"
-        var request = new XMLHttpRequest()
-        request.onreadystatechange = function() {
-            if (request.readyState !== XMLHttpRequest.DONE)
-                return
-            if (request.status >= 200 && request.status < 300) {
-                try {
-                    var parsed = JSON.parse(request.responseText)
-                    if (!parsed.current || !parsed.current.time)
-                        throw new Error("Response has no current observation/model snapshot")
-                    root.wxResult = parsed
-                    root.wxStatus = "CONNECTED / DATA RECEIVED"
-                    root.wxError = ""
-                } catch (error) {
-                    root.wxStatus = "INVALID RESPONSE"
-                    root.wxError = String(error)
-                }
-            } else {
-                root.wxStatus = "CONNECTION FAILED"
-                root.wxError = "HTTP " + request.status + ": " + request.statusText
-            }
-        }
-        request.open("GET", url)
-        request.send()
     }
 
     function requestElevation() {
@@ -425,32 +380,16 @@ Item {
                     radius: 4
                     color: root.panel
                     border.color: root.line
-                    Column {
+                    PointWeatherCard {
                         id: wxCard
                         x: 12; y: 12
                         width: parent.width - 24
-                        spacing: 8
-                        Text { text: "WX / OPEN-METEO"; color: root.cyan; font.family: "B612 Mono"; font.pixelSize: 11; font.bold: true }
-                        Text { text: root.wxStatus; color: root.statusColor(root.wxStatus); font.family: "B612 Mono"; font.pixelSize: 9; wrapMode: Text.Wrap }
-                        Text {
-                            width: parent.width
-                            text: root.wxResult
-                                  ? "TIME " + root.wxResult.current.time + " UTC"
-                                    + "\\nTEMP " + root.wxResult.current.temperature_2m + " °C"
-                                    + "\\nWIND " + root.wxResult.current.wind_speed_10m + " km/h / DIR " + root.wxResult.current.wind_direction_10m + "°"
-                                    + "\\nGUST " + root.wxResult.current.wind_gusts_10m + " km/h"
-                                    + "\\nCLOUD " + root.wxResult.current.cloud_cover + "% / RH " + root.wxResult.current.relative_humidity_2m + "%"
-                                    + "\\nPRESSURE " + root.wxResult.current.pressure_msl + " hPa"
-                                  : "Live current model data and timestamp will appear here after a successful request."
-                            color: root.text; font.family: "B612 Mono"; font.pixelSize: 9; wrapMode: Text.Wrap
-                        }
-                        Text { visible: root.wxError !== ""; width: parent.width; text: root.wxError; color: root.red; font.family: "B612"; font.pixelSize: 9; wrapMode: Text.Wrap }
-                        Rectangle {
-                            width: parent.width; height: 34; radius: 3; color: "#10283A"; border.color: root.cyan
-                            Text { anchors.centerIn: parent; text: "FETCH LIVE WEATHER"; color: root.cyan; font.family: "B612 Mono"; font.pixelSize: 9; font.bold: true }
-                            MouseArea { anchors.fill: parent; onClicked: root.requestWeather() }
-                        }
-                        Text { width: parent.width; text: "Provider: Open-Meteo public API. Prototype use only; no commercial licence or SLA is implied."; color: root.muted; font.family: "B612"; font.pixelSize: 9; wrapMode: Text.Wrap }
+                        service: typeof adminPointWeather !== "undefined" ? adminPointWeather : null
+                        externalInputs: true
+                        latitudeText: root.latitudeText
+                        longitudeText: root.longitudeText
+                        onLatitudeTextChanged: if (visible) resetPoint()
+                        onLongitudeTextChanged: if (visible) resetPoint()
                     }
                 }
 

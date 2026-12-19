@@ -17,6 +17,34 @@ Item {
     property bool notamSourceConfigured: false
     property string notamSourceStatus: "Требуется настройка источника"
     property bool showTechnicalConsole: false
+    readonly property var windProbe: typeof adminWindAvailability !== "undefined" ? adminWindAvailability : null
+    readonly property bool checkingWind: windProbe && windProbe.state === "CHECKING_NOMADS"
+    property string windReport: ""
+    property bool windListingFound: false
+
+    // A diagnostic checks only the public file listing, never the mission request.
+    function checkWindSource() {
+        if (!windProbe || checkingWind) return
+        windReport = ""
+        windListingFound = false
+        const start = Date.now()
+        const utc = ms => new Date(ms).toISOString().slice(0, 19) + "Z"
+        if (!windProbe.checkMissionForecast(utc(start), utc(start + 3600000), 2))
+            windReport = windProbe.lastError
+    }
+
+    Connections {
+        target: root.windProbe
+        function onPlanReady(plan) {
+            root.windListingFound = true
+            root.windReport = "Файлы на ближайший час найдены. Выпуск " + plan.selected_cycle_utc
+                + "\nКаталог проверен " + plan.availability_checked_at_utc
+        }
+        function onCheckFailed(reason, diagnostics) {
+            root.windListingFound = false
+            root.windReport = reason
+        }
+    }
     readonly property color bg: "#07111B"
     readonly property color card: "#152431"
     readonly property color line: "#2B3D4D"
@@ -38,7 +66,8 @@ Item {
         wizardStep = 0
         wizardMessage = ""
         wizardState = "idle"
-        if (kind !== "notam") showTechnicalConsole = true
+        showTechnicalConsole = kind !== "notam" && kind !== "weather"
+        if (typeof adminPointWeather !== "undefined") adminPointWeather.clear()
         faaNmsMode = false
         faaClientIdText = ""
         faaClientSecretText = ""
@@ -181,7 +210,8 @@ Item {
                     anchors.right: addSourceButton.visible ? addSourceButton.left : parent.right
                     anchors.rightMargin: addSourceButton.visible ? 18 : 0
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.selectedKind === "notam" ? "Подключение NOTAM / AIP" : "Внешние интеграции"
+                    text: root.selectedKind === "weather" ? "Погода (WX)"
+                         : root.selectedKind === "notam" ? "Подключение NOTAM / AIP" : "Внешние интеграции"
                     color: root.fg
                     font.pixelSize: 28
                     font.bold: true
@@ -202,10 +232,71 @@ Item {
             }
             Text {
                 width: parent.width; wrapMode: Text.Wrap
-                text: root.selectedKind === "notam" ? "Настройка по шагам. Адрес принят — далее система запросит ключ и проверит чтение данных." : "Выберите направление. Кнопка «Добавить источник» открывает доступный мастер NOTAM; остальные адаптеры подключаются по мере реализации."
+                text: root.selectedKind === "weather"
+                      ? "Проверьте источники независимо. Эти запросы не меняют маршрут и не подтверждают готовность к полёту."
+                      : root.selectedKind === "notam" ? "Настройка по шагам. Адрес принят — далее система запросит ключ и проверит чтение данных." : "Выберите направление. Кнопка «Добавить источник» открывает доступный мастер NOTAM; остальные адаптеры подключаются по мере реализации."
                 color: root.muted; font.pixelSize: 13
             }
 
+            Grid {
+                id: weatherGrid
+                visible: root.selectedKind === "weather"
+                width: parent.width; spacing: 14
+                columns: width >= 680 ? 2 : 1
+                readonly property real tileWidth: (width - spacing * (columns - 1)) / columns
+                Rectangle {
+                    width: weatherGrid.tileWidth; height: windInfo.implicitHeight + 36
+                    radius: 9; color: root.card; border.color: root.line
+                    Column {
+                        id: windInfo
+                        x: 18; y: 18; width: parent.width - 36; spacing: 12
+                        Text { text: "NOAA GFS  ·  ВЕТЕР ПО МАРШРУТУ"; color: root.cyan; font.bold: true; font.pixelSize: 12 }
+                        Text {
+                            width: parent.width; wrapMode: Text.Wrap; color: root.fg; font.pixelSize: 12
+                            text: "NCEP NOMADS  /  GRIB2  /  сетка 0,25°\nВысоты над землёй 10, 20, 30, 40, 50, 80 и 100 м."
+                        }
+                        Text {
+                            width: parent.width; wrapMode: Text.Wrap; color: root.muted; font.pixelSize: 12
+                            text: "Проверка читает каталог NOAA без загрузки прогноза. Для расчёта ветра укажите время вылета UTC и буфер в профиле проверенного маршрута."
+                        }
+                        Rectangle {
+                            width: parent.width; height: 34; radius: 4; color: "#113449"; border.color: root.cyan
+                            opacity: root.windProbe ? 1 : 0.5
+                            Text { anchors.centerIn: parent; text: root.checkingWind ? "Отменить проверку" : "Проверить каталог NOAA"; color: root.cyan; font.bold: true; font.pixelSize: 12 }
+                            MouseArea {
+                                anchors.fill: parent; enabled: !!root.windProbe; cursorShape: Qt.PointingHandCursor
+                                onClicked: root.checkingWind ? root.windProbe.cancel() : root.checkWindSource()
+                            }
+                        }
+                        Text {
+                            width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText; font.pixelSize: 12
+                            color: root.windListingFound ? root.green : root.amber
+                            text: !root.windProbe ? "Сервис недоступен" : root.checkingWind ? "Проверка каталога…"
+                                : root.windReport || "Каталог ещё не проверен"
+                        }
+                        Text {
+                            width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; color: root.muted
+                            text: typeof weatherCalculationServiceContext !== "undefined" && weatherCalculationServiceContext.decoderAvailable
+                                ? "Декодер GRIB2 доступен" : "В этой сборке нет декодера GRIB2"
+                        }
+                    }
+                }
+                Rectangle {
+                    width: weatherGrid.tileWidth; height: adminWeather.implicitHeight + 36
+                    radius: 9; color: root.card; border.color: root.line
+                    PointWeatherCard {
+                        id: adminWeather
+                        x: 18; y: 18; width: parent.width - 36
+                        service: typeof adminPointWeather !== "undefined" ? adminPointWeather : null
+                    }
+                }
+            }
+            Rectangle {
+                visible: root.selectedKind === "weather"
+                width: 160; height: 34; radius: 5; color: "#17394E"; border.color: root.line
+                Text { anchors.centerIn: parent; text: "←  К интеграциям"; color: root.fg; font.pixelSize: 12 }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.selectedKind = "" }
+            }
             Rectangle {
                 visible: root.selectedKind === "notam"
                 width: parent.width; height: wizardCard.implicitHeight + 36
@@ -320,7 +411,7 @@ Item {
                 Repeater {
                     model: [
                         {title:"NOTAM / AIP",desc:"Аэронавигационные данные и ограничения.",status:root.notamSourceStatus,kind:"notam",state:root.notamSourceConfigured ? 1 : 2},
-                        {title:"Погода (WX)",desc:"Несколько источников: авиационные сводки и прогнозные модели.",status:"NOAA GFS · частично подключён; METAR / TAF · не подключены",kind:"weather",state:0},
+                        {title:"Погода (WX)",desc:"Ветер по маршруту и погода в выбранной точке.",status:"NOAA GFS  /  Open-Meteo",kind:"weather",state:1},
                         {title:"Карты и GIS",desc:"Картографические сервисы и спутниковые снимки.",status:"MapTiler · ключ настраивается отдельно",kind:"maps",state:1},
                         {title:"Рельеф и препятствия",desc:"Цифровая модель рельефа, высоты и препятствия.",status:"Рельеф: тестовый запрос · препятствия: не настроены",kind:"terrain",state:1},
                         {title:"БПЛА и автопилоты",desc:"MAVLink, телеметрия и управление.",status:"Адаптерный каталог в разработке",kind:"uav",state:0},
@@ -389,7 +480,7 @@ Item {
                 Column { id: note; anchors.fill: parent; anchors.margins: 14; spacing: 7
                     Text { text: "ВАЖНО"; color: root.cyan; font.pixelSize: 10; font.bold: true }
                     Text { width: parent.width; wrapMode: Text.Wrap
-                        text: "Статус соединения не равен готовности данных к планированию. Российский NOTAM-источник пока не подключён. Погодный контур использует NOAA GFS частично; авиационные METAR / SPECI / TAF ещё не подключены. Архитектура предусматривает несколько бесплатных, коммерческих и локальных метеопровайдеров с отдельными адаптерами, приоритетами, резервированием, контролем качества и расходов."
+                        text: "Статус соединения не равен готовности данных к планированию. Российский NOTAM-источник пока не подключён. NOAA GFS используется для расчёта ветра. Open-Meteo даёт справочный прогноз в точке. Авиационные METAR, SPECI и TAF ещё не подключены."
                         color: root.muted; font.pixelSize: 11
                     }
                 }

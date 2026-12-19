@@ -26,6 +26,7 @@ public:
                                           int lookbackDays = 7);
     Q_INVOKABLE void cancel();
     static QUrl buildAtmosDirectoryUrl(const QString &cycleTimeUtc, QString *error = nullptr);
+    static bool isUnpublishedCycle(int httpStatus, const QByteArray &body);
     static QSet<int> parseAvailableForecastHours(const QByteArray &directoryHtml,
                                                  const QString &cycleHourUtc,
                                                  bool *listingRecognized = nullptr);

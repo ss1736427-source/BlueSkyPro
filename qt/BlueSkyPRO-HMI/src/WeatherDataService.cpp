@@ -1,4 +1,6 @@
 #include "WeatherDataService.h"
+#include "gfs_forecast_availability_service.hpp"
+#include "weather_provider_registry.hpp"
 
 #include <QDate>
 #include <QDateTime>
@@ -10,6 +12,7 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QSaveFile>
+#include <QSet>
 #include <QStandardPaths>
 #include <QTimer>
 #include <QUrl>
@@ -21,17 +24,70 @@
 
 namespace
 {
+using namespace bluesky::weather;
+
 const QString kEndpoint = QStringLiteral("https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl");
-const QStringList kSupportedAglLevels{
-    QStringLiteral("2"), QStringLiteral("10"), QStringLiteral("20"), QStringLiteral("30"),
-    QStringLiteral("40"), QStringLiteral("50"), QStringLiteral("80"),
-    QStringLiteral("100"), QStringLiteral("1000"), QStringLiteral("4000")
+const QStringList kSupportedAglLevels = [] {
+    QStringList levels;
+    for (int level : gfsWindLevelsAglM)
+        levels.append(QString::number(level));
+    return levels;
+}();
+
+class NoaaGfsWindAdapter final : public IWeatherProviderAdapter
+{
+public:
+    static constexpr auto id = "noaa.gfs.025";
+    static constexpr auto instanceId = "noaa-gfs-primary";
+
+    WeatherProviderDescriptor descriptor() const override
+    {
+        WeatherProviderCapability wind;
+        wind.product = WeatherProductType::NumericalWindField;
+        wind.altitudeLevelsAglM.assign(gfsWindLevelsAglM.begin(), gfsWindLevelsAglM.end());
+        wind.minimumAltitudeAglM = wind.altitudeLevelsAglM.front();
+        wind.maximumAltitudeAglM = wind.altitudeLevelsAglM.back();
+        wind.maximumVerticalInterpolationGapM = 100;
+        wind.maximumForecastHorizonSeconds = 384LL * 3600;
+        wind.minimumGridSpacingDegrees = 0.25;
+        return {id, "NOAA GFS 0.25 degree", 1, {wind}};
+    }
 };
+
+const WeatherProviderRegistry &windProviders()
+{
+    static const auto registry = [] {
+        WeatherProviderRegistry providers;
+        if (providers.registerAdapter(std::make_shared<NoaaGfsWindAdapter>()))
+            providers.upsertInstance({NoaaGfsWindAdapter::instanceId, NoaaGfsWindAdapter::id,
+                                      "NOAA/NCEP NOMADS", true, 10});
+        return providers;
+    }();
+    return registry;
+}
 
 void assignError(QString *target, const QString &message)
 {
     if (target)
         *target = message;
+}
+
+bool validSubsetBounds(double west, double south, double east, double north, QString *error)
+{
+    if (!std::isfinite(west) || !std::isfinite(south) || !std::isfinite(east) || !std::isfinite(north)) {
+        assignError(error, QStringLiteral("bounding box values must be finite"));
+        return false;
+    }
+    if (west < -180.0 || east > 180.0 || west >= east
+        || south < -90.0 || north > 90.0 || south >= north) {
+        assignError(error, QStringLiteral("invalid WGS84 bounding box; antimeridian-crossing boxes are not supported"));
+        return false;
+    }
+    if (east - west > 30.0 || north - south > 30.0) {
+        assignError(error, QStringLiteral("requested region exceeds the 30-degree safety limit"));
+        return false;
+    }
+    return true;
 }
 }
 
@@ -74,6 +130,114 @@ QString WeatherDataService::lastError() const { return m_lastError; }
 QString WeatherDataService::cacheDirectory() const { return m_cacheDirectory; }
 QString WeatherDataService::lastDownloadedFile() const { return m_lastDownloadedFile; }
 
+bool WeatherDataService::requestWindProducts(const QVariantMap &plan,
+                                             const QVariantMap &coverageRequest)
+{
+    if (m_batchActive || m_reply) {
+        setError(QStringLiteral("another weather download or forecast batch is already active"));
+        return false;
+    }
+    const auto reject = [this](const QString &reason) {
+        setError(reason);
+        setState(QStringLiteral("BLOCKED"));
+        return false;
+    };
+    const QString cycleUtc = plan.value("selected_cycle_utc").toString();
+    const QString startUtc = plan.value("mission_start_utc").toString();
+    const QString endUtc = plan.value("mission_end_utc").toString();
+    if (plan.value("status").toString() != QLatin1String("READY")
+        || startUtc != coverageRequest.value("validFromUtc").toString()
+        || endUtc != coverageRequest.value("validToUtc").toString())
+        return reject(QStringLiteral("WEATHER_FORECAST_PLAN_WINDOW_MISMATCH"));
+
+    const auto cycle = QDateTime::fromString(cycleUtc, Qt::ISODate);
+    const auto start = QDateTime::fromString(startUtc, Qt::ISODate);
+    const auto end = QDateTime::fromString(endUtc, Qt::ISODate);
+    const QString checked = plan.value("availability_checked_at_utc").toString();
+    const auto checkedAt = QDateTime::fromString(checked, Qt::ISODateWithMs);
+    const auto now = QDateTime::currentDateTimeUtc();
+    if (!cycle.isValid() || !start.isValid() || !end.isValid() || !checkedAt.isValid()
+        || !checked.endsWith(QLatin1Char('Z')) || checkedAt < cycle || checkedAt > now
+        || checkedAt.secsTo(now) >= GfsForecastAvailabilityService::availabilityCacheTtlSeconds())
+        return reject(QStringLiteral("WEATHER_FORECAST_AVAILABILITY_INVALID_OR_EXPIRED"));
+
+    WeatherProviderRequest request;
+    request.product = WeatherProductType::NumericalWindField;
+    request.referenceTimeUtcSeconds = cycle.toSecsSinceEpoch();
+    request.validFromUtcSeconds = start.toSecsSinceEpoch();
+    request.validToUtcSeconds = end.toSecsSinceEpoch();
+    request.maximumGridSpacingDegrees = 0.25;
+    const auto bounds = coverageRequest.value("bounds").toMap();
+    const auto readNumber = [](const QVariant &value, double &number) {
+        const auto json = QJsonValue::fromVariant(value);
+        number = json.toDouble();
+        return json.isDouble() && std::isfinite(number);
+    };
+    if (!readNumber(bounds.value("westDeg"), request.area.west)
+        || !readNumber(bounds.value("eastDeg"), request.area.east)
+        || !readNumber(bounds.value("southDeg"), request.area.south)
+        || !readNumber(bounds.value("northDeg"), request.area.north))
+        return reject(QStringLiteral("WEATHER_COVERAGE_BOUNDS_INVALID"));
+    const auto altitudes = coverageRequest.value("requiredAltitudesAglM").toList();
+    if (altitudes.isEmpty())
+        return reject(QStringLiteral("REQUIRED_AGL_ALTITUDE_LEVELS_MISSING"));
+    for (const QVariant &value : altitudes) {
+        double altitude;
+        if (!readNumber(value, altitude))
+            return reject(QStringLiteral("WEATHER_COVERAGE_ALTITUDE_INVALID"));
+        request.requiredAltitudesAglM.push_back(altitude);
+    }
+    const auto range = std::minmax_element(request.requiredAltitudesAglM.begin(),
+                                           request.requiredAltitudesAglM.end());
+    request.minimumAltitudeAglM = *range.first;
+    request.maximumAltitudeAglM = *range.second;
+    const auto eligible = windProviders().selectEligible(request);
+    if (eligible.empty() || eligible.front().adapter.adapterId != NoaaGfsWindAdapter::id)
+        return reject(QStringLiteral("NO_ELIGIBLE_WIND_PROVIDER_FOR_REQUESTED_COVERAGE"));
+
+    const auto &selected = eligible.front();
+    const auto &wind = selected.adapter.capabilities.at(selected.capabilityIndex);
+    // Recheck the exact published schedule so missing leads cannot silently
+    // increase the temporal interpolation interval or mix forecast cycles.
+    const auto expected = GfsForecastPlanner::build({
+        startUtc.toStdString(), endUtc.toStdString(), {{cycleUtc.toStdString(), true}}});
+    const auto hours = plan.value("forecast_lead_hours").toList();
+    if (!expected.ready() || static_cast<std::size_t>(hours.size()) != expected.forecast_lead_hours.size())
+        return reject(QStringLiteral("GFS_FORECAST_LEADS_DO_NOT_COVER_MISSION"));
+    for (qsizetype i = 0; i < hours.size(); ++i) {
+        double hour;
+        if (!readNumber(hours.at(i), hour) || hour != expected.forecast_lead_hours.at(i))
+            return reject(QStringLiteral("GFS_FORECAST_LEADS_DO_NOT_COVER_MISSION"));
+    }
+
+    // Check that the subset contains exactly the bracketing levels for the
+    // requested altitudes, not merely that the provider could supply them.
+    const auto &available = wind.altitudeLevelsAglM;
+    QSet<QString> required;
+    for (double altitude : request.requiredAltitudesAglM) {
+        const auto upper = std::lower_bound(available.begin(), available.end(), altitude);
+        if (upper == available.end())
+            return reject(QStringLiteral("GFS_WIND_LEVELS_DO_NOT_COVER_MISSION"));
+        required.insert(QString::number(*upper));
+        if (upper != available.begin() && *upper - altitude >= 1e-6)
+            required.insert(QString::number(*(upper - 1)));
+    }
+    const auto levels = coverageRequest.value("providerLevelsAglM").toStringList();
+    if (levels.size() != required.size() || QSet<QString>(levels.begin(), levels.end()) != required)
+        return reject(QStringLiteral("GFS_WIND_LEVELS_DO_NOT_COVER_MISSION"));
+
+    // One extra grid interval on each side preserves bilinear interpolation.
+    const double margin = wind.minimumGridSpacingDegrees;
+    const auto &area = request.area;
+    const double west = area.west - margin, south = area.south - margin;
+    const double east = area.east + margin, north = area.north + margin;
+    if (!validSubsetBounds(west, south, east, north, nullptr))
+        return reject(QStringLiteral("GFS_GRID_INTERPOLATION_MARGIN_EXCEEDS_SUPPORTED_BOUNDS"));
+    return requestWindSubsetBatch(cycle.date().toString(QStringLiteral("yyyyMMdd")),
+                                  cycle.time().toString(QStringLiteral("hh")), hours,
+                                  west, south, east, north, levels);
+}
+
 QUrl WeatherDataService::buildRequestUrl(const QString &dateUtc,
                                          const QString &cycleUtc,
                                          int forecastHour,
@@ -99,22 +263,8 @@ QUrl WeatherDataService::buildRequestUrl(const QString &dateUtc,
         assignError(error, QStringLiteral("forecastHour must be 0..120 hourly or a 3-hour step through 384"));
         return {};
     }
-    const double values[] = {west, south, east, north};
-    for (double value : values) {
-        if (!std::isfinite(value)) {
-            assignError(error, QStringLiteral("bounding box values must be finite"));
-            return {};
-        }
-    }
-    if (west < -180.0 || east > 180.0 || west >= east
-        || south < -90.0 || north > 90.0 || south >= north) {
-        assignError(error, QStringLiteral("invalid WGS84 bounding box; antimeridian-crossing boxes are not supported"));
+    if (!validSubsetBounds(west, south, east, north, error))
         return {};
-    }
-    if (east - west > 30.0 || north - south > 30.0) {
-        assignError(error, QStringLiteral("requested region exceeds the 30-degree safety limit"));
-        return {};
-    }
     if (levelsAglM.isEmpty()) {
         assignError(error, QStringLiteral("at least one AGL level is required"));
         return {};
@@ -336,7 +486,7 @@ bool WeatherDataService::requestWindSubset(const QString &dateUtc,
         {QStringLiteral("provider"), QStringLiteral("NOAA/NCEP NOMADS")},
         {QStringLiteral("model"), QStringLiteral("GFS 0.25 degree")},
         {QStringLiteral("product"), QStringLiteral("GRIB2 regional wind subset")},
-        {QStringLiteral("model_run_utc"), dateUtc + QLatin1Char('T') + cycleUtc + QStringLiteral(":00:00Z")},
+        {QStringLiteral("model_run_utc"), modelRunUtc},
         {QStringLiteral("forecast_hour"), forecastHour},
         {QStringLiteral("bbox_wgs84_west_south_east_north"), QJsonArray{west, south, east, north}},
         {QStringLiteral("variables"), QJsonArray{QStringLiteral("UGRD"), QStringLiteral("VGRD")}},
@@ -347,6 +497,7 @@ bool WeatherDataService::requestWindSubset(const QString &dateUtc,
     };
 
     QNetworkRequest request(url);
+    request.setTransferTimeout(30000);
     request.setHeader(QNetworkRequest::UserAgentHeader,
                       QStringLiteral("BlueSkyPRO-WeatherDataService/0.1"));
     request.setRawHeader("Accept", "application/octet-stream");
@@ -386,7 +537,8 @@ bool WeatherDataService::requestWindSubsetBatch(
     for (const QVariant &value : forecastHours) {
         bool ok = false;
         const double numericHour = value.toDouble(&ok);
-        if (!ok || !std::isfinite(numericHour) || std::floor(numericHour) != numericHour) {
+        if (!ok || !std::isfinite(numericHour) || numericHour < 0 || numericHour > 384
+            || std::floor(numericHour) != numericHour) {
             setError(QStringLiteral("forecast leads must be integer GFS hours"));
             return false;
         }

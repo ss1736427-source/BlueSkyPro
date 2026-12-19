@@ -1,9 +1,14 @@
 #pragma once
 
+#include <array>
 #include <string>
 #include <vector>
 
 namespace bluesky::weather {
+
+// Paired UGRD/VGRD heights in the NOAA 0.25° inventory. The filter also
+// lists heights for other variables, which cannot supply a wind vector.
+inline constexpr std::array<int, 7> gfsWindLevelsAglM{10, 20, 30, 40, 50, 80, 100};
 
 enum class GfsForecastPlanStatus {
     Ready,

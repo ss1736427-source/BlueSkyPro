@@ -28,6 +28,14 @@ QUrl GfsForecastAvailabilityService::buildAtmosDirectoryUrl(const QString&s,QStr
  QDateTime dt;if(!validCycle(s,&dt)){setErrorText(error,QStringLiteral("Cycle must be a valid UTC 00Z/06Z/12Z/18Z timestamp."));return{};}
  return QUrl(kRoot+QStringLiteral("gfs.%1/%2/atmos/").arg(dt.date().toString("yyyyMMdd"),dt.time().toString("hh")));
 }
+bool GfsForecastAvailabilityService::isUnpublishedCycle(int status, const QByteArray &body)
+{
+ // NOMADS uses a specific 403 page for cycles that have not been published yet.
+ // An ordinary 403, a rate limit or a network error must stop the scan.
+ return status == 404 || (status == 403 && body.size() <= 16384
+     && body.contains("<title>Request for Future Data</title>")
+     && body.contains("This data is not yet available."));
+}
 QSet<int> GfsForecastAvailabilityService::parseAvailableForecastHours(const QByteArray&html,const QString&cycle,bool*recognized){
  if(recognized)*recognized=false;
  if(cycle!="00"&&cycle!="06"&&cycle!="12"&&cycle!="18")return{};
@@ -98,7 +106,7 @@ void GfsForecastAvailabilityService::finishCurrentCandidate(){
  QNetworkReply *reply=m_reply.data();const int status=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
  const auto neterr=reply->error();const QString nettext=reply->errorString();const QByteArray body=reply->readAll();
  const QString cycle=m_candidates.at(m_candidateIndex).cycleTimeUtc;reply->deleteLater();m_reply=nullptr;
- if(status==404){m_candidateDiagnostics.push_back(QVariantMap{{"cycle_time_utc",cycle},{"status","NOT_PUBLISHED"},{"http_status",status}});++m_candidateIndex;checkNextCandidate();return;}
+ if(isUnpublishedCycle(status,body)){m_candidateDiagnostics.push_back(QVariantMap{{"cycle_time_utc",cycle},{"status","NOT_PUBLISHED"},{"http_status",status}});++m_candidateIndex;checkNextCandidate();return;}
  // Unknown provider/network failures stop the scan; they are not treated as missing runs.
  if(neterr!=QNetworkReply::NoError||status!=200){failCheck(QStringLiteral("NOMADS availability is indeterminate for %1 (HTTP %2): %3").arg(cycle).arg(status).arg(nettext));return;}
  if(body.isEmpty()||body.size()>kMaxListingBytes){failCheck(QStringLiteral("NOMADS returned an empty or oversized directory listing for %1.").arg(cycle));return;}

@@ -310,29 +310,9 @@ Item {
                  reserveSeconds: root.weatherForecastMarginSeconds, routeVersion: routeVersions.join("|") }
     }
 
-    // GFS is a 0.25-degree grid. One grid interval around the operational
-    // buffer is retained so bilinear interpolation has bracketing cells at
-    // route endpoints and near the mission-area boundary.
-    function gfsGridRequestBounds(bounds) {
-        if (!bounds) return { valid: false, reason: "GFS_BOUNDS_MISSING" }
-        var margin = 0.25
-        var result = {
-            westDeg: Number(bounds.westDeg) - margin,
-            southDeg: Number(bounds.southDeg) - margin,
-            eastDeg: Number(bounds.eastDeg) + margin,
-            northDeg: Number(bounds.northDeg) + margin
-        }
-        if (!Number.isFinite(result.westDeg) || !Number.isFinite(result.southDeg)
-                || !Number.isFinite(result.eastDeg) || !Number.isFinite(result.northDeg)
-                || result.westDeg < -180 || result.eastDeg > 180
-                || result.southDeg < -90 || result.northDeg > 90
-                || result.eastDeg <= result.westDeg || result.northDeg <= result.southDeg
-                || result.eastDeg - result.westDeg > 30
-                || result.northDeg - result.southDeg > 30)
-            return { valid: false, reason: "GFS_GRID_INTERPOLATION_MARGIN_EXCEEDS_SUPPORTED_BOUNDS" }
-        return { valid: true, bounds: result }
-    }
     function invalidateWeatherAcquisition(reason) {
+        // Cancellation can emit synchronous failure signals. Ignore those callbacks.
+        root.weatherAcquisitionStatus = "STALE"
         root.weatherBatchDownloadActive = false
         if (root.forecastAvailabilityService
                 && root.forecastAvailabilityService.state === "CHECKING_NOMADS")
@@ -353,7 +333,6 @@ Item {
         root.weatherMissionStartUtc = ""
         root.weatherCoverageStartUtc = ""
         root.weatherCoverageEndUtc = ""
-        root.weatherAcquisitionStatus = "STALE"
         root.weatherAcquisitionMessage = reason || "MISSION_OR_ROUTE_CHANGED"
     }
 
@@ -386,8 +365,10 @@ Item {
                     validFromUtc, validToUtc, spatialBufferM, areaAltitudesAglM)
         if (!built || built.valid !== true) {
             root.weatherAcquisitionStatus = "BLOCKED"
-            root.weatherAcquisitionMessage = built && built.errors
-                    ? built.errors.join(", ") : "WEATHER_COVERAGE_REQUEST_INVALID"
+            const reason = built && built.errors ? built.errors.join(", ") : "WEATHER_COVERAGE_REQUEST_INVALID"
+            root.weatherAcquisitionMessage = reason.indexOf("NOAA_PROVIDER_LEVELS_DO_NOT_BRACKET_AGL") >= 0
+                    ? "GFS не покрывает заданную высоту. Доступен ветер от 10 до 100 м над землёй."
+                    : reason
             return false
         }
         if (!root.forecastAvailabilityService || !root.weatherDataService) {
@@ -423,6 +404,8 @@ Item {
         var accepted = root.forecastAvailabilityService.checkMissionForecast(
                     validFromUtc, validToUtc)
         if (!accepted) {
+            if (root.weatherAcquisitionStatus !== "CHECKING_FORECAST_AVAILABILITY")
+                return false
             root.scheduleWeatherSourceRetry(root.forecastAvailabilityService.lastError
                     || "GFS_AVAILABILITY_REQUEST_NOT_ACCEPTED")
             return false
@@ -616,35 +599,20 @@ Item {
         if (root.weatherBatchDownloadActive)
             return
 
-        var plan = root.weatherForecastPlan
-        var cycleUtc = String(plan.selected_cycle_utc || "")
-        if (cycleUtc.length !== 20) {
-            root.weatherAcquisitionStatus = "BLOCKED"
-            root.weatherAcquisitionMessage = "GFS_SELECTED_CYCLE_INVALID"
-            return
-        }
-        var dateUtc = cycleUtc.substring(0, 10).replace(/-/g, "")
-        var cycleHour = cycleUtc.substring(11, 13)
-        var request = root.lastWeatherCoverageResult.request
-        var expanded = root.gfsGridRequestBounds(request.bounds)
-        if (!expanded.valid) {
-            root.weatherAcquisitionStatus = "BLOCKED"
-            root.weatherAcquisitionMessage = expanded.reason
-            return
-        }
-        var bounds = expanded.bounds
-        var levels = request.providerLevelsAglM.map(function(level) { return String(level) })
         root.weatherForecastLeadIndex = 0
         root.weatherBatchDownloadActive = true
         root.weatherAcquisitionStatus = "DOWNLOADING"
         root.weatherAcquisitionMessage =
                 "Загрузка общего набора GFS · " + root.weatherForecastLeadHours.length + " сроков"
-        var started = root.weatherDataService.requestWindSubsetBatch(
-                    dateUtc, cycleHour, root.weatherForecastLeadHours,
-                    bounds.westDeg, bounds.southDeg, bounds.eastDeg, bounds.northDeg,
-                    levels)
+        var started = root.weatherDataService.requestWindProducts(
+                    root.weatherForecastPlan, root.lastWeatherCoverageResult.request)
         if (!started && root.weatherBatchDownloadActive) {
             root.weatherBatchDownloadActive = false
+            if (root.weatherDataService.state === "BLOCKED") {
+                root.weatherAcquisitionStatus = "BLOCKED"
+                root.weatherAcquisitionMessage = root.weatherDataService.lastError
+                return
+            }
             root.scheduleWeatherSourceRetry(root.weatherDataService.lastError
                     || "GFS_BATCH_DOWNLOAD_NOT_ACCEPTED")
         }
@@ -803,7 +771,7 @@ Item {
                 root.weatherForecastRetryCount = 0
                 root.weatherForecastRetryPending = false
                 root.weatherAcquisitionStatus = "WEATHER_ASSESSMENT_READY"
-                root.weatherAcquisitionMessage = "Погодное ранжирование завершено · выбран " +
+                root.weatherAcquisitionMessage = "Оценка ветра завершена · выбран " +
                         String(result.selectedCandidateId || root.routeController.routeId) + " · " +
                         Number(result.totalTimeS).toFixed(0) + " с · " +
                         Number(result.totalEnergyWh).toFixed(1) + " Wh"

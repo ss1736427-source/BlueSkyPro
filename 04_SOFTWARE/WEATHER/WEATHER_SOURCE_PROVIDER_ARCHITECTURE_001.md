@@ -64,7 +64,9 @@ ADMINISTRATOR / EXTERNAL CONNECTIONS / WEATHER
 
 The current HMI acquisition path is a built-in NOAA/NCEP NOMADS GFS 0.25-degree GRIB2 integration. It requests mission/candidate-scoped regional U/V subsets and explicit AGL levels, checks directory-listing availability with a short-lived 10-minute cache, reuses immutable forecast products only when request identity, valid time, byte count and SHA-256 match the manifest, and decodes one coherent run for the candidate set.
 
-The generic `WeatherProviderRegistry` currently validates adapter descriptors and provider capability declarations. It is not yet the runtime acquisition interface used by the HMI: the active HMI download/availability services still call NOMADS directly. A provider-neutral acquisition API, adapter implementations for additional sources, canonical product repository and administrator configuration workspace remain future integration work. Do not describe the multi-provider architecture as operationally complete.
+The HMI passes the selected forecast plan and mission coverage to `WeatherDataService.requestWindProducts`. The service checks the NOAA wind descriptor in `WeatherProviderRegistry`, the age of the listing, exact forecast hours, AGL brackets and expanded bounds before starting a batch. Only one built-in wind provider is configured. Availability discovery and transport remain specific to NOMADS. A 404 or a 403 with the explicit NOMADS “Request for Future Data” title and unpublished-data message permits checking the next cycle. Other 403 responses stop the scan.
+
+The administrator can check the NOAA catalog for the next hour independently of an active mission. This verifies file listings only. The pilot and administrator can also request a separate [Open-Meteo model snapshot](https://open-meteo.com/en/docs) for explicit coordinates. The pilot can copy the current map center into the form without starting a request. The point service uses the [non-commercial public API](https://open-meteo.com/en/terms) and keeps a short-lived in-memory result with UTC time, requested and model coordinates, retrieval time and payload hash. Point data never enter the route, NOTAM or readiness calculation.
 
 ## 4. Provider and adapter model
 
@@ -272,17 +274,18 @@ Existing components that should be retained and placed behind this architecture:
 - `WeatherCalculationService`: route weather assessment.
 - `WeatherCoverageBridge`: mission weather coverage request boundary.
 
-These components are not yet a complete provider registry. The GFS services currently contain NOAA-specific endpoints and request semantics. The next implementation step is to introduce the provider-neutral interface and wrap the existing NOAA path as the first built-in adapter without changing its validated behavior.
+The built-in NOAA adapter declares wind capabilities. The service currently performs acquisition for this adapter only. Further providers require a common transport and availability interface, administrator routing and audited configuration.
 
 METAR/SPECI/TAF ingestion remains a separate adapter and parser implementation. Do not mark these products operational until live retrieval, parsing, correction/cancellation handling, provenance, cache and tests are complete.
 
 ## 12.1 Current NOAA GFS vertical-coverage boundary
 
-The current NOAA GFS 0.25-degree GRIB filter exposes discrete wind levels at 2, 10, 20, 30, 40, 50, 80, 100, 1000 and 4000 metres above ground. The BlueSky request builder and decoder must use only levels confirmed by the live provider inventory.
+The 0.25-degree NOMADS product inventory (2026-12-19 06Z, F009) contains paired UGRD/VGRD at 10, 20, 30, 40, 50, 80 and 100 metres above ground. Filter options for other parameters do not establish wind coverage. The coverage builder, provider descriptor and URL builder share `gfsWindLevelsAglM`.
 
-The current interpolation contract permits vertical interpolation only between bracketing AGL levels separated by no more than 100 m. Therefore:
-- low-level requests such as 5 m AGL can be bracketed by 2 m and 10 m;
-- requests between 100 m and 1000 m are not covered by this GFS AGL-level set and must be blocked unless an alternate source supplies suitable levels;
+The current interpolation contract permits vertical interpolation only between bracketing AGL levels separated by no more than 100 m.
+
+- A request at 15 m AGL uses the 10 m and 20 m levels.
+- Requests below 10 m or above 100 m are blocked with this provider.
 - do not widen the 100 m interpolation limit merely to make a request pass;
 - pressure-level wind may be used in a future adapter only after geopotential-height conversion and terrain/DEM-based AGL conversion are implemented and validated.
 

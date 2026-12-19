@@ -2,6 +2,13 @@
 #include <cassert>
 using bluesky::weather::GfsForecastAvailabilityService;
 int main(){
+ const QByteArray future="<title>Request for Future Data</title><p>This data is not yet available. </p>";
+ assert(GfsForecastAvailabilityService::isUnpublishedCycle(404, {}));
+ assert(GfsForecastAvailabilityService::isUnpublishedCycle(403, future));
+ assert(!GfsForecastAvailabilityService::isUnpublishedCycle(403, "<title>Access denied</title>"));
+ assert(!GfsForecastAvailabilityService::isUnpublishedCycle(403, "<title>Request for Future Data</title>"));
+ assert(!GfsForecastAvailabilityService::isUnpublishedCycle(429, future));
+ assert(!GfsForecastAvailabilityService::isUnpublishedCycle(0, future));
  QString error;const auto url=GfsForecastAvailabilityService::buildAtmosDirectoryUrl("2026-11-06T00:00:00Z",&error);
  assert(url.isValid()&&error.isEmpty());
  assert(url.toString()=="https://nomads.ncep.noaa.gov/pub/data/nccf/com/gfs/prod/gfs.20261106/00/atmos/");

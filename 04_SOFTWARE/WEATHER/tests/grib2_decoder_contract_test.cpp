@@ -8,23 +8,31 @@
 #include <cassert>
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
 namespace {
-bool writeWindMessage(const char* path,const char* shortName,
-                      double value,const char* mode,long forecastHour)
+constexpr long windSpeed=1, uWind=2, vWind=3;
+
+bool writeWindMessage(const char* path,long parameter,
+                      double value,const char* mode,long forecastHour,
+                      long level=50,const char* stepType="instant")
 {
     codes_handle* handle=codes_handle_new_from_samples(nullptr,"regular_ll_sfc_grib2");
     if (!handle) return false;
-    std::size_t nameLength=std::string(shortName).size();
+    std::size_t stepLength=std::string(stepType).size();
     std::size_t levelTypeLength=std::string("heightAboveGround").size();
     const bool metadataOk=
-        codes_set_string(handle,"shortName",shortName,&nameLength)==CODES_SUCCESS &&
+        codes_set_long(handle,"centre",7)==CODES_SUCCESS &&
+        codes_set_long(handle,"discipline",0)==CODES_SUCCESS &&
+        codes_set_long(handle,"parameterCategory",2)==CODES_SUCCESS &&
+        codes_set_long(handle,"parameterNumber",parameter)==CODES_SUCCESS &&
+        codes_set_string(handle,"stepType",stepType,&stepLength)==CODES_SUCCESS &&
         codes_set_string(handle,"typeOfLevel","heightAboveGround",&levelTypeLength)==CODES_SUCCESS &&
-        codes_set_long(handle,"level",50)==CODES_SUCCESS &&
+        codes_set_long(handle,"level",level)==CODES_SUCCESS &&
         codes_set_long(handle,"dataDate",20261108)==CODES_SUCCESS &&
         codes_set_long(handle,"dataTime",600)==CODES_SUCCESS &&
         codes_set_long(handle,"forecastTime",forecastHour)==CODES_SUCCESS;
@@ -101,13 +109,41 @@ int main()
     std::remove(pathF000.c_str());
     std::remove(pathF001.c_str());
 
-    assert(writeWindMessage(pathF000.c_str(),"u",4.0,"w",0));
-    assert(writeWindMessage(pathF000.c_str(),"v",2.0,"a",0));
-    assert(writeWindMessage(pathF001.c_str(),"u",6.0,"w",1));
-    assert(writeWindMessage(pathF001.c_str(),"v",3.0,"a",1));
+    assert(writeWindMessage(pathF000.c_str(),uWind,4.0,"w",0));
+    assert(writeWindMessage(pathF000.c_str(),vWind,2.0,"a",0));
+    assert(writeWindMessage(pathF001.c_str(),uWind,6.0,"w",1));
+    assert(writeWindMessage(pathF001.c_str(),vWind,3.0,"a",1));
 
     std::vector<bluesky::weather::WindField> fields;
     std::string error;
+    {
+        // NCEP 10 m components can be named 10u/10v by ecCodes. Use a UTF-8
+        // cache path, keeping ecCodes' narrow filename writer on an ASCII path.
+        const char* fixture="weather_decoder_fixture_10m.grib2";
+        const std::filesystem::path cachePath(u8"weather_decoder_\u0432\u0435\u0442\u0435\u0440.grib2");
+        const auto utf8=cachePath.u8string();
+        const std::string path(utf8.begin(),utf8.end());
+        assert(writeWindMessage(fixture,vWind,-3.0,"w",1,10));
+        assert(writeWindMessage(fixture,uWind,5.0,"a",1,10));
+        std::filesystem::rename(fixture,cachePath);
+        assert(bluesky::weather::Grib2Decoder::decodeWindFile(path,fields,&error));
+        assert(fields.size()==1 && fields.front().level_agl_m==10);
+        assert(fields.front().eastward_mps.front()==5.0);
+        assert(fields.front().northward_mps.front()==-3.0);
+        std::filesystem::remove(cachePath);
+        fields.clear();
+
+        assert(writeWindMessage(fixture,uWind,5.0,"w",0,10,"avg"));
+        assert(writeWindMessage(fixture,vWind,-3.0,"a",0,10,"avg"));
+        assert(!bluesky::weather::Grib2Decoder::decodeWindFile(fixture,fields,&error));
+        assert(fields.empty() && error.find("instantaneous")!=std::string::npos);
+
+        assert(writeWindMessage(fixture,windSpeed,5.0,"w",1,10));
+        assert(writeWindMessage(fixture,vWind,-3.0,"a",1,10));
+        assert(!bluesky::weather::Grib2Decoder::decodeWindFile(fixture,fields,&error));
+        assert(fields.empty() && error.find("unsupported GRIB field")!=std::string::npos);
+        std::remove(fixture);
+    }
     const bool decoded=bluesky::weather::Grib2Decoder::decodeWindFile(pathF000,fields,&error);
     assert(decoded && error.empty());
     assert(fields.size()==1);

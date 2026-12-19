@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
 #include <limits>
 #include <map>
 #include <sstream>
@@ -20,7 +21,7 @@ struct Message {
     int time{0};
     long ni{0};
     long nj{0};
-    std::string short_name;
+    bool is_u{false};
     std::string units;
     std::vector<double> latitudes;
     std::vector<double> longitudes;
@@ -86,25 +87,31 @@ bool readMessage(codes_handle* h, Message& m, std::string* error)
         return false;
     }
 
-    std::string type_of_level, grid_type;
+    long discipline = 0, category = 0, parameter = 0;
+    std::string type_of_level, grid_type, step_type;
     if (!getString(h, "typeOfLevel", type_of_level) ||
         !getString(h, "gridType", grid_type) ||
-        !getString(h, "shortName", m.short_name) ||
+        !getString(h, "stepType", step_type) ||
+        !getLong(h, "discipline", discipline) ||
+        !getLong(h, "parameterCategory", category) ||
+        !getLong(h, "parameterNumber", parameter) ||
         !getString(h, "units", m.units)) {
-        setError(error, "GRIB message is missing type, grid, parameter or units metadata");
+        setError(error, "GRIB message is missing type, grid, step, parameter or units metadata");
         return false;
     }
-    if (type_of_level != "heightAboveGround" ||
-        (m.short_name != "u" && m.short_name != "v") ||
+    // GRIB2 table 4.2 identifies U/V independently of ecCodes aliases such as 10u/10v.
+    if (discipline != 0 || category != 2 || (parameter != 2 && parameter != 3) ||
+        step_type != "instant" || type_of_level != "heightAboveGround" ||
         grid_type != "regular_ll" ||
         (m.units != "m s**-1" && m.units != "m/s")) {
-        setError(error, "unsupported GRIB field: expected U/V in m/s on regular_ll heightAboveGround");
+        setError(error, "unsupported GRIB field: expected instantaneous U/V in m/s on regular_ll heightAboveGround");
         return false;
     }
     if (level <= 0 || ni < 2 || nj < 2 || ni * nj > 20000000) {
         setError(error, "GRIB grid dimensions or AGL level are outside supported bounds");
         return false;
     }
+    m.is_u = parameter == 2;
     m.level = static_cast<int>(level);
     m.date = static_cast<int>(validity_date);
     m.time = static_cast<int>(validity_time);
@@ -185,7 +192,22 @@ bool Grib2Decoder::decodeWindFile(const std::string& path,
                                  std::vector<WindField>& fields,
                                  std::string* error)
 {
+#ifdef _WIN32
+    FILE* file = nullptr;
+    try {
+#if defined(__cpp_lib_char8_t)
+        const std::filesystem::path nativePath(std::u8string(path.begin(), path.end()));
+#else
+        const auto nativePath = std::filesystem::u8path(path);
+#endif
+        file = _wfopen(nativePath.c_str(), L"rb");
+    } catch (const std::system_error&) {
+        setError(error, "invalid UTF-8 GRIB2 input path");
+        return false;
+    }
+#else
     FILE* file = std::fopen(path.c_str(), "rb");
+#endif
     if (!file) {
         setError(error, "cannot open GRIB2 input file");
         return false;
@@ -219,8 +241,8 @@ bool Grib2Decoder::decodeWindFile(const std::string& path,
         codes_handle_delete(handle);
         ++message_count;
         Pair& pair = pairs[Key{message.level, message.date, message.time}];
-        bool& present = message.short_name == "u" ? pair.has_u : pair.has_v;
-        Message& target = message.short_name == "u" ? pair.u : pair.v;
+        bool& present = message.is_u ? pair.has_u : pair.has_v;
+        Message& target = message.is_u ? pair.u : pair.v;
         if (present) {
             failed = true;
             failure = "duplicate U or V message for the same AGL level and valid time";

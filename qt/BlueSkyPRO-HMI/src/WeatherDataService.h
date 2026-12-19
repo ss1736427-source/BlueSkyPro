@@ -29,9 +29,13 @@ public:
     QString cacheDirectory() const;
     QString lastDownloadedFile() const;
 
+    // Resolve a validated mission coverage request against a published forecast
+    // plan. The selected wind provider owns its grid margin and subset format.
+    Q_INVOKABLE bool requestWindProducts(const QVariantMap &plan,
+                                         const QVariantMap &coverageRequest);
+
     // Downloads a bounded NOAA GFS 0.25-degree GRIB2 wind subset asynchronously.
-    // Supported direct AGL levels are confirmed by the current NOMADS filter:
-    // 2, 10, 20, 30, 40, 50, 80, 100, 1000 and 4000 metres.
+    // Only levels with published U/V pairs are eligible.
     Q_INVOKABLE bool requestWindSubset(const QString &dateUtc,
                                        const QString &cycleUtc,
                                        int forecastHour,

@@ -437,8 +437,13 @@ Item {
     // Set only by the authoritative route-planning/revalidation result.
     // HMI must not infer pilot attention from weather/NOTAM presence alone.
     property bool weatherPilotAttentionRequired: false
-    // True only when a live weather stream is connected and supplying data.
-    property bool weatherStreamConnected: false
+    property var pointService: null
+    property var readMapCenter: null
+    property string routeWindState: "NOT_REQUESTED"
+    property string routeWindMessage: ""
+    property var routeWindResult: ({})
+    signal windProfileRequested()
+    onSelectedOperationalToolChanged: operationalDetails.contentY = 0
     property bool notamPilotAttentionRequired: false
     readonly property int checklistActionCount: pilotActions.length
     readonly property bool mapAlertsEnabled:
@@ -759,8 +764,8 @@ Item {
                 Row {
                     anchors.fill: parent
                     spacing: 8
-                    Text { id: weatherStatusLabel; width: parent.width * 0.42; text: "WEATHER"; color: root.weatherStreamConnected ? "#64FF00" : root.amber; font.family: "B612"; font.pixelSize: 11; verticalAlignment: Text.AlignVCenter }
-                    Text { width: parent.width - weatherStatusLabel.width - parent.spacing; text: "NO DATA"; color: root.amber; font.family: "B612"; font.pixelSize: 10; font.bold: true; horizontalAlignment: Text.AlignRight; verticalAlignment: Text.AlignVCenter }
+                    Text { id: weatherStatusLabel; width: parent.width * 0.42; text: "WEATHER"; color: weatherPoint.ready ? root.cyan : root.amber; font.family: "B612"; font.pixelSize: 11; verticalAlignment: Text.AlignVCenter }
+                    Text { width: parent.width - weatherStatusLabel.width - parent.spacing; text: weatherPoint.summary; color: weatherPoint.ready ? root.cyan : root.amber; elide: Text.ElideRight; font.family: "B612"; font.pixelSize: 10; font.bold: true; horizontalAlignment: Text.AlignRight; verticalAlignment: Text.AlignVCenter }
                 }
                 MouseArea { anchors.fill: parent; z: 1; cursorShape: Qt.PointingHandCursor; onClicked: root.selectedOperationalTool = "WEATHER" }
             }
@@ -826,11 +831,48 @@ Item {
                 id: operationalDetailColumn
                 width: operationalDetails.width
                 spacing: 4
-                Text {
+                Column {
                     width: parent.width
                     visible: root.selectedOperationalTool === "WEATHER"
-                    text: "WEATHER · Данные источника не подключены. Проверка условий не выполнена."
-                    color: root.text; font.family: "B612"; font.pixelSize: 11; wrapMode: Text.WordWrap
+                    spacing: 10
+                    PointWeatherCard {
+                        id: weatherPoint
+                        width: parent.width
+                        service: root.pointService
+                        readMapCenter: root.readMapCenter
+                    }
+                    Rectangle { width: parent.width; height: 1; color: "#2B4055" }
+                    Text {
+                        text: "ВЕТЕР ПО МАРШРУТУ · GFS"
+                        color: root.cyan; font.family: "B612"; font.bold: true; font.pixelSize: 11
+                    }
+                    Text {
+                        width: parent.width
+                        text: root.routeWindState === "NOT_REQUESTED"
+                            ? "Задайте время вылета UTC и буфер в профиле проверенного маршрута."
+                            : root.routeWindMessage
+                        textFormat: Text.PlainText; wrapMode: Text.Wrap
+                        color: root.routeWindState === "WEATHER_ASSESSMENT_READY" ? root.text : root.amber
+                        font.family: "B612"; font.pixelSize: 11
+                    }
+                    Text {
+                        width: parent.width
+                        visible: root.routeWindState === "WEATHER_ASSESSMENT_READY"
+                        text: visible ? "Выпуск NOAA " + String(root.routeWindResult.modelRunUtc || "—")
+                            + "\nСнимок " + String(root.routeWindResult.weatherSnapshotId || "—") : ""
+                        textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere
+                        color: root.secondary; font.family: "B612"; font.pixelSize: 10
+                    }
+                    Rectangle {
+                        width: parent.width; height: 30; radius: 4; color: "#112A3B"; border.color: "#315770"
+                        Text { anchors.centerIn: parent; text: "Открыть профиль маршрута"; color: root.cyan; font.pixelSize: 11 }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.windProfileRequested() }
+                    }
+                    Text {
+                        width: parent.width; wrapMode: Text.WordWrap; color: root.secondary
+                        font.family: "B612"; font.pixelSize: 10
+                        text: "Прогноз ветра не подтверждает готовность к полёту."
+                    }
                 }
                 Text {
                     width: parent.width
@@ -1217,7 +1259,9 @@ Item {
         id: atcWorkArea
         visible: root.atcHeaderVisible || root.atcVisibleButtonCount > 0
         x: 16
-        y: root.draggingPanel === "ATC" ? root.dragVisualY : root.panelPositionY("ATC")
+        // Give the weather detail its full scroll area even with an old saved ATC position.
+        y: root.selectedOperationalTool === "WEATHER" ? Math.max(54, root.height - root.bottomInset - height - 8)
+            : root.draggingPanel === "ATC" ? root.dragVisualY : root.panelPositionY("ATC")
         width: parent.width - 32
         height: root.atcWorkAreaHeight
         clip: false
