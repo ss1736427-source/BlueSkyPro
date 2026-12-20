@@ -438,7 +438,7 @@ Item {
     // HMI must not infer pilot attention from weather/NOTAM presence alone.
     property bool weatherPilotAttentionRequired: false
     property var pointService: null
-    property var readMapCenter: null
+    property var weatherCenter: null
     property string routeWindState: "NOT_REQUESTED"
     property string routeWindMessage: ""
     property var routeWindResult: ({})
@@ -764,7 +764,7 @@ Item {
                 Row {
                     anchors.fill: parent
                     spacing: 8
-                    Text { id: weatherStatusLabel; width: parent.width * 0.42; text: "WEATHER"; color: weatherPoint.ready ? root.cyan : root.amber; font.family: "B612"; font.pixelSize: 11; verticalAlignment: Text.AlignVCenter }
+                    Text { id: weatherStatusLabel; width: parent.width * 0.42; text: "WEATHER"; color: weatherPoint.ready ? root.green : root.amber; font.family: "B612"; font.pixelSize: 11; verticalAlignment: Text.AlignVCenter }
                     Text { width: parent.width - weatherStatusLabel.width - parent.spacing; text: weatherPoint.summary; color: weatherPoint.ready ? root.cyan : root.amber; elide: Text.ElideRight; font.family: "B612"; font.pixelSize: 10; font.bold: true; horizontalAlignment: Text.AlignRight; verticalAlignment: Text.AlignVCenter }
                 }
                 MouseArea { anchors.fill: parent; z: 1; cursorShape: Qt.PointingHandCursor; onClicked: root.selectedOperationalTool = "WEATHER" }
@@ -839,7 +839,10 @@ Item {
                         id: weatherPoint
                         width: parent.width
                         service: root.pointService
-                        readMapCenter: root.readMapCenter
+                        mapModeAvailable: true
+                        mapCenter: root.weatherCenter
+                        monitorEnabled: root.visible && (root.selectedOperationalTool === "" || root.selectedOperationalTool === "WEATHER")
+                                        && (panelSettingsPopup.enabledTools.indexOf("Weather") >= 0 || root.weatherPilotAttentionRequired)
                     }
                     Rectangle { width: parent.width; height: 1; color: "#2B4055" }
                     Text {

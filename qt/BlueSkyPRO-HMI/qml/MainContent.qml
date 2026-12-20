@@ -771,7 +771,7 @@ Item {
         RightPanel {
             id: rightPanel
             pointService: typeof pilotPointWeather !== "undefined" ? pilotPointWeather : null
-            readMapCenter: function(callback) { flightChart.readMapCenter(callback) }
+            weatherCenter: flightChart.weatherCenter
             routeWindState: missionProfileWindow.weatherAcquisitionStatus
             routeWindMessage: missionProfileWindow.weatherAcquisitionMessage
             routeWindResult: missionProfileWindow.weatherAssessmentResult

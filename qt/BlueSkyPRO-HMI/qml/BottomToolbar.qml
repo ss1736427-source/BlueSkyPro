@@ -14,7 +14,7 @@ Item {
     property bool leftOpen: true
     property bool rightOpen: true
     property string clockTimeZone: "MSK"
-    property int clockTick: 0
+    property int utcMinute: 0
 
     // Bottom-toolbar configuration is presentation state only.
     // It never changes mission data, flight logic, or safety state.
@@ -248,14 +248,17 @@ signal workspaceContextRequested(string tool)
         root.toolConfigurationChanged(settings.toolOrderJson, settings.enabledToolsJson)
     }
 
-    function formattedClock() {
-        var now = new Date()
-        var shiftHours = root.clockTimeZone === "UTC" ? 0 : 3
-        var displayDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(),
-                                            now.getUTCHours() + shiftHours, now.getUTCMinutes()))
-        var hours = ("0" + displayDate.getUTCHours()).slice(-2)
-        var minutes = ("0" + displayDate.getUTCMinutes()).slice(-2)
-        return hours + ":" + minutes + (root.clockTimeZone === "UTC" ? " UTC" : " МСК")
+    function syncClock() {
+        // Sample the system clock after delays or sleep and align the next minute.
+        const now = Date.now()
+        root.utcMinute = Math.floor(now / 60000)
+        clockTimer.interval = Math.min(1000, 60000 - now % 60000)
+    }
+
+    function formattedClock(minute, zone) {
+        const utc = zone === "UTC"
+        const time = new Date((minute + (utc ? 0 : 180)) * 60000)
+        return time.toISOString().slice(11, 16) + (utc ? " UTC" : " МСК")
     }
 
     function setClockTimeZone(zone) {
@@ -351,7 +354,10 @@ signal workspaceContextRequested(string tool)
         saveConfiguration()
     }
 
-    Component.onCompleted: loadConfiguration()
+    Component.onCompleted: {
+        loadConfiguration()
+        syncClock()
+    }
 
     Rectangle {
         anchors.fill: parent
@@ -391,11 +397,19 @@ signal workspaceContextRequested(string tool)
     }
 
     Timer {
+        id: clockTimer
         interval: 1000
         repeat: true
         running: true
-        triggeredOnStart: true
-        onTriggered: root.clockTick += 1
+        onTriggered: root.syncClock()
+    }
+
+    Connections {
+        target: Qt.application
+        function onStateChanged() {
+            if (Qt.application.state === Qt.ApplicationActive)
+                root.syncClock()
+        }
     }
 
     Row {
@@ -633,10 +647,7 @@ signal workspaceContextRequested(string tool)
             Text {
                 anchors.centerIn: parent
                 id: clockText
-                text: {
-                    root.clockTick
-                    return root.formattedClock()
-                }
+                text: root.formattedClock(root.utcMinute, root.clockTimeZone)
                 color: root.secondary
                 font.family: "B612 Mono"
                 font.pixelSize: 14

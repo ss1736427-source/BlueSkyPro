@@ -66,7 +66,7 @@ The current HMI acquisition path is a built-in NOAA/NCEP NOMADS GFS 0.25-degree 
 
 The HMI passes the selected forecast plan and mission coverage to `WeatherDataService.requestWindProducts`. The service checks the NOAA wind descriptor in `WeatherProviderRegistry`, the age of the listing, exact forecast hours, AGL brackets and expanded bounds before starting a batch. Only one built-in wind provider is configured. Availability discovery and transport remain specific to NOMADS. A 404 or a 403 with the explicit NOMADS “Request for Future Data” title and unpublished-data message permits checking the next cycle. Other 403 responses stop the scan.
 
-The administrator can check the NOAA catalog for the next hour independently of an active mission. This verifies file listings only. The pilot and administrator can also request a separate [Open-Meteo model snapshot](https://open-meteo.com/en/docs) for explicit coordinates. The pilot can copy the current map center into the form without starting a request. The point service uses the [non-commercial public API](https://open-meteo.com/en/terms) and keeps a short-lived in-memory result with UTC time, requested and model coordinates, retrieval time and payload hash. Point data never enter the route, NOTAM or readiness calculation.
+The administrator can check the NOAA catalog for the next hour independently of an active mission. This verifies file listings only. The pilot and administrator can also request a separate [Open-Meteo model snapshot](https://open-meteo.com/en/docs) for explicit coordinates. The pilot weather summary automatically follows the settled map center while the Weather tool is displayed. A change of center invalidates the previous point. Manual mode pins the pilot query to explicit coordinates. Administrator queries remain manual. The point service uses the [non-commercial public API](https://open-meteo.com/en/terms) and keeps a short-lived in-memory result with UTC time, requested and model coordinates, retrieval time and payload hash. Point data never enter the route, NOTAM or readiness calculation.
 
 ## 4. Provider and adapter model
 
@@ -261,7 +261,7 @@ A mission weather request is formed from the approved mission area, route geomet
 9. Trigger re-evaluation only when a relevant dependency changes.
 10. Send material changes to a separately verified weather-aware optimizer integration.
 
-Map pan/zoom must not trigger new acquisition. Cache TTL for availability metadata is not forecast validity. Product validity is determined by each product's own time and coverage semantics.
+Map pan/zoom must not trigger a mission forecast request. The pilot point display is independent of the mission. Cache TTL for availability metadata is not forecast validity. Product validity is determined by each product's own time and coverage semantics.
 
 ## 12. Relationship to existing weather implementation
 
@@ -295,7 +295,7 @@ The provider registry must declare discrete levels and its maximum vertical inte
 
 The HMI weather request is formed only after the canonical route candidate set has been validated. The initial time window covers the longest candidate route using the selected, validated and approved UAV performance profile, climb/descent rates and the configured operational reserve (currently 30 minutes). This reserve is a BlueSky planning margin, not a METAR/TAF regulatory validity period.
 
-For GFS 0.25-degree subsetting, the acquisition bounds are built from the union of the candidate-route coverage and expanded by one grid interval around the mission's configured spatial buffer. This retains bracketing grid cells for bilinear interpolation near route and area boundaries. Map pan/zoom does not trigger acquisition.
+For GFS 0.25-degree subsetting, the acquisition bounds are built from the union of the candidate-route coverage and expanded by one grid interval around the mission's configured spatial buffer. This retains bracketing grid cells for bilinear interpolation near route and area boundaries. Map pan/zoom does not trigger GFS acquisition.
 
 The current weather trajectory engine:
 1. verifies that forecast files belong to one model run and match their manifest identity, byte size and SHA-256;

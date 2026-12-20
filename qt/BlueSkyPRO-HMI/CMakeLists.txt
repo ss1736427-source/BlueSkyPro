@@ -6,6 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Core Quick Location Positioning Network Concurrent WebEngineQuick WebEngineCore WebChannel)
 find_package(GDAL CONFIG REQUIRED)
+find_package(PROJ CONFIG REQUIRED)
 
 # GRIB2 decoding is optional for developer builds, but CI packages enable it explicitly.
 option(BLUESKY_ENABLE_ECCODES "Build the ecCodes GRIB2 weather decoder" OFF)
@@ -153,7 +154,7 @@ qt_add_resources(appBlueSkyPRO maplibre_vendor
 
 target_compile_features(appBlueSkyPRO PRIVATE cxx_std_20)
 target_include_directories(appBlueSkyPRO PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../.. ${CMAKE_CURRENT_SOURCE_DIR}/../../04_SOFTWARE/WEATHER)
-target_link_libraries(appBlueSkyPRO PRIVATE bluesky_planning Qt6::Core Qt6::Quick Qt6::Location Qt6::Positioning Qt6::Network Qt6::Concurrent Qt6::WebEngineQuick Qt6::WebEngineCore Qt6::WebChannel GDAL::GDAL)
+target_link_libraries(appBlueSkyPRO PRIVATE bluesky_planning Qt6::Core Qt6::Quick Qt6::Location Qt6::Positioning Qt6::Network Qt6::Concurrent Qt6::WebEngineQuick Qt6::WebEngineCore Qt6::WebChannel GDAL::GDAL PROJ::proj)
 
 # BLUESKY_ENABLE_ECCODES is consumed by bluesky_planning above. Its public
 # compile definition and ecCodes link dependency propagate to the HMI runtime.
@@ -246,7 +247,7 @@ add_executable(mt01_mapping_bridge_test
     src/NotamGeometryEngine.h
 )
 target_include_directories(mt01_mapping_bridge_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../.. ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_link_libraries(mt01_mapping_bridge_test PRIVATE bluesky_planning Qt6::Core)
+target_link_libraries(mt01_mapping_bridge_test PRIVATE bluesky_planning Qt6::Core GDAL::GDAL PROJ::proj)
 target_compile_features(mt01_mapping_bridge_test PRIVATE cxx_std_20)
 target_compile_options(mt01_mapping_bridge_test PRIVATE
     "$<$<CXX_COMPILER_ID:GNU,Clang>:-UNDEBUG>"
@@ -326,7 +327,7 @@ add_executable(notam_geometry_engine_test
     src/NotamGeometryEngine.cpp
     src/NotamGeometryEngine.h
 )
-target_link_libraries(notam_geometry_engine_test PRIVATE Qt6::Core)
+target_link_libraries(notam_geometry_engine_test PRIVATE Qt6::Core GDAL::GDAL PROJ::proj)
 target_compile_options(notam_geometry_engine_test PRIVATE
     "$<$<CXX_COMPILER_ID:GNU,Clang>:-UNDEBUG>"
     "$<$<CXX_COMPILER_ID:MSVC>:/UNDEBUG>"

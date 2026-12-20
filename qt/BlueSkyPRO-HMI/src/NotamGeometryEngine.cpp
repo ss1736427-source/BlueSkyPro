@@ -9,12 +9,17 @@
 #include <QVariantList>
 #include <QVector>
 #include <QtMath>
+#include <cmath>
+#include <memory>
+#include <geodesic.h>
+#include <ogr_geometry.h>
 
 namespace {
 struct Coord { double lat=0, lon=0; bool ok=false; };
 Coord coord(const QString &s) {
     static const QRegularExpression re(QStringLiteral("(\\d{2})(\\d{2})(\\d{2})?([NS])\\s*(\\d{3})(\\d{2})(\\d{2})?([EW])"), QRegularExpression::CaseInsensitiveOption);
-    auto m=re.match(s); if(!m.hasMatch()) return {};
+    auto m=re.match(s); if(!m.hasMatch() || m.capturedLength()!=s.size()) return {};
+    for (int i : {2, 3, 6, 7}) if (m.captured(i).toInt() >= 60) return {};
     double a=m.captured(1).toDouble()+m.captured(2).toDouble()/60.0+m.captured(3).toDouble()/3600.0;
     double b=m.captured(5).toDouble()+m.captured(6).toDouble()/60.0+m.captured(7).toDouble()/3600.0;
     if(a>90||b>180)return {};
@@ -153,10 +158,135 @@ QVariantMap activationSchedule(const QString &text) {
     result[QStringLiteral("intervals")] = intervals;
     return result;
 }
-QJsonArray circle(double lat,double lon,double km) {
-    QJsonArray ring;const double rad=qDegreesToRadians(lat);constexpr double pi=3.14159265358979323846;
-    for(int i=0;i<72;++i){double a=2*pi*i/72;ring.append(QJsonArray{lon+km*qCos(a)/(111.32*qMax(0.01,qCos(rad))),lat+km*qSin(a)/110.574});}
-    ring.append(ring.first());return ring;
+const geod_geodesic &wgs84() {
+    static const auto ellipsoid = [] {
+        geod_geodesic g;
+        geod_init(&g, 6378137.0, 1.0 / 298.257223563);
+        return g;
+    }();
+    return ellipsoid;
+}
+
+QJsonArray destination(double lat, double lon, double bearing, double metres) {
+    double y, x;
+    geod_direct(&wgs84(), lat, lon, bearing, metres, &y, &x, nullptr);
+    if (!qIsFinite(x) || !qIsFinite(y) || qAbs(x - lon) > 180.0) return {};
+    return {x, y};
+}
+
+QJsonArray circle(double lat, double lon, double km) {
+    QJsonArray ring;
+    for (int i = 0; i < 72; ++i) {
+        const auto p = destination(lat, lon, 90.0 - i * 5.0, km * 1000.0);
+        if (p.isEmpty()) return {};
+        ring.append(p);
+    }
+    ring.append(ring.first());
+    return ring;
+}
+
+// Local azimuthal equidistant coordinates in metres. Densify each WGS84
+// geodesic before buffering so long legs do not become projected chords.
+// GEOS merges overlaps and keeps the holes of closed / crossing routes.
+QJsonObject corridorGeometry(const QVector<Coord> &points, double halfWidth) {
+    if (points.size() < 2 || halfWidth <= 0 || halfWidth > 500000) return {};
+    double south = 90, north = -90, west = 180, east = -180;
+    for (const auto &p : points) {
+        south = qMin(south, p.lat); north = qMax(north, p.lat);
+        west = qMin(west, p.lon); east = qMax(east, p.lon);
+    }
+    if (east - west >= 180) return {};
+    const double lat = (north + south) / 2, lon = (west + east) / 2;
+    OGRLineString line;
+    auto add = [&](double y, double x) {
+        double distance, azimuth;
+        geod_inverse(&wgs84(), lat, lon, y, x, &distance, &azimuth, nullptr);
+        // Bound distortion and work on malformed or non-local descriptions.
+        if (!qIsFinite(distance) || distance + halfWidth > 600000 || line.getNumPoints() >= 2048)
+            return false;
+        const double angle = qDegreesToRadians(azimuth);
+        line.addPoint(distance * qSin(angle), distance * qCos(angle));
+        return true;
+    };
+    if (!add(points.first().lat, points.first().lon)) return {};
+    for (int i = 1; i < points.size(); ++i) {
+        const auto &a = points[i - 1], &b = points[i];
+        double length, bearing;
+        geod_inverse(&wgs84(), a.lat, a.lon, b.lat, b.lon, &length, &bearing, nullptr);
+        if (length < 0.01) continue;
+        const int steps = qCeil(length / 10000.0);
+        for (int j = 1; j < steps; ++j) {
+            double y, x;
+            geod_direct(&wgs84(), a.lat, a.lon, bearing, length * j / steps, &y, &x, nullptr);
+            if (!add(y, x)) return {};
+        }
+        if (!add(b.lat, b.lon)) return {};
+    }
+    if (line.getNumPoints() < 2) return {};
+    std::unique_ptr<OGRGeometry> band(line.Buffer(halfWidth, 24));
+    if (!band || band->IsEmpty() || band->getGeometryType() != wkbPolygon || !band->IsValid())
+        return {};
+    const auto *polygon = band->toPolygon();
+    QJsonArray rings;
+    for (int i = -1; i < polygon->getNumInteriorRings(); ++i) {
+        const auto *r = i < 0 ? polygon->getExteriorRing() : polygon->getInteriorRing(i);
+        QJsonArray ring;
+        for (int j = 0; j < r->getNumPoints(); ++j) {
+            const double x = r->getX(j), y = r->getY(j);
+            const auto p = destination(lat, lon, qRadiansToDegrees(qAtan2(x, y)), std::hypot(x, y));
+            if (p.isEmpty()) return {};
+            ring.append(p);
+        }
+        rings.append(ring);
+    }
+    return {{"type", "Polygon"}, {"coordinates", rings}};
+}
+
+// Only accept a contiguous coordinate list belonging to this line. Repeated
+// translations may describe the same route, but never concatenate them.
+QJsonObject parseCorridor(const QString &text) {
+    static const QRegularExpression header(QStringLiteral(
+        R"((?<![\w.,+-])(\d+(?:[.,]\d+)?)\s*(NM|KM|M)\s+(?:ON\s+)?EITHER\s+SIDE\s+OF\s+(?:(?:A|THE)\s+)?(?:STRAIGHT\s+)?LINE(?:\s+CONNECTING)?(?:\s+THE)?(?:\s+(?:FLW|FOLLOWING))?(?:\s+POINTS?)?(?:\s+OF\s+COORD(?:INATES)?)?\s*:?\s*)"),
+        QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression vertex(QStringLiteral(
+        R"((\d{4}(?:\d{2})?[NS]\s*\d{5}(?:\d{2})?[EW])\b)"),
+        QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression separator(QStringLiteral(R"(\s*[-,]?\s*)"));
+    static const QRegularExpression more(QStringLiteral(R"(^\s*[-,\d])"));
+    auto matches = header.globalMatch(text);
+    QString first;
+    QVector<Coord> points;
+    double width = 0;
+    while (matches.hasNext()) {
+        const auto m = matches.next();
+        const auto unit = m.captured(2).toUpper();
+        const double metres = m.captured(1).replace(',', '.').toDouble()
+            * (unit == "NM" ? 1852.0 : unit == "KM" ? 1000.0 : 1.0);
+        qsizetype pos = m.capturedEnd();
+        QVector<Coord> route;
+        QString signature;
+        while (true) {
+            const auto v = vertex.match(text, pos, QRegularExpression::NormalMatch,
+                                        QRegularExpression::AnchorAtOffsetMatchOption);
+            if (!v.hasMatch()) break;
+            const auto p = coord(v.captured(1));
+            if (!p.ok || route.size() >= 256) return {};
+            route.append(p);
+            signature += v.captured(1).simplified().remove(' ').toUpper();
+            pos = v.capturedEnd();
+            const auto next = separator.match(text, pos).capturedEnd();
+            if (next == pos || !vertex.match(text, next, QRegularExpression::NormalMatch,
+                                             QRegularExpression::AnchorAtOffsetMatchOption).hasMatch())
+                break;
+            pos = next;
+        }
+        if (route.size() < 2 || more.match(text.mid(pos)).hasMatch()) return {};
+        if (!first.isEmpty() && (first != signature || width != metres)) return {};
+        first = signature;
+        points = route;
+        width = metres;
+    }
+    return corridorGeometry(points, width);
 }
 struct GeoPoint { double lon=0.0, lat=0.0; };
 
@@ -444,10 +574,23 @@ QVariantMap NotamGeometryEngine::normalize(const QVariantMap &source) {
     text.replace(QStringLiteral("\\r"), QStringLiteral("\n"));
     out[QStringLiteral("activationSchedule")] = activationSchedule(text);
     QString lower=source.value("lowerLimitRaw").toString().trimmed(),upper=source.value("upperLimitRaw").toString().trimmed();
-    static const QRegularExpression fr(QStringLiteral("(?:^|\\n)F\\)\\s*([^\\r\\n]+)"),QRegularExpression::CaseInsensitiveOption);
-    static const QRegularExpression gr(QStringLiteral("(?:^|\\n)G\\)\\s*([^\\r\\n]+)"),QRegularExpression::CaseInsensitiveOption);
-    if(lower.isEmpty()){auto m=fr.match(text);if(m.hasMatch())lower=m.captured(1).trimmed().split(QRegularExpression("\\s{2,}")).first();}
-    if(upper.isEmpty()){auto m=gr.match(text);if(m.hasMatch())upper=m.captured(1).trimmed().split(QRegularExpression("\\s{2,}")).first();}
+    // Keep structured limits authoritative. A formatted NOTAM may put both
+    // items on one line, including the closing parenthesis of the message.
+    if (lower.isEmpty() || upper.isEmpty()) {
+        static const QRegularExpression limits(QStringLiteral(
+            R"((?:^|[\r\n])[ \t]*F\)[ \t]*([^\r\n]*?)(?:[ \t]*(?:\r?\n[ \t]*)?G\)[ \t]*([^\r\n]*))?(?=[\r\n]|$))"),
+            QRegularExpression::CaseInsensitiveOption);
+        static const QRegularExpression upperOnly(QStringLiteral(
+            R"((?:^|[\r\n])[ \t]*G\)[ \t]*([^\r\n]+))"), QRegularExpression::CaseInsensitiveOption);
+        const auto fields = limits.match(text);
+        if (lower.isEmpty()) lower = fields.captured(1).trimmed();
+        if (upper.isEmpty()) {
+            upper = fields.hasCaptured(2) ? fields.captured(2).trimmed()
+                                          : upperOnly.match(text).captured(1).trimmed();
+            if (upper.endsWith(')')) upper.chop(1);
+            upper = upper.trimmed();
+        }
+    }
     double lo=0,hi=0;QString ld,hd;const bool lowerParsed=alt(lower,lo,ld);
     const bool upperParsed=alt(upper,hi,hd);
     // Only ground-referenced AGL and mean-sea-level bounds can validate
@@ -466,16 +609,19 @@ QVariantMap NotamGeometryEngine::normalize(const QVariantMap &source) {
         &&ld==QStringLiteral("AGL")&&qAbs(lo)<0.001&&hd==QStringLiteral("AMSL");
     const bool groundToUnreferencedHeight=lowerParsed&&upperParsed&&hi>lo
         &&ld==QStringLiteral("AGL")&&qAbs(lo)<0.001&&hd==QStringLiteral("UNSPECIFIED");
-    const bool verticalDisplayEligible=sameDisplayDatum||groundToFlightLevel||groundToAmsl||groundToUnreferencedHeight;
-    const QString verticalDisplayMode=groundToFlightLevel
-        ? QStringLiteral("GROUND_TO_FL_VISUAL_ONLY")
-        : (groundToAmsl
-            ? QStringLiteral("GROUND_TO_AMSL_VISUAL_ONLY")
-            : (groundToUnreferencedHeight
-            ? QStringLiteral("GROUND_TO_UNREFERENCED_HEIGHT_VISUAL_ONLY")
-            : (ld==QStringLiteral("FL")&&hd==QStringLiteral("FL")
-                ? QStringLiteral("FL_BAND_VISUAL_ONLY")
-                : (vok ? ld : QStringLiteral("UNRESOLVED")))));
+    // An elevated AGL floor can be drawn below a nominal FL/AMSL ceiling.
+    // These are separate references, never a validated planning interval.
+    const bool elevatedAgl=lowerParsed && upperParsed && lo>0 && hi>lo
+        && ld=="AGL" && (hd=="FL" || hd=="AMSL");
+    const bool verticalDisplayEligible=sameDisplayDatum||groundToFlightLevel||groundToAmsl
+        ||groundToUnreferencedHeight||elevatedAgl;
+    QString verticalDisplayMode=QStringLiteral("UNRESOLVED");
+    if (vok) verticalDisplayMode=ld;
+    else if (groundToFlightLevel) verticalDisplayMode="GROUND_TO_FL_VISUAL_ONLY";
+    else if (groundToAmsl) verticalDisplayMode="GROUND_TO_AMSL_VISUAL_ONLY";
+    else if (groundToUnreferencedHeight) verticalDisplayMode="GROUND_TO_UNREFERENCED_HEIGHT_VISUAL_ONLY";
+    else if (elevatedAgl) verticalDisplayMode="AGL_TO_"+hd+"_VISUAL_ONLY";
+    else if (sameDisplayDatum && ld=="FL") verticalDisplayMode="FL_BAND_VISUAL_ONLY";
     out["lowerLimitRaw"]=lower;out["upperLimitRaw"]=upper;out["lowerMeters"]=lo;out["upperMeters"]=hi;
     out["lowerDatum"]=ld;out["upperDatum"]=hd;
     QJsonObject g;const QString raw=source.value("geometryJson").toString();
@@ -485,15 +631,36 @@ QVariantMap NotamGeometryEngine::normalize(const QVariantMap &source) {
     const QString sourceGeometryType = g.value("type").toString();
     const bool sourceAreaGeometry = sourceGeometryType == QStringLiteral("Polygon")
         || sourceGeometryType == QStringLiteral("MultiPolygon");
-    bool compoundParsed=false;
-    // Prefer explicit compound text over an upstream single-polygon approximation.
-    {
-        // Only reconstruct textual compound geometry when the upstream FAA
-        // GeoJSON is absent or is not already an area geometry. A valid source
-        // Polygon/MultiPolygon is authoritative and must not be replaced by a
-        // partial parse of its formatted text translation.
-        const bool hasAuthoritativeArea = g.value("type").toString() == QStringLiteral("Polygon")
-            || g.value("type").toString() == QStringLiteral("MultiPolygon");
+    // Shape qualifiers take precedence over generic AREA coordinate lists.
+    // Unknown FIR/border segments cannot be replaced by straight chords.
+    static const QRegularExpression boundary(QStringLiteral(
+        R"(\b(?:BORDER|FRONTIER|FIR\s+(?:BDRY|BOUNDARY)|(?:EXC|EXCEPT|EXCLUDING|EXCL)\s+(?:[A-Z]+\s+){0,4}FIR)\b)"),
+        QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression corridor(QStringLiteral(R"(\bEITHER\s+SIDE\b)"),
+                                              QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression centred(QStringLiteral(
+        R"(\bCIRCLE\s+CENT(?:ER|R)ED\s+ON\s+(?:POINT\s+OF\s+COORD\s*:?\s*)?(\d{4,6}[NS]\s*\d{5,7}[EW])\s+WITH\s+(\d+(?:[.,]\d+)?)\s*(NM|KM|M)\s+RADIUS\b)"),
+        QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression radiusFirst(QStringLiteral(
+        R"(\b(?:WI|WITHIN)\s+(\d+(?:[.,]\d+)?)\s*(NM|KM|M)\s+RADIUS\s+CENT(?:ER|R)ED\s+ON\s+(\d{4,6}[NS]\s*\d{5,7}[EW])\b)"),
+        QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression position(QStringLiteral(R"(\d{4,6}[NS]\s*\d{5,7}[EW](?!\d))"),
+                                             QRegularExpression::CaseInsensitiveOption);
+    const bool needsBoundary = !sourceAreaGeometry && boundary.match(text).hasMatch()
+        && position.match(text).hasMatch();
+    const bool isCorridor = !sourceAreaGeometry && corridor.match(text).hasMatch();
+    QString unresolved;
+    const bool parseAreas = !sourceAreaGeometry && !needsBoundary && !isCorridor;
+    bool compoundParsed = false;
+    if (needsBoundary) {
+        g = {};
+        unresolved = QStringLiteral("BOUNDARY_DATA_REQUIRED");
+    } else if (isCorridor) {
+        g = parseCorridor(text);
+    }
+    if (parseAreas) {
+        text.replace(centred, QStringLiteral("CIRCLE RADIUS \\2\\3 CENTRE \\1"));
+        text.replace(radiusFirst, QStringLiteral("CIRCLE RADIUS \\1\\2 CENTRE \\3"));
         static const QRegularExpression sectionRe(QStringLiteral("AS\\s+FLW\\s*:\\s*([\\s\\S]*?)(?=\\bF\\)|\\bG\\)|$)"),QRegularExpression::CaseInsensitiveOption);
         static const QRegularExpression itemRe(QStringLiteral("(?:^|\\n)\\s*\\d+\\.\\s*([\\s\\S]*?)(?=(?:\\n\\s*\\d+\\.)|$)"));
         static const QRegularExpression coordinateRe(QStringLiteral("\\d{4,6}[NS]\\s*\\d{5,7}[EW]"),QRegularExpression::CaseInsensitiveOption);
@@ -502,7 +669,6 @@ QVariantMap NotamGeometryEngine::normalize(const QVariantMap &source) {
         QSet<QString> seenRings;
         auto sections=sectionRe.globalMatch(text);
         bool allItemsValid=true;
-        if (hasAuthoritativeArea) sections = sectionRe.globalMatch(QString());
         int itemCount=0;
         while(sections.hasNext()&&allItemsValid){
             const QString section=sections.next().captured(1);
@@ -545,7 +711,7 @@ QVariantMap NotamGeometryEngine::normalize(const QVariantMap &source) {
             compoundParsed=true;
         }
     }
-    if (!compoundParsed && !sourceAreaGeometry) {
+    if (parseAreas && !compoundParsed) {
         // A supplied Polygon/MultiPolygon is the authoritative horizontal
         // geometry. Never replace it with a text-derived approximation: the
         // formatted NOTAM text may use rounded coordinates or a different
@@ -558,7 +724,7 @@ QVariantMap NotamGeometryEngine::normalize(const QVariantMap &source) {
             compoundParsed = true;
         }
     }
-    if(!compoundParsed&&g.value("type").toString()!="Polygon"&&g.value("type").toString()!="MultiPolygon"){
+    if (parseAreas && !compoundParsed) {
         static const QRegularExpression area(QStringLiteral("(?:AIRSPACE\\s+CLSD\\s+WI\\s+AREA|AREA|DEFINED\\s+BY)\\s*:?([\\s\\S]*?)(?=\\bF\\)|\\bG\\)|$)"),QRegularExpression::CaseInsensitiveOption);
         auto am=area.match(text);QString candidate=am.hasMatch()?am.captured(1):QString();
         static const QRegularExpression cr(QStringLiteral("\\d{4,6}[NS]\\s*\\d{5,7}[EW]"),QRegularExpression::CaseInsensitiveOption);
@@ -598,12 +764,18 @@ QVariantMap NotamGeometryEngine::normalize(const QVariantMap &source) {
     out["geometryJson"] = displayGeometry
         ? QString::fromUtf8(QJsonDocument(g).toJson(QJsonDocument::Compact)) : QString();
     out["geometryType"] = displayGeometry ? type : QString();
-    out["geometryValidated"] = areaGeometry && vok;
+    if (isCorridor && !needsBoundary && !areaGeometry) unresolved = QStringLiteral("CORRIDOR_UNRESOLVED");
+    // A projected buffer is for the map only. Never certify it for flight planning.
+    const bool validated = areaGeometry && vok && !isCorridor;
+    out["geometryAvailable"] = displayGeometry;
+    out["geometryValidated"] = validated;
     out["restrictionGeometryStatus"] = areaGeometry
         ? (vok ? "VALIDATED" : "MISSING_OR_INCOMPATIBLE_VERTICAL_BOUNDS")
         : (sourceAreaGeometry ? "DISPLAY_ONLY_INVALID_TOPOLOGY"
                               : (displayGeometry ? "DISPLAY_ONLY_NON_AREA_GEOMETRY"
                                                   : "MISSING_HORIZONTAL_BOUNDS"));
+    if (!unresolved.isEmpty()) out["restrictionGeometryStatus"] = unresolved;
+    else if (isCorridor) out["restrictionGeometryStatus"] = "DISPLAY_ONLY_CORRIDOR";
     out["altitudeReference"] = vok ? ld : "UNKNOWN";
     out["verticalDisplayEligible"] = verticalDisplayEligible && areaGeometry;
     out["verticalDisplayOnly"] = verticalDisplayEligible && !vok;
@@ -630,14 +802,14 @@ QVariantMap NotamGeometryEngine::normalize(const QVariantMap &source) {
     } else if (explicitlyConditional) {
         restrictionClass = QStringLiteral("CONDITIONAL");
         interpretationEvidence = QStringLiteral("CONDITIONAL_AIRSPACE_CLASS_REQUIRES_RULE_EVALUATION");
-    } else if (!areaGeometry) {
+    } else if (!areaGeometry && unresolved.isEmpty()) {
         restrictionClass = QStringLiteral("DISPLAY_ONLY");
         interpretationEvidence = QStringLiteral("NON_AREA_GEOMETRY_WITHOUT_EXPLICIT_CLOSURE");
     }
 
     const QString interpretationState = restrictionClass == QStringLiteral("DISPLAY_ONLY")
         ? QStringLiteral("CONFIRMED")
-        : (areaGeometry && restrictionClass == QStringLiteral("PROHIBITED") && vok
+        : (validated && restrictionClass == QStringLiteral("PROHIBITED")
             ? QStringLiteral("CONFIRMED") : QStringLiteral("AMBIGUOUS"));
     out["notamInterpretationVersion"] = 1;
     out["restrictionClass"] = restrictionClass;
@@ -645,10 +817,11 @@ QVariantMap NotamGeometryEngine::normalize(const QVariantMap &source) {
     out["interpretationEvidence"] = interpretationEvidence;
     out["geometryProvenance"] = sourceAreaGeometry
         ? QStringLiteral("SOURCE_GEOJSON")
-        : (areaGeometry ? QStringLiteral("TEXT_DERIVED") : QStringLiteral("SOURCE_DISPLAY_GEOMETRY"));
+        : isCorridor && areaGeometry ? QStringLiteral("TEXT_CORRIDOR")
+        : areaGeometry ? QStringLiteral("TEXT_DERIVED") : QStringLiteral("SOURCE_DISPLAY_GEOMETRY");
 
     QVariantList planningComponents;
-    if (areaGeometry) {
+    if (areaGeometry && !isCorridor) {
         QJsonArray sourcePolygons;
         if (type == QStringLiteral("Polygon")) {
             // Preserve the complete Polygon coordinates array as one polygon.
@@ -677,7 +850,7 @@ QVariantMap NotamGeometryEngine::normalize(const QVariantMap &source) {
             component["geometryType"] = QStringLiteral("POLYGON");
             component["coordinates"] = coordinates;
             component["interiorRingCount"] = static_cast<int>(rings.size() - 1);
-            component["geometryValidated"] = areaGeometry && vok;
+            component["geometryValidated"] = validated;
             component["restrictionGeometryStatus"] = out.value("restrictionGeometryStatus");
             component["restrictionClass"] = restrictionClass;
             component["interpretationState"] = interpretationState;

@@ -246,6 +246,37 @@ int main(int argc,char**argv){
  assert(!mixedDatumResult["verticalDisplayEligible"].toBool());
  assert(!mixedDatumResult["geometryValidated"].toBool());
 
+ // Structured fields take priority over a translation. Both one-line and
+ // split F/G items must still work when the source omits structured limits.
+ auto limitsOnly=groundToFl;
+ limitsOnly.remove("lowerLimitRaw");
+ limitsOnly.remove("upperLimitRaw");
+ for (const auto &bounds : {"F) SFC G) FL105", "  F)SFC   G)FL105)", "F) SFC\r\n  G) FL105",
+                            "f) SFC\\ng) FL105"}) {
+     limitsOnly["originalText"]=QStringLiteral("E) AIRSPACE CLSD\n")+bounds;
+     const auto parsed=NotamGeometryEngine::normalize(limitsOnly);
+     assert(parsed["lowerLimitRaw"]=="SFC" && parsed["upperLimitRaw"]=="FL105");
+     assert(parsed["verticalDisplayMode"]=="GROUND_TO_FL_VISUAL_ONLY");
+     assert(!parsed["geometryValidated"].toBool());
+ }
+ limitsOnly["originalText"]="E) AIRSPACE CLSD\nF) 1500FT AGL G) FL105";
+ const auto mixedAgl=NotamGeometryEngine::normalize(limitsOnly);
+ assert(mixedAgl["verticalDisplayEligible"].toBool() && mixedAgl["verticalDisplayOnly"].toBool());
+ assert(mixedAgl["verticalDisplayMode"]=="AGL_TO_FL_VISUAL_ONLY");
+ assert(qAbs(mixedAgl["lowerMeters"].toDouble()-457.2)<0.001);
+ assert(qAbs(mixedAgl["upperMeters"].toDouble()-3200.4)<0.001);
+ assert(!mixedAgl["geometryValidated"].toBool());
+ assert(!mixedAgl["planningComponents"].toList().first().toMap()["geometryValidated"].toBool());
+ limitsOnly["upperLimitRaw"]="3000FT AMSL";
+ const auto mixedAmsl=NotamGeometryEngine::normalize(limitsOnly);
+ assert(mixedAmsl["verticalDisplayMode"]=="AGL_TO_AMSL_VISUAL_ONLY");
+ assert(mixedAmsl["verticalDisplayOnly"].toBool() && !mixedAmsl["geometryValidated"].toBool());
+ for (const auto &bad : {"FL010","UNL","UNKNOWN","1000FT AMSL"}) {
+     limitsOnly["upperLimitRaw"]=bad;
+     const auto flatOnly=NotamGeometryEngine::normalize(limitsOnly);
+     assert(!flatOnly["verticalDisplayEligible"].toBool() && !flatOnly["geometryValidated"].toBool());
+ }
+
  // Ground-to-AMSL is a valid visual volume when the terrain model can anchor
  // its lower boundary. It remains display-only and is not safety-validated.
  QVariantMap groundToAmsl{{"id","N-GROUND-AMSL-001"},
@@ -275,6 +306,81 @@ int main(int argc,char**argv){
  assert(!groundToUnspecifiedResult["geometryValidated"].toBool());
  assert(groundToUnspecifiedResult["upperDatum"].toString()=="UNSPECIFIED");
  assert(qAbs(groundToUnspecifiedResult["upperMeters"].toDouble()-950.0)<0.01);
+
+
+ // LRBB line coordinates describe a centreline, not a ring. A two-point
+ // east/west leg on the equator is 5 NM (9260 m) wide on each side.
+ const auto interpret=[](const QString &description) {
+     return NotamGeometryEngine::normalize({{"originalText", "E) " + description + "\nF) GND\nG) 150M AGL"},
+         {"text", description}, {"lowerLimitRaw","GND"}, {"upperLimitRaw","150M AGL"}});
+ };
+ const auto ringsOf=[](const QVariantMap &record) {
+     return QJsonDocument::fromJson(record.value("geometryJson").toString().toUtf8())
+         .object().value("coordinates").toArray();
+ };
+ const QString prefix="AIRSPACE CLSD WI AREA BOUNDED BY 5NM EITHER SIDE\n"
+                      "OF A STRAIGHT LINE CONNECTING THE FLW POINTS OF COORD:\n";
+ const auto band=interpret(prefix+"000000N0000000E-000000N0010000E");
+ assert(band["restrictionGeometryStatus"]=="DISPLAY_ONLY_CORRIDOR");
+ assert(!band["geometryValidated"].toBool());
+ assert(band["interpretationState"]=="AMBIGUOUS");
+ assert(band["planningComponents"].toList().isEmpty());
+ auto m0097=NotamGeometryEngine::normalize({{"originalText",prefix+
+     "463000N0235309E-460253N0250514E-442446N0293646E\nF) 1500FT AGL G) FL105"}});
+ assert(m0097["restrictionGeometryStatus"]=="DISPLAY_ONLY_CORRIDOR");
+ assert(m0097["verticalDisplayEligible"].toBool() && m0097["verticalDisplayOnly"].toBool());
+ assert(!m0097["geometryValidated"].toBool() && m0097["planningComponents"].toList().isEmpty());
+ assert(ringsOf(band).size()==1);
+ double minimum=90, maximum=-90;
+ const auto bandRing=ringsOf(band).first().toArray();
+ for (const auto &value : bandRing) {
+     const double lat=value.toArray().at(1).toDouble();
+     minimum=qMin(minimum,lat);
+     maximum=qMax(maximum,lat);
+ }
+ assert(qAbs(maximum*110574.0-9260.0)<2 && qAbs(minimum*110574.0+9260.0)<2);
+
+ const auto openLine=interpret(prefix+"463000N0235309E-460253N0250514E-442446N0293646E");
+ assert(ringsOf(openLine).size()==1 && ringsOf(openLine).first().toArray().size()>50);
+ const auto loop=interpret(prefix+"442332N0274336E-442146N0272328E-450200N0263522E-453535N0262054E\n"
+                                  "454842N0264553E-452920N0272912E-443512N0275617E-442332N0274336E");
+ assert(ringsOf(loop).size()==2);
+ assert(signedTwiceArea(ringsOf(loop).first().toArray())>0);
+ assert(signedTwiceArea(ringsOf(loop).last().toArray())<0);
+ const auto crossing=interpret(prefix+"440000N0270000E-450000N0280000E-450000N0270000E-440000N0280000E");
+ assert(!ringsOf(crossing).isEmpty());
+ for (const auto &invalid : {"440000N0270000E", "440000N0270000E-450000N0280000E-447000N0290000E",
+                             "440000N0270000E-450000N0280000E-BAD-443000N0270000E"}) {
+     auto rejected=interpret(prefix+invalid);
+     assert(rejected["geometryJson"].toString().isEmpty());
+     assert(rejected["restrictionGeometryStatus"]=="CORRIDOR_UNRESOLVED");
+ }
+
+ const auto circleNM=interpret("CIRCLE CENTERED ON POINT OF COORD 000000N0000000E WITH 2NM RADIUS");
+ const auto circleKM=interpret("CIRCLE CENTRED ON POINT OF COORD 000000N0000000E WITH 2KM RADIUS");
+ const auto circleM=interpret("WI 200M RADIUS CENTERED ON 000000N 0000000E");
+ const auto radiusMetres=[&](const QVariantMap &value) {
+     const auto exterior=ringsOf(value).first().toArray();
+     assert(exterior.size()==73 && exterior.first()==exterior.last());
+     return qAbs(exterior.first().toArray().first().toDouble())*111319.49;
+ };
+ assert(qAbs(radiusMetres(circleNM)-3704)<0.1);
+ assert(qAbs(radiusMetres(circleKM)-2000)<0.1);
+ assert(qAbs(radiusMetres(circleM)-200)<0.1);
+ for (const auto &clipped : {
+         "AREA: 451745N0284737E-UKRAINIAN BORDER-451302N0293942E-451109N0294812E",
+         "AREA: 460617N0280720E-460705N0275910E-452917N0275914E EXCEPT CHISINAU FIR",
+         "AREA: 435752N0254000E-434140N0254000E-440239N0262248E EXCEPT SOFIA FIR",
+         "CIRCLE CENTERED ON POINT OF COORD 453437N0275451E WITH 20NM RADIUS LIMITED BY FIR BOUNDARY"}) {
+     const auto unresolved=interpret(clipped);
+     assert(unresolved["restrictionGeometryStatus"]=="BOUNDARY_DATA_REQUIRED");
+     assert(unresolved["geometryJson"].toString().isEmpty());
+     assert(unresolved["interpretationState"]=="AMBIGUOUS");
+     assert(unresolved["planningComponents"].toList().isEmpty());
+ }
+ auto sourceBand=sourceWins;
+ sourceBand["originalText"]=prefix+"440000N0270000E-450000N0280000E";
+ assert(NotamGeometryEngine::normalize(sourceBand)["geometryJson"]==sourceWinsResult["geometryJson"]);
 
  return 0;
 }

@@ -5,14 +5,22 @@ Column {
     id: card
     spacing: 8
     property var service: null
-    property var readMapCenter: null
+    property bool mapModeAvailable: false
+    property bool manualMode: false
+    property bool monitorEnabled: false
+    property var mapCenter: null
+    readonly property bool automatic: mapModeAvailable && !manualMode
+    readonly property string centerKey: automatic && mapCenter
+        && Number.isFinite(mapCenter.latitude) && Math.abs(mapCenter.latitude) <= 90
+        && Number.isFinite(mapCenter.longitude) && Math.abs(mapCenter.longitude) <= 180
+        ? mapCenter.latitude.toFixed(5) + "," + mapCenter.longitude.toFixed(5) : ""
     property bool externalInputs: false
     property string latitudeText: latitudeField.text
     property string longitudeText: longitudeField.text
     property string inputError: ""
     readonly property string status: service ? service.state : "UNAVAILABLE"
     readonly property var dataPoint: service ? service.result : ({})
-    readonly property bool ready: status === "READY"
+    readonly property bool ready: status === "READY" && (!automatic || matchesCenter(centerKey))
     readonly property bool busy: status === "LOADING"
     readonly property color accent: "#4DD8FF"
     readonly property color muted: "#A5B9CB"
@@ -20,11 +28,24 @@ Column {
     readonly property string summary: ready ? metric("temperatureC", " °C") + "  ·  "
                                               + metric("windSpeedMps", " м/с")
         : busy ? "Загрузка…" : status === "STALE" ? "Устарело"
-        : status === "ERROR" ? "Ошибка" : "Запросить"
+        : status === "ERROR" ? "Ошибка" : automatic ? (centerKey ? "Обновление…" : "Ждём карту") : "Запросить"
+
+    function formatCoordinates(point) {
+        if (!point || !Number.isFinite(point.latitude) || !Number.isFinite(point.longitude))
+            return "—"
+        const lat = point.latitude
+        const lon = point.longitude
+        return Math.abs(lat).toFixed(5) + "°\u00a0" + (lat < 0 ? "S" : "N")
+             + "   " + Math.abs(lon).toFixed(5) + "°\u00a0" + (lon < 0 ? "W" : "E")
+    }
 
     function metric(key, unit, decimals = 1) {
         const n = dataPoint[key]
         return Number.isFinite(n) ? n.toFixed(decimals) + unit : "—"
+    }
+    function formatVisibility(meters) {
+        if (!Number.isFinite(meters) || meters < 0) return "—"
+        return meters > 10000 ? "9999" : meters.toFixed(0) + " м"
     }
     function coordinate(text, limit) {
         const value = text.trim().replace(",", ".")
@@ -47,16 +68,42 @@ Column {
         inputError = ""
         if (service) service.request(lat, lon)
     }
-    function useCenter() {
-        readMapCenter(function(point) {
-            if (!point || !Number.isFinite(point.latitude) || !Number.isFinite(point.longitude)) {
-                card.inputError = "Центр карты недоступен. Введите координаты вручную."
-                return
-            }
-            card.resetPoint()
-            latitudeField.text = point.latitude.toFixed(5)
-            longitudeField.text = point.longitude.toFixed(5)
-        })
+    function matchesCenter(key) {
+        return key.length > 0 && Number.isFinite(dataPoint.latitude) && Number.isFinite(dataPoint.longitude)
+                && key === dataPoint.latitude.toFixed(5) + "," + dataPoint.longitude.toFixed(5)
+    }
+
+    function syncCenter() {
+        refresh.stop()
+        if (!automatic || !service) return
+        if (!centerKey || !monitorEnabled) {
+            if (busy || !centerKey) service.clear()
+            return
+        }
+        if (service.state === "READY" && matchesCenter(centerKey)) return
+        // Cancel an obsolete transfer before waiting for the camera to settle.
+        service.clear()
+        refresh.interval = 650
+        refresh.restart()
+    }
+    onCenterKeyChanged: syncCenter()
+    onMonitorEnabledChanged: syncCenter()
+    onServiceChanged: if (service) Qt.callLater(syncCenter)
+    onStatusChanged: {
+        if (!automatic || !monitorEnabled || !centerKey) return
+        if (status === "STALE" || status === "ERROR") {
+            refresh.interval = status === "STALE" ? 15000 : 60000
+            refresh.restart()
+        }
+    }
+    Timer {
+        id: refresh
+        repeat: false
+        onTriggered: {
+            if (!card.automatic || !card.monitorEnabled || !card.centerKey || !card.service) return
+            const parts = card.centerKey.split(",")
+            card.service.request(Number(parts[0]), Number(parts[1]))
+        }
     }
 
     component LabelText: Text {
@@ -84,23 +131,37 @@ Column {
         onAccepted: card.fetchPoint()
     }
 
-    LabelText { text: "ПОГОДА В ТОЧКЕ"; color: card.accent; font.bold: true }
+    LabelText { text: card.automatic ? "ПОГОДА · ЦЕНТР КАРТЫ" : "ПОГОДА В ТОЧКЕ"; color: card.accent; font.bold: true }
+    LabelText {
+        visible: card.automatic
+        text: !card.centerKey ? "Ожидание центра карты…"
+              : card.formatCoordinates(card.mapCenter)
+        color: card.ink
+        font.pixelSize: 12
+    }
     Row {
         width: parent.width; spacing: 6
-        visible: !card.externalInputs
+        visible: !card.externalInputs && !card.automatic
         PositionInput { id: latitudeField; placeholderText: "Широта, °" }
         PositionInput { id: longitudeField; placeholderText: "Долгота, °" }
     }
     LabelText {
-        visible: !!card.readMapCenter
-        text: "Взять центр карты"
+        visible: card.mapModeAvailable
+        text: card.automatic ? "Ввести координаты вручную" : "Следовать за центром карты"
         color: card.accent
         font.underline: true
         height: 20
         verticalAlignment: Text.AlignVCenter
-        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: card.useCenter() }
+        MouseArea {
+            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                card.resetPoint()
+                card.manualMode = !card.manualMode
+            }
+        }
     }
     Rectangle {
+        visible: !card.automatic
         width: parent.width; height: 32; radius: 4
         color: fetchArea.containsMouse ? "#21475B" : "#113449"
         border.color: card.accent
@@ -117,8 +178,9 @@ Column {
     }
     LabelText {
         text: card.inputError || (!card.service ? "Сервис недоступен"
-              : card.busy ? "Запрос данных…" : card.status === "STALE" ? "Срок данных истёк. Повторите запрос."
-              : card.status === "ERROR" ? card.service.lastError : "")
+              : card.busy ? "Запрос данных…"
+              : card.status === "STALE" ? (card.automatic ? "Обновляем прогноз…" : "Срок данных истёк. Повторите запрос.")
+              : card.status === "ERROR" ? card.service.lastError + (card.automatic ? " · Повтор через минуту" : "") : "")
         visible: text.length > 0
         color: card.busy ? card.muted : "#FFD166"
     }
@@ -129,14 +191,14 @@ Column {
             text: card.ready ? String(card.dataPoint.validUtc).slice(0, 16).replace("T", "  ") + " UTC" : ""
             color: card.ink; font.bold: true; font.pixelSize: 12
         }
-        LabelText { text: card.metric("latitude", "°", 5) + "   " + card.metric("longitude", "°", 5) }
+        LabelText { visible: !card.automatic; text: card.formatCoordinates(card.dataPoint) }
         Repeater {
             model: [
                 ["Температура, 2 м", card.metric("temperatureC", " °C")],
                 ["Ветер, 10 м", card.metric("windSpeedMps", " м/с")],
                 ["Откуда дует", card.metric("windDirectionDeg", "°", 0)],
                 ["Порывы", card.metric("windGustMps", " м/с")],
-                ["Видимость", card.metric("visibilityM", " м", 0)],
+                ["Видимость", card.formatVisibility(card.dataPoint.visibilityM)],
                 ["Облачность", card.metric("cloudCoverPct", " %", 0)],
                 ["Влажность", card.metric("humidityPct", " %", 0)],
                 ["Осадки за 15 мин", card.metric("precipitationMm", " мм", 2)],

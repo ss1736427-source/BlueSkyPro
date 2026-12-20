@@ -148,8 +148,9 @@ jobs:
             throw "MapTilerWebMap must declare the NOTAM search-radius property passed by FlightChart.ui.qml."
           }
           if ($source -notmatch "MapLibre GL JS v6" -or
-              -not $source.Contains("'fill-extrusion-opacity':['case',['boolean',['get','selected'],false],0.32,0.22]")) {
-            throw "NOTAM extrusion opacity must use the selected and default styling supported by MapLibre GL JS v6."
+              -not $source.Contains("'fill-extrusion-opacity':['case',['boolean',['get','selected'],false],0.48,0.32]") -or
+              -not $source.Contains("'fill-extrusion-vertical-gradient':true")) {
+            throw "NOTAM volumes need a vertical gradient and distinct default and selected opacity."
           }
           if ($source -notmatch "let terrainOn=false;") {
             throw "3D terrain must default to OFF to match the UI control."
