@@ -63,6 +63,47 @@ function modelById(id) {
     for (var i=0;i<models.length;i++) if(models[i].id===id) return models[i];
     return null;
 }
+
+// Standard battery, integrated wide camera. See UAV_CONFIGURATION_REFERENCE_CATALOG_001 §20.
+// The virtual identity is stable across revisions, separate from a real aircraft ID.
+function virtualMt01Reference(mode, templateIds) {
+    if (mode !== "VIRTUAL" || !Array.isArray(templateIds)
+            || templateIds.length !== 1 || templateIds[0] !== "MT-01")
+        return null;
+    var model = modelById("DJI-MAVIC-3E");
+    if (!model || model.typeId !== "UAV-TYPE-001") return null;
+
+    var vehicleId = "SIL-MAVIC-3E";
+    var cameraId = model.id + "-WIDE";
+    var vehicle = {
+        vehicleId: vehicleId, recordOrigin: "SIL_FIXTURE",
+        referenceModelId: model.id, referenceCatalogVersion: schemaVersion,
+        configurationId: "MAVIC-3E-STANDARD", configurationType: "STANDARD",
+        configurationVersion: "MAVIC-3E-STANDARD-REFERENCE-001",
+        validationState: dataStatus, approvalState: "PENDING"
+    };
+    var camera = {
+        vehicleId: vehicleId, recordOrigin: vehicle.recordOrigin,
+        equipmentId: cameraId, equipmentClass: "CAMERA",
+        equipmentProfileId: cameraId + "-PROFILE",
+        configurationVersion: "MAVIC-3E-WIDE-REFERENCE-001",
+        compatibilityState: "COMPATIBLE", verificationState: "NOT_VERIFIED",
+        calibrationState: "NOT_VERIFIED"
+    };
+    return {
+        vehicle: vehicle, camera: camera,
+        cameraParameters: {
+            cameraConfigurationId: cameraId, imageWidthPx: 5280, imageHeightPx: 3956,
+            intrinsicCalibrationVerified: false, calibrationSourceReference: model.source
+        },
+        aircraft: {
+            id: vehicleId, recordOrigin: vehicle.recordOrigin, referenceModelId: model.id,
+            referenceTypeId: model.typeId, referenceCatalogVersion: schemaVersion,
+            configurationId: vehicle.configurationId, configurationVersion: vehicle.configurationVersion
+        }
+    };
+}
+
 function modelsForType(typeId) {
     return models.filter(function(item){return item.typeId===typeId;});
 }

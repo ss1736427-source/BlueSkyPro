@@ -1,6 +1,8 @@
 #include "ManualMissionModelAdapter.h"
 
 #include <QCoreApplication>
+#include <QFile>
+#include <QJSEngine>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -228,6 +230,51 @@ int main(int argc, char **argv)
     assert(virtualExecution.value(QStringLiteral("authorizationPath")).toString()
            == QStringLiteral("NOT_APPLICABLE"));
     assert(!virtualExecution.value(QStringLiteral("esorvdSubmissionAllowed")).toBool());
+
+    // Exercise the same catalogue file the HMI uses, including its non-operational states.
+    QFile catalogue(QStringLiteral(":/qml/UavReferenceCatalog.js"));
+    assert(catalogue.open(QIODevice::ReadOnly));
+    assert(catalogue.readLine().trimmed() == ".pragma library");
+    QJSEngine js;
+    const auto loaded = js.evaluate(QString::fromUtf8(catalogue.readAll()));
+    assert(!loaded.isError());
+    assert(js.evaluate("virtualMt01Reference('PHYSICAL',['MT-01'])").isNull());
+    assert(js.evaluate("virtualMt01Reference('VIRTUAL',['MT-02'])").isNull());
+    assert(js.evaluate("virtualMt01Reference('VIRTUAL',['MT-01','MT-02'])").isNull());
+    const auto ref = js.evaluate("virtualMt01Reference('VIRTUAL',['MT-01'])").toVariant().toMap();
+    const auto aircraft = ref.value("vehicle").toMap();
+    const auto camera = ref.value("camera").toMap();
+    const auto optics = ref.value("cameraParameters").toMap();
+    assert(aircraft.value("referenceModelId").toString() == "DJI-MAVIC-3E");
+    assert(aircraft.value("recordOrigin").toString() == "SIL_FIXTURE");
+    assert(aircraft.value("validationState").toString() == "REFERENCE_ONLY");
+    assert(!aircraft.value("vehicleId").toString().isEmpty());
+    assert(camera.value("vehicleId") == aircraft.value("vehicleId"));
+    assert(camera.value("equipmentId") == optics.value("cameraConfigurationId"));
+    assert(camera.value("verificationState").toString() == "NOT_VERIFIED");
+    assert(optics.value("imageWidthPx").toInt() == 5280 && optics.value("imageHeightPx").toInt() == 3956);
+    assert(!optics.value("intrinsicCalibrationVerified").toBool());
+    auto referenceDraft = virtualContext;
+    referenceDraft.insert("vehicleAssignments", QVariantList{aircraft});
+    referenceDraft.insert("equipmentAssignments", QVariantList{camera});
+    const auto mapping = adapter.buildMissionV2(geometry, {"MT-01"}, "MAP-VF", 1, true, referenceDraft);
+    const auto automatic = adapter.buildAutoMissionV2({"MT-01"}, "AUTO-VF", 1, referenceDraft);
+    for (const auto &draft : {mapping, automatic}) {
+        assert(draft.value("valid").toBool());
+        assert(!draft.value("configurationComplete").toBool());
+        assert(!draft.value("flightReleaseEligible").toBool());
+        const auto model = QJsonDocument::fromJson(draft.value("missionModelJson").toByteArray()).object();
+        assert(model.value("vehicleAssignments").toArray().first().toObject().value("vehicleId").toString()
+               == aircraft.value("vehicleId").toString());
+        assert(!model.value("executionContext").toObject().value("esorvdSubmissionAllowed").toBool());
+    }
+    const auto mapModel = QJsonDocument::fromJson(mapping.value("missionModelJson").toByteArray()).object();
+    const auto operation = mapModel.value("operations").toArray().first().toObject();
+    assert(operation.value("equipmentIds").toArray().first().toString() == "DJI-MAVIC-3E-WIDE");
+    referenceDraft.insert("executionMode", "PHYSICAL");
+    assert(!adapter.buildMissionV2(geometry, {"MT-01"}, "MAP-PH", 2, true, referenceDraft).value("valid").toBool());
+    referenceDraft.insert("vehicleAssignments", QVariantList{});
+    assert(!adapter.buildAutoMissionV2({"MT-01"}, "AUTO-PH", 2, referenceDraft).value("valid").toBool());
 
     QVariantMap missingExecutionContext = mt01Context;
     missingExecutionContext.remove(QStringLiteral("executionMode"));

@@ -1,5 +1,6 @@
 import QtQuick
 import QtCore
+import "UavReferenceCatalog.js" as UavCatalog
 
 Item {
     id: root
@@ -89,6 +90,46 @@ Item {
         return planningBridge.synchronizeDraftMissionLifecycle(String(modelJson))
     }
 
+    // Both draft builders use the same assignment. Never fall back to physical
+    // equipment or calibration in the simulator, even for an unsupported task.
+    function draftContext(templateIds, manual) {
+        var mode = root.lifecycleExpectedExecutionMode
+        var ref = UavCatalog.virtualMt01Reference(mode, templateIds)
+        var physical = manual && mode === "PHYSICAL"
+        return {
+            taskDescription: root.missionTaskDescription,
+            objective: root.missionTaskDescription,
+            taskType: templateIds.indexOf("MT-01") >= 0 ? "MAPPING"
+                      : (!manual && templateIds.length ? templateIds[0] : ""),
+            executionMode: mode,
+            vehicleAssignments: ref ? [ref.vehicle] : (physical ? root.manualVehicleAssignments : []),
+            equipmentAssignments: ref ? [ref.camera] : (physical ? root.manualEquipmentAssignments : [])
+        }
+    }
+
+    readonly property var virtualMapping: UavCatalog.virtualMt01Reference(
+        root.lifecycleExpectedExecutionMode,
+        root.missionCreationMode ? root.manualSelectedTemplateIds : root.missionTemplateIds)
+    readonly property var activeCameraParameters: root.virtualMapping
+        ? root.virtualMapping.cameraParameters
+        : (root.lifecycleExpectedExecutionMode === "PHYSICAL" ? root.mt01CameraParameters : ({}))
+
+    function buildAutoDraft() {
+        var context = root.draftContext(root.missionTemplateIds, false)
+        var version = Math.max(root.autoMissionVersion, root.manualMissionVersion + 1)
+        var draft = manualMissionModelAdapter.buildAutoMissionV2(
+                    root.missionTemplateIds, root.missionId, version, context)
+        root.autoMissionVersion = version + 1
+        root.autoMissionModelJson = draft.valid ? String(draft.missionModelJson || "") : ""
+        root.autoMissionModelStatus = draft.valid
+                ? (draft.geometryComplete ? "DRAFT" : "DRAFT_AOI_AND_CONFIGURATION_REQUIRED")
+                : draft.errors.join(", ")
+        if (draft.valid && !root.synchronizeDraftLifecycle(root.autoMissionModelJson)) {
+            root.autoMissionModelJson = ""
+            root.autoMissionModelStatus = "LIFECYCLE_DRAFT_REGISTRATION_FAILED"
+        }
+    }
+
     // A workspace switch starts a distinct mission identity. Results, route
     // candidates and readiness from the previous execution mode are invalidated.
     // Manual geometry is retained for editing, but its mission aggregate must be
@@ -110,8 +151,7 @@ Item {
         if (typeof routeController !== "undefined" && routeController !== null)
             routeController.clear()
 
-        root.autoMissionVersion += 1
-        root.manualMissionVersion += 1
+        root.manualMissionVersion = Math.max(root.manualMissionVersion + 1, root.autoMissionVersion)
         root.manualMt01Result = ({})
         root.manualSetRequested = false
         root.manualSetBlocked = true
@@ -120,35 +160,20 @@ Item {
         if (root.missionState === "VALIDATING")
             root.missionState = "MANUAL"
 
+        root.manualMissionModelJson = ""
         if (root.missionState === "MANUAL") {
-            root.manualMissionModelJson = ""
             root.manualModelValidationStatus = "EXECUTION_MODE_CHANGED_REBUILD_REQUIRED"
-        } else if (root.autoMissionModelJson.length > 0) {
-            var autoContext = {
-                taskDescription: root.missionTaskDescription,
-                objective: root.missionTaskDescription,
-                taskType: root.missionTemplateIds.indexOf("MT-01") >= 0
-                          ? "MAPPING" : (root.missionTemplateIds.length > 0
-                                         ? root.missionTemplateIds[0] : ""),
-                executionMode: nextMode,
-                vehicleAssignments: [],
-                equipmentAssignments: []
-            }
-            var rebuilt = manualMissionModelAdapter.buildAutoMissionV2(
-                        root.missionTemplateIds, root.missionId,
-                        root.autoMissionVersion, autoContext)
-            root.autoMissionModelJson = rebuilt.valid
-                    ? String(rebuilt.missionModelJson || "") : ""
-            root.autoMissionModelStatus = rebuilt.valid
-                    ? "DRAFT" : rebuilt.errors.join(", ")
-            if (rebuilt.valid && !root.synchronizeDraftLifecycle(root.autoMissionModelJson)) {
+            // Defer rebuilding the inactive workspace until the operator returns.
+            if (root.autoMissionModelJson.length > 0) {
                 root.autoMissionModelJson = ""
-                root.autoMissionModelStatus = "LIFECYCLE_DRAFT_REGISTRATION_FAILED"
+                root.autoMissionModelStatus = "EXECUTION_MODE_CHANGED_REBUILD_REQUIRED"
             }
+        } else if (root.autoMissionModelJson.length > 0) {
+            root.buildAutoDraft()
         }
     }
 
-    onActiveToolChanged: root.syncExecutionWorkspaceContext()
+    onMissionIdChanged: root.syncExecutionWorkspaceContext()
     property bool manualCompositionComplete: false
     // Shared map view state: retained while switching mission templates and tools.
     property real mapPanX: 0
@@ -166,8 +191,7 @@ Item {
         ? manualMissionModelJson : autoMissionModelJson
     property string autoMissionModelStatus: "NOT_BUILT"
     property int autoMissionVersion: 1
-    // These assignments are populated only by the approved configuration selector.
-    // Empty collections are intentional until exact catalogue IDs/revisions exist.
+    // Physical assignments are owned by the approved configuration selector.
     property var manualVehicleAssignments: []
     property var manualEquipmentAssignments: []
     property var mt01CameraParameters: ({})
@@ -369,9 +393,9 @@ Item {
     property var pendingMissionNotams: null
 
     function manualInputKey() {
-        return JSON.stringify([root.missionTaskDescription, root.manualSelectedTemplateIds,
-                               root.manualVehicleAssignments, root.manualEquipmentAssignments,
-                               root.mt01CameraParameters, missionProfileWindow.notamPlanningInputs()])
+        return JSON.stringify([root.manualSelectedTemplateIds,
+                               root.draftContext(root.manualSelectedTemplateIds, true),
+                               root.activeCameraParameters, missionProfileWindow.notamPlanningInputs()])
     }
 
     function ensureMissionNotams(forSet) {
@@ -552,7 +576,7 @@ Item {
                 root.manualModelValidationStatus = "NOT_CHECKED"
                 root.manualMissionModelJson = ""
                 root.manualSelectedTemplateIds = []
-                root.manualMissionVersion += 1
+                root.manualMissionVersion = Math.max(root.manualMissionVersion + 1, root.autoMissionVersion)
             }
             onManualTemplateSelectionCommitted: function(indices) {
                 var nextIds = indices.map(function(index) {
@@ -570,7 +594,11 @@ Item {
                 if (root.missionState === "VALIDATING")
                     root.missionState = "MANUAL"
             }
-            onReturnToAutoRequested: root.missionState = "AUTO"
+            onReturnToAutoRequested: {
+                if (root.autoMissionModelStatus === "EXECUTION_MODE_CHANGED_REBUILD_REQUIRED")
+                    root.buildAutoDraft()
+                root.missionState = "AUTO"
+            }
             onTaskCreationRequested: {
                 root.taskCreationVisible = true
                 root.missionSplashVisible = false
@@ -658,9 +686,11 @@ Item {
             missionSummary: root.missionSummary
             missionReviewState: root.missionReviewState
             missionTemplateIndices: root.missionTemplateIndices
-            uavModel: uavStatus.uavModel
-            missionAssignments: root.missionAssignments
-            selectedUavIndex: root.selectedUavIndex
+            uavModel: root.virtualMapping ? [root.virtualMapping.aircraft] : uavStatus.uavModel
+            missionAssignments: root.virtualMapping
+                ? [{ uavId: root.virtualMapping.vehicle.vehicleId, task: "MT-01 · Mavic 3E",
+                     sector: "Камера Wide" }] : root.missionAssignments
+            selectedUavIndex: root.virtualMapping ? 0 : root.selectedUavIndex
             onUavSelectionRequested: function(index) { root.selectedUavIndex = index }
             onCloseRequested: {
                 // Close the profile only. Do not navigate to Task Creation.
@@ -882,14 +912,7 @@ Item {
                 // Build the typed Common Mission Model from the exact geometry
                 // currently published by the map. This validates structure only;
                 // it does not calculate a route or authorize flight.
-                var missionContext = {
-                    taskDescription: root.missionTaskDescription,
-                    objective: root.missionTaskDescription,
-                    taskType: root.manualSelectedTemplateIds.indexOf("MT-01") >= 0 ? "MAPPING" : "",
-                    executionMode: root.lifecycleExpectedExecutionMode,
-                    vehicleAssignments: root.manualVehicleAssignments,
-                    equipmentAssignments: root.manualEquipmentAssignments
-                }
+                var missionContext = root.draftContext(root.manualSelectedTemplateIds, true)
                 var modelResult = manualMissionModelAdapter.buildMissionV2(
                             manualGeometryBridge.geometryJson,
                             root.manualSelectedTemplateIds,
@@ -934,7 +957,7 @@ Item {
                 // aggregate produced by the editor. Missing assignments and
                 // unverified equipment are returned as explicit blockers.
                 var planningParameters = Object.assign(
-                            {}, root.mt01CameraParameters || ({}),
+                            {}, root.activeCameraParameters || ({}),
                             missionProfileWindow.notamPlanningInputs(),
                             missionProfileWindow.notamSnapshotParameters)
                 root.manualMt01Result = mt01MappingBridge.calculate(
@@ -986,6 +1009,11 @@ Item {
                 root.manualModelValidationStatus =
                         String(root.manualMt01Result.status || "NEEDS_INPUT")
                         + (findings.length > 0 ? ": " + findings.join("; ") : "")
+                if (root.virtualMapping && findings.indexOf("VEHICLE_CONFIGURATION_NOT_VALIDATED") >= 0
+                        && findings.indexOf("CAMERA_EQUIPMENT_NOT_VERIFIED") >= 0)
+                    root.manualModelValidationStatus =
+                            "Mavic 3E · Камера Wide назначена. Требуется проверка конфигурации и камеры.\n"
+                            + root.manualModelValidationStatus
                 root.manualSetRequested = false
                 root.manualSetBlocked = true
                 root.missionState = "MANUAL"
@@ -1361,30 +1389,7 @@ Item {
                                   ? taskText.trim()
                                   : "Выбрано шаблонов: " + templateIndices.length
 
-            // AUTO and MANUAL now serialize into the same v2 mission contract.
-            // The AUTO record is a DRAFT until AOI and exact vehicle/equipment
-            // configuration snapshots are supplied by their authoritative services.
-            var autoContext = {
-                taskDescription: root.missionTaskDescription,
-                objective: root.missionTaskDescription,
-                taskType: templateIds.indexOf("MT-01") >= 0
-                          ? "MAPPING" : (templateIds.length > 0 ? templateIds[0] : ""),
-                executionMode: root.lifecycleExpectedExecutionMode,
-                vehicleAssignments: [],
-                equipmentAssignments: []
-            }
-            var autoBuild = manualMissionModelAdapter.buildAutoMissionV2(
-                        templateIds, root.missionId, root.autoMissionVersion, autoContext)
-            root.autoMissionModelJson = autoBuild.valid
-                    ? String(autoBuild.missionModelJson || "") : ""
-            root.autoMissionModelStatus = autoBuild.valid
-                    ? (autoBuild.geometryComplete ? "DRAFT" : "DRAFT_AOI_AND_CONFIGURATION_REQUIRED")
-                    : autoBuild.errors.join(", ")
-            if (autoBuild.valid && !root.synchronizeDraftLifecycle(root.autoMissionModelJson)) {
-                root.autoMissionModelJson = ""
-                root.autoMissionModelStatus = "LIFECYCLE_DRAFT_REGISTRATION_FAILED"
-            }
-            root.autoMissionVersion += 1
+            root.buildAutoDraft()
             root.missionState = "AUTO"
             root.taskCreationVisible = false
             root.missionSplashVisible = true

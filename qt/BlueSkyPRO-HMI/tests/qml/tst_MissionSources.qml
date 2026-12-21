@@ -21,15 +21,24 @@ Item {
     }
     QtObject {
         id: manualMissionModelAdapter
-        function buildMissionV2(geometry) { return {valid: true, missionModelJson: geometry} }
+        property var lastContext
+        function buildMissionV2(geometry, ids, missionId, version, complete, context) {
+            lastContext = context
+            return {valid: true, missionModelJson: geometry}
+        }
+        function buildAutoMissionV2(ids, missionId, version, context) {
+            return {valid: true, missionModelJson: JSON.stringify({missionId, version, context})}
+        }
     }
     QtObject {
         id: mt01MappingBridge
         property int calculations: 0
         property string snapshot: ""
+        property var lastParameters
         function calculate(model, parameters) {
             ++calculations
             snapshot = parameters.notamSnapshotId
+            lastParameters = parameters
             return {status: "NEEDS_INPUT", findings: ["CAMERA_REQUIRED"]}
         }
         function normalizeNotamSnapshot(parameters) {
@@ -109,6 +118,9 @@ Item {
             verify(panel && profile)
         }
         function init() {
+            screen.activeTool = "MAP"
+            screen.mt01CameraParameters = ({})
+            screen.autoMissionModelJson = ""
             faaNmsClient.offline = false
             faaNmsClient.calls = 0
             faaNmsClient.missionNotamSnapshotId = ""
@@ -178,6 +190,32 @@ Item {
             faaNmsClient.publish()
             compare(mt01MappingBridge.calculations, 0)
             verify(!panel.manualValidationStarted)
+        }
+        function test_virtualMapping() {
+            screen.mt01CameraParameters = {cameraConfigurationId: "LIVE", intrinsicCalibrationVerified: true}
+            screen.activeTool = "VIRTUAL FLT"
+            screen.missionTemplateIds = ["MT-01"]
+            screen.buildAutoDraft()
+            const autoDraft = JSON.parse(screen.autoMissionModelJson)
+            verify(autoDraft.missionId.endsWith("-VF"))
+            compare(autoDraft.context.vehicleAssignments.length, 1)
+            panel.setManualMissionRequested()
+            const context = manualMissionModelAdapter.lastContext
+            compare(context.executionMode, "VIRTUAL")
+            compare(context.vehicleAssignments[0].vehicleId, autoDraft.context.vehicleAssignments[0].vehicleId)
+            compare(context.equipmentAssignments[0].vehicleId, context.vehicleAssignments[0].vehicleId)
+            compare(context.vehicleAssignments[0].referenceModelId, "DJI-MAVIC-3E")
+            faaNmsClient.publish()
+            compare(mt01MappingBridge.lastParameters.cameraConfigurationId, "DJI-MAVIC-3E-WIDE")
+            verify(!mt01MappingBridge.lastParameters.intrinsicCalibrationVerified)
+            verify(!screen.missionReady)
+            screen.activeTool = "MAP"
+            compare(screen.manualMissionModelJson, "")
+            compare(screen.autoMissionModelJson, "")
+            panel.setManualMissionRequested()
+            compare(manualMissionModelAdapter.lastContext.vehicleAssignments.length, 0)
+            compare(manualMissionModelAdapter.lastContext.equipmentAssignments.length, 0)
+            compare(mt01MappingBridge.lastParameters.cameraConfigurationId, "LIVE")
         }
         function test_weatherResume() {
             screen.manualMissionModelJson = manualGeometryBridge.geometryJson

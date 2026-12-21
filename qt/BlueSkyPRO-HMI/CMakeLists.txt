@@ -340,7 +340,9 @@ add_executable(manual_mission_model_adapter_test
     src/ManualMissionModelAdapter.h
 )
 target_include_directories(manual_mission_model_adapter_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../.. ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_link_libraries(manual_mission_model_adapter_test PRIVATE Qt6::Core)
+target_link_libraries(manual_mission_model_adapter_test PRIVATE Qt6::Core Qt6::Qml)
+qt_add_resources(manual_mission_model_adapter_test "virtual_aircraft_catalog"
+    PREFIX "/" FILES qml/UavReferenceCatalog.js)
 target_compile_options(manual_mission_model_adapter_test PRIVATE
     "$<$<CXX_COMPILER_ID:GNU,Clang>:-UNDEBUG>"
     "$<$<CXX_COMPILER_ID:MSVC>:/UNDEBUG>"
