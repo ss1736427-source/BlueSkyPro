@@ -4,9 +4,10 @@ import QtQml
 Item {
     id: root
 
-    property real centerLatitude: 55.7558
-    property real centerLongitude: 37.6176
-    property int zoomLevel: 10
+    // Lauterbrunnen valley. The 256 px tiles match MapLibre zoom 12 at level 13.
+    property real centerLatitude: 46.57400
+    property real centerLongitude: 7.90900
+    property int zoomLevel: 13
     // Fractional visual zoom is applied immediately to loaded tiles; network
     // requests are rebuilt only when a whole zoom level is crossed.
     property real visualZoomScale: 1.0
