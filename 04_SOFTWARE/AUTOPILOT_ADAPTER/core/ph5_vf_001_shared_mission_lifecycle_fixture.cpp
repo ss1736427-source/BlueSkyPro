@@ -1,3 +1,9 @@
+// This test drives lifecycle transitions and SIL adapter calls inside assertions.
+// Keep them active in Release builds as well.
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+
 #include "autopilot_adapter_baseline.hpp"
 #include "ph4_int_014_sil_execution_source.hpp"
 #include "../../PLANNING/mission_lifecycle.hpp"
@@ -60,6 +66,8 @@ MissionLifecycleEvidence fixtureEvidence() {
     e.performance_profile_revision = kPerformanceProfileRevision;
     e.terrain_snapshot_id = "SIL-TERRAIN-SNAPSHOT-001";
     e.mission_notam_snapshot_id = "SIL-NOTAM-SNAPSHOT-001";
+    e.permanent_airspace_snapshot_id = "SIL-AIP-SNAPSHOT-001";
+    e.obstacle_snapshot_id = "SIL-OBSTACLE-SNAPSHOT-001";
     e.weather_snapshot_id = "SIL-WEATHER-SNAPSHOT-001";
     e.notam_recheck_snapshot_id = "SIL-NOTAM-RECHECK-001";
 
@@ -80,12 +88,14 @@ MissionLifecycleEvidence fixtureEvidence() {
     e.final_planning_integrity_validation = validation("FINAL-INTEGRITY", {}, kConfigurationId);
     e.final_planning_integrity_validation.source_reference = "FINAL-INTEGRITY";
     e.notam_validation = validation("NOTAM", e.notam_recheck_snapshot_id);
+    e.permanent_airspace_validation = validation("PERMANENT-AIRSPACE", e.permanent_airspace_snapshot_id);
+    e.obstacle_validation = validation("OBSTACLE-CLEARANCE", e.obstacle_snapshot_id);
     e.terrain_validation = validation("TERRAIN", e.terrain_snapshot_id);
     e.vehicle_envelope_validation = validation("VEHICLE-ENVELOPE", {}, kConfigurationId);
     e.weather_validation = validation("WEATHER", e.weather_snapshot_id);
     e.energy_reserve_validation = validation("ENERGY-RESERVE", e.weather_snapshot_id);
     e.task_quality_validation = validation("TASK-QUALITY");
-    e.regulatory_validation = validation("REGULATORY");
+    e.regulatory_validation = validation("REGULATORY", e.permanent_airspace_snapshot_id);
     e.operator_review_accepted = true;
 
     e.regulatory_submission_prepared = false;
