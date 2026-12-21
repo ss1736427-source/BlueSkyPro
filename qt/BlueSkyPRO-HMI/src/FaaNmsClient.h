@@ -7,6 +7,7 @@
 #include <QVariantMap>
 #include <QHash>
 #include <QList>
+#include <optional>
 
 class CredentialVault;
 class QNetworkAccessManager;
@@ -81,10 +82,12 @@ private:
     QString m_environment = QStringLiteral("STAGING");
     bool m_requestInProgress = false;
     bool m_queryInProgress = false;
-    bool m_pendingMissionQuery = false;
-    double m_pendingMissionLatitude = 0.0;
-    double m_pendingMissionLongitude = 0.0;
-    double m_pendingMissionRadiusNm = 0.0;
+    quint64 m_environmentRevision = 0;
+    struct QueryArea {
+        double latitude, longitude, radiusNm;
+    };
+    std::optional<QueryArea> m_pendingMissionQuery;
+    std::optional<QueryArea> m_pendingViewportQuery;
     QVariantList m_notamRecords;
     QVariantList m_missionNotamRecords;
     QString m_missionNotamSnapshotId;

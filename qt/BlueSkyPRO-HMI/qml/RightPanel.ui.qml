@@ -1342,7 +1342,9 @@ Item {
         y: root.atcValidationY
         width: parent.width - 52
         height: root.atcButtonHeight
-        text: root.manualValidationSucceeded ? "SET ✓" : (root.manualValidationStarted ? "CHECKING..." : (root.manualSetBlocked ? "PLANNER INPUT MISSING" : "SET"))
+        text: root.manualValidationSucceeded ? "SET ✓"
+              : root.manualValidationStarted ? "CHECKING..."
+              : root.manualSetBlocked ? "SET · ПОВТОРИТЬ" : "SET"
         opacity: root.manualCreationMode && !root.manualCompositionComplete ? 0.65 : 1.0
         color: root.manualValidationSucceeded ? root.bg : (root.manualSetBlocked ? root.amber : root.green)
         font.family: "B612"
@@ -1372,7 +1374,15 @@ Item {
         height: 38
         text: root.manualModelValidationStatus === "MODEL_STRUCTURALLY_VALID_ROUTE_GENERATION_NOT_CONNECTED"
               ? "STRUCTURE OK · ROUTE GENERATION NOT CONNECTED"
+              : root.manualModelValidationStatus.includes("MT01_REQUIRES_EXACTLY_ONE_ASSIGNED_VEHICLE")
+                && root.manualModelValidationStatus.includes("MT01_CAMERA_EQUIPMENT_ASSIGNMENT_REQUIRED")
+              ? "MT-01 · Для расчёта нужны назначенный БПЛА и проверенная камера."
               : root.manualModelValidationStatus
+        maximumLineCount: 3
+        elide: Text.ElideRight
+        ToolTip.visible: modelStatusHover.hovered
+        ToolTip.text: root.manualModelValidationStatus
+        HoverHandler { id: modelStatusHover }
         color: root.amber
         font.family: "B612"
         font.pixelSize: 10

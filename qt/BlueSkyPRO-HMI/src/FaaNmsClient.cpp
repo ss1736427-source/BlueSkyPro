@@ -107,6 +107,13 @@ void FaaNmsClient::setEnvironment(const QString &environment)
     }
     if (m_environment == normalized) return;
     m_environment = normalized;
+    ++m_environmentRevision;
+    setStatus(QStringLiteral("NOT_TESTED"));
+    setLastError({});
+    const bool hadMission = m_pendingMissionQuery.has_value();
+    const bool hadViewport = m_pendingViewportQuery.has_value();
+    m_pendingMissionQuery.reset();
+    m_pendingViewportQuery.reset();
     m_notamRecords.clear();
     m_missionNotamRecords.clear();
     m_notamSnapshotId.clear();
@@ -122,6 +129,9 @@ void FaaNmsClient::setEnvironment(const QString &environment)
     emit notamRecordsChanged();
     emit missionNotamRecordsChanged();
     emit environmentChanged();
+    const auto reason = QStringLiteral("FAA_NMS_ENVIRONMENT_CHANGED_DURING_QUERY");
+    if (hadMission) emit missionNotamQueryFinished(false, reason);
+    if (hadViewport) emit notamQueryFinished(false, reason);
 }
 
 QUrl FaaNmsClient::baseUrl() const
@@ -136,15 +146,15 @@ void FaaNmsClient::finishNotamQuery(bool success, bool missionScope, const QStri
     if (missionScope) emit missionNotamQueryFinished(success, message);
     else emit notamQueryFinished(success, message);
 
-    if (m_pendingMissionQuery && !m_queryInProgress && !m_requestInProgress) {
-        const double latitude = m_pendingMissionLatitude;
-        const double longitude = m_pendingMissionLongitude;
-        const double radiusNm = m_pendingMissionRadiusNm;
-        m_pendingMissionQuery = false;
-        QTimer::singleShot(0, this, [this, latitude, longitude, radiusNm]() {
-            queryMissionNotams(latitude, longitude, radiusNm);
-        });
-    }
+    // A connection probe has its own request and does not drain this queue.
+    // Prefer SET, then service the latest viewport (its UI awaits completion).
+    if (m_queryInProgress) return;
+    const bool mission = m_pendingMissionQuery.has_value();
+    auto &pending = mission ? m_pendingMissionQuery : m_pendingViewportQuery;
+    if (!pending) return;
+    const auto area = *pending;
+    pending.reset();
+    queryNotamsForScope(area.latitude, area.longitude, area.radiusNm, mission);
 }
 
 void FaaNmsClient::setStatus(const QString &value)
@@ -209,12 +219,16 @@ void FaaNmsClient::testConnection()
     });
     timeout->start(15000);
 
-    connect(reply, &QNetworkReply::finished, this, [this, reply, timeout]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, timeout, revision = m_environmentRevision]() {
         timeout->stop();
         const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const QNetworkReply::NetworkError networkError = reply->error();
         const QByteArray body = reply->readAll();
         reply->deleteLater();
+        if (revision != m_environmentRevision) {
+            finishFailure(QStringLiteral("NOT_TESTED"), QStringLiteral("FAA_NMS_ENVIRONMENT_CHANGED_DURING_QUERY"));
+            return;
+        }
 
         if (networkError != QNetworkReply::NoError || httpStatus < 200 || httpStatus >= 300) {
             const bool timedOut = reply->property("blueskyTimedOut").toBool();
@@ -280,12 +294,8 @@ void FaaNmsClient::queryNotamsForScope(double latitude, double longitude,
                                        double radiusNm, bool missionScope)
 {
     if (m_queryInProgress) {
-        if (missionScope) {
-            m_pendingMissionQuery = true;
-            m_pendingMissionLatitude = latitude;
-            m_pendingMissionLongitude = longitude;
-            m_pendingMissionRadiusNm = radiusNm;
-        }
+        auto &pending = missionScope ? m_pendingMissionQuery : m_pendingViewportQuery;
+        pending = QueryArea{latitude, longitude, radiusNm};
         return;
     }
     // Keep the last successful snapshot intact while a replacement is in flight.
@@ -327,13 +337,19 @@ void FaaNmsClient::queryNotamsForScope(double latitude, double longitude,
     });
     tokenTimeout->start(15000);
     connect(tokenReply, &QNetworkReply::finished, this,
-            [this, tokenReply, tokenTimeout, latitude, longitude, radiusNm, missionScope]() {
+            [this, tokenReply, tokenTimeout, latitude, longitude, radiusNm, missionScope,
+             revision = m_environmentRevision]() {
         tokenTimeout->stop();
         const int http = tokenReply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const auto networkError = tokenReply->error();
         const QByteArray body = tokenReply->readAll();
         const bool timedOut = tokenReply->property("blueskyTimedOut").toBool();
         tokenReply->deleteLater();
+        if (revision != m_environmentRevision) {
+            m_queryInProgress = false;
+            finishNotamQuery(false, missionScope, QStringLiteral("FAA_NMS_ENVIRONMENT_CHANGED_DURING_QUERY"));
+            return;
+        }
         if (networkError != QNetworkReply::NoError || http < 200 || http >= 300) {
             m_queryInProgress = false;
             finishNotamQuery(false, missionScope, QStringLiteral("FAA NMS OAuth failed (HTTP %1, network error %2%3).")
@@ -381,7 +397,8 @@ void FaaNmsClient::requestNotams(const QString &accessToken, double latitude,
     });
     timeout->start(15000);
     connect(reply, &QNetworkReply::finished, this,
-            [this, reply, timeout, latitude, longitude, radiusNm, missionScope]() {
+            [this, reply, timeout, latitude, longitude, radiusNm, missionScope,
+             revision = m_environmentRevision]() {
         timeout->stop();
         const int http = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const auto networkError = reply->error();
@@ -390,6 +407,10 @@ void FaaNmsClient::requestNotams(const QString &accessToken, double latitude,
         const QString requestId = reply->rawHeader("x-request-id").left(100);
         reply->deleteLater();
         m_queryInProgress = false;
+        if (revision != m_environmentRevision) {
+            finishNotamQuery(false, missionScope, QStringLiteral("FAA_NMS_ENVIRONMENT_CHANGED_DURING_QUERY"));
+            return;
+        }
         if (networkError != QNetworkReply::NoError || http < 200 || http >= 300) {
             finishNotamQuery(false, missionScope, QStringLiteral("FAA NMS NOTAM query failed (HTTP %1, network error %2%3%4).")
                 .arg(http).arg(static_cast<int>(networkError))
@@ -462,7 +483,8 @@ void FaaNmsClient::requestNotams(const QString &accessToken, double latitude,
         const bool recognizedGeoJson = recognizedEmptyResult
             || geojsonValue.isArray()
             || (geojsonValue.isObject()
-                && (geojsonValue.toObject().value(QStringLiteral("type")).toString() == QStringLiteral("FeatureCollection")
+                && ((geojsonValue.toObject().value(QStringLiteral("type")).toString() == QStringLiteral("FeatureCollection")
+                     && geojsonValue.toObject().value(QStringLiteral("features")).isArray())
                     || geojsonValue.toObject().value(QStringLiteral("type")).toString() == QStringLiteral("Feature")))
             || (dataObject.value(QStringLiteral("type")).toString() == QStringLiteral("FeatureCollection")
                 && dataObject.value(QStringLiteral("features")).isArray())
@@ -490,7 +512,7 @@ void FaaNmsClient::requestNotams(const QString &accessToken, double latitude,
             const QJsonObject core = properties.value(QStringLiteral("coreNOTAMData")).toObject();
             const QJsonObject notam = core.value(QStringLiteral("notam")).toObject();
             const QString id = notam.value(QStringLiteral("id")).toString();
-            if (id.isEmpty()) continue;
+            if (id.trimmed().isEmpty()) continue;
 
             QVariantMap record;
             record.insert(QStringLiteral("id"), id);
@@ -526,6 +548,11 @@ void FaaNmsClient::requestNotams(const QString &accessToken, double latitude,
                               && !geometry.toObject().isEmpty());
             rawRecords.push_back(record);
         }
+        if (missionScope && rawRecords.size() != records.size()) {
+            finishNotamQuery(false, true, QStringLiteral("FAA_NMS_INCOMPLETE_MISSION_RESPONSE: %1/%2")
+                             .arg(rawRecords.size()).arg(records.size()));
+            return;
+        }
 
         // Text interpretation and topology validation run away from the UI thread.
         // The worker receives value copies; the map and planner only see the
@@ -533,10 +560,10 @@ void FaaNmsClient::requestNotams(const QString &accessToken, double latitude,
         m_queryInProgress = true;
         auto *watcher = new QFutureWatcher<NotamInterpretationBatch>(this);
         connect(watcher, &QFutureWatcher<NotamInterpretationBatch>::finished, this,
-                [this, watcher, latitude, longitude, radiusNm, missionScope, environment = m_environment]() {
+                [this, watcher, latitude, longitude, radiusNm, missionScope, revision]() {
             const NotamInterpretationBatch batch = watcher->result();
             watcher->deleteLater();
-            if (m_environment != environment) {
+            if (revision != m_environmentRevision) {
                 m_queryInProgress = false;
                 finishNotamQuery(false, missionScope,
                                  QStringLiteral("FAA_NMS_ENVIRONMENT_CHANGED_DURING_QUERY"));
@@ -590,7 +617,7 @@ void FaaNmsClient::requestNotams(const QString &accessToken, double latitude,
                     QStringLiteral("FAA NMS query succeeded: %1 records; %2 have displayable geometry (%3 area restrictions, %4 point/line only); %5 have no displayable geometry. Snapshot %6. Shared interpretation completed off the UI thread; FAA NMS STAGING/FIT remains a test source and does not establish operational airspace clearance or flight-release eligibility.")
                         .arg(batch.records.size()).arg(batch.featuresWithGeometry)
                         .arg(batch.areaRestrictions).arg(batch.displayOnlyGeometry)
-                        .arg(batch.recordsWithoutGeometry).arg(m_notamSnapshotId));
+                        .arg(batch.recordsWithoutGeometry).arg(snapshotId));
             }
         });
         const QString environment = m_environment;
@@ -619,12 +646,16 @@ void FaaNmsClient::requestPing(const QString &accessToken)
     });
     timeout->start(15000);
 
-    connect(reply, &QNetworkReply::finished, this, [this, reply, timeout]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, timeout, revision = m_environmentRevision]() {
         timeout->stop();
         const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const QNetworkReply::NetworkError networkError = reply->error();
         reply->readAll();
         reply->deleteLater();
+        if (revision != m_environmentRevision) {
+            finishFailure(QStringLiteral("NOT_TESTED"), QStringLiteral("FAA_NMS_ENVIRONMENT_CHANGED_DURING_QUERY"));
+            return;
+        }
 
         m_requestInProgress = false;
         if (networkError != QNetworkReply::NoError || httpStatus < 200 || httpStatus >= 300) {

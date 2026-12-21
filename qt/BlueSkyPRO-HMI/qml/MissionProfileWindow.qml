@@ -12,6 +12,8 @@ Item {
     property var weatherCalculationService: null
     property var notamSnapshotBridge: null
     property var notamSnapshotParameters: ({})
+    property var ensureMissionNotams: null
+    property string assessedNotamKey: ""
     property var weatherAssessmentResult: ({})
     property var routeObjectivePriorities: []
     property bool applyingWeatherSelection: false
@@ -171,6 +173,28 @@ Item {
             plannedMissionEndUtc: notamMissionEndInput.text.trim(),
             notamSafetyBufferM: Number(notamSafetyBufferInput.text)
         }
+    }
+
+    function currentNotamKey() {
+        return JSON.stringify([root.notamSnapshotParameters.notamSnapshotId,
+                               root.notamPlanningInputs()])
+    }
+
+    // A change to NOTAM inputs invalidates the ranking, not the GRIB files.
+    // If the worker is still running, its completion checks the key instead.
+    function invalidateNotamRanking() {
+        if (root.weatherAcquisitionStatus !== "WEATHER_ASSESSMENT_READY"
+                && root.weatherAcquisitionStatus !== "WEATHER_ASSESSMENT_INFEASIBLE")
+            return false
+        root.weatherAssessmentResult = ({})
+        root.weatherAcquisitionStatus = "DOWNLOADS_READY_UNDECODED"
+        root.weatherAcquisitionMessage = "GFS загружен · изменились данные NOTAM"
+        return true
+    }
+
+    onNotamSnapshotParametersChanged: {
+        if (root.invalidateNotamRanking() && root.notamSnapshotParameters.notamSnapshotId)
+            Qt.callLater(root.maybeEvaluateWeatherAutomatically)
     }
 
     function currentWeatherCandidateRoutes() {
@@ -505,7 +529,7 @@ Item {
             root.weatherAcquisitionMessage = "ALL_FORECAST_PRODUCTS_MUST_BE_DOWNLOADED_FIRST"
             return false
         }
-        if (!root.routeLineageStillMatches()) {
+        if (root.routeValidationState !== "VALIDATED" || !root.routeLineageStillMatches()) {
             root.invalidateWeatherAcquisition("ROUTE_CHANGED_BEFORE_WEATHER_ASSESSMENT")
             return false
         }
@@ -539,8 +563,7 @@ Item {
             root.weatherAcquisitionMessage = "NOTAM_SNAPSHOT_NORMALIZER_UNAVAILABLE"
             return false
         }
-        var notamParameters = Object.assign(
-                    {}, root.notamSnapshotParameters || ({}), root.notamPlanningInputs())
+        var notamParameters = root.notamPlanningInputs()
         var notamStartMs = Date.parse(String(notamParameters.plannedMissionStartUtc || ""))
         var notamEndMs = Date.parse(String(notamParameters.plannedMissionEndUtc || ""))
         var weatherEndMs = Date.parse(String(root.weatherCoverageEndUtc || ""))
@@ -548,17 +571,25 @@ Item {
         if (!Number.isFinite(notamStartMs) || !Number.isFinite(notamEndMs)
                 || !Number.isFinite(weatherEndMs) || !Number.isFinite(missionStartMs)
                 || notamEndMs < weatherEndMs || notamStartMs > missionStartMs) {
-            root.weatherAcquisitionStatus = "BLOCKED"
-            root.weatherAcquisitionMessage = "NOTAM_VALIDITY_WINDOW_MUST_COVER_WIND_CORRECTED_ROUTE_AND_RESERVE"
+            root.weatherAcquisitionMessage = "GFS загружен · укажите окно NOTAM с окончанием не ранее " + root.weatherCoverageEndUtc
             return false
         }
+        if (!Number.isFinite(notamParameters.notamSafetyBufferM) || notamParameters.notamSafetyBufferM <= 0) {
+            root.weatherAcquisitionMessage = "GFS загружен · задайте положительный буфер NOTAM в метрах"
+            return false
+        }
+        if (root.ensureMissionNotams) {
+            root.weatherAcquisitionMessage = "GFS загружен · ожидание NOTAM для района миссии"
+            if (!root.ensureMissionNotams()) return false
+        }
+        notamParameters = Object.assign({}, root.notamSnapshotParameters, notamParameters)
         var normalizedNotam = root.notamSnapshotBridge.normalizeNotamSnapshot(notamParameters)
         if (!normalizedNotam || normalizedNotam.valid !== true) {
-            root.weatherAcquisitionStatus = "BLOCKED"
             root.weatherAcquisitionMessage = normalizedNotam && normalizedNotam.errors
                     ? normalizedNotam.errors.join(", ") : "NOTAM_SNAPSHOT_NORMALIZATION_FAILED"
             return false
         }
+        root.assessedNotamKey = root.currentNotamKey()
         var accepted = root.weatherCalculationService.evaluateCandidates(
                     products, candidateSet, root.missionModelJson,
                     root.weatherMissionStartUtc, performanceProfile, priorities, normalizedNotam)
@@ -747,8 +778,13 @@ Item {
         function onEvaluationFinished(result) {
             if (root.weatherAcquisitionStatus !== "ASSESSING_WEATHER")
                 return
-            if (!root.routeLineageStillMatches()) {
+            if (root.routeValidationState !== "VALIDATED" || !root.routeLineageStillMatches()) {
                 root.invalidateWeatherAcquisition("ROUTE_CHANGED_DURING_WEATHER_ASSESSMENT")
+                return
+            }
+            if (root.assessedNotamKey !== root.currentNotamKey()) {
+                root.weatherAcquisitionStatus = "DOWNLOADS_READY_UNDECODED"
+                root.maybeEvaluateWeatherAutomatically()
                 return
             }
             root.weatherAssessmentResult = result
@@ -1820,6 +1856,8 @@ Item {
                         border.color: "#35536A"
                         TextInput {
                             id: notamMissionEndInput
+                            onTextEdited: root.invalidateNotamRanking()
+                            onEditingFinished: root.maybeEvaluateWeatherAutomatically()
                             anchors.fill: parent
                             anchors.margins: 4
                             color: root.textColor
@@ -1847,6 +1885,8 @@ Item {
                         border.color: "#35536A"
                         TextInput {
                             id: notamSafetyBufferInput
+                            onTextEdited: root.invalidateNotamRanking()
+                            onEditingFinished: root.maybeEvaluateWeatherAutomatically()
                             anchors.fill: parent
                             anchors.margins: 4
                             color: root.textColor

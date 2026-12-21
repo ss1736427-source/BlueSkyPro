@@ -293,7 +293,7 @@ Item {
                 routeController.clear()
         }
     }
-    function missionNotamQueryArea(geometryJson) {
+    function missionNotamQueryArea(geometryJson, safetyBufferM) {
         var document
         try {
             document = JSON.parse(String(geometryJson || "{}"))
@@ -332,21 +332,28 @@ Item {
             var distanceM = 2 * earthRadiusM * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)))
             maxDistanceM = Math.max(maxDistanceM, distanceM)
         })
-        // A 2 NM acquisition margin protects the circular source query around the AOI.
-        var radiusNm = Math.max(1, Math.ceil((maxDistanceM + 2 * 1852) / 1852))
+        // The acquisition margin does not replace the planner's explicit safety buffer.
+        var marginM = Math.max(2 * 1852, Number(safetyBufferM) || 0)
+        var radiusNm = Math.max(1, Math.ceil((maxDistanceM + marginM) / 1852))
         if (radiusNm > 100)
             return { valid: false, reason: "MISSION_AOI_EXCEEDS_FAA_NMS_100NM_QUERY_LIMIT" }
         return { valid: true, latitude: latitude, longitude: longitude,
-                 radiusNm: radiusNm, requiredRadiusM: maxDistanceM + 2 * 1852 }
+                 radiusNm: radiusNm, requiredRadiusM: maxDistanceM + marginM }
     }
 
     function missionNotamSnapshotCovers(area) {
         if (!area.valid || typeof faaNmsClient === "undefined" || faaNmsClient === null
                 || !faaNmsClient.missionNotamSnapshotId)
             return false
-        var snapshotRadius = Number(faaNmsClient.missionNotamQueryRadiusM || 0)
-        var snapshotLatitude = Number(faaNmsClient.missionNotamQueryLatitude || 0)
-        var snapshotLongitude = Number(faaNmsClient.missionNotamQueryLongitude || 0)
+        var snapshotRadius = Number(faaNmsClient.missionNotamQueryRadiusM)
+        var snapshotLatitude = Number(faaNmsClient.missionNotamQueryLatitude)
+        var snapshotLongitude = Number(faaNmsClient.missionNotamQueryLongitude)
+        var epoch = Number(faaNmsClient.missionNotamSnapshotEpochS)
+        if (!Number.isFinite(epoch) || epoch <= 0 || epoch * 1000 > Date.now()
+                || !Number.isFinite(snapshotRadius) || snapshotRadius <= 0
+                || !Number.isFinite(snapshotLatitude) || Math.abs(snapshotLatitude) > 90
+                || !Number.isFinite(snapshotLongitude) || Math.abs(snapshotLongitude) > 180)
+            return false
         var dLat = (area.latitude - snapshotLatitude) * Math.PI / 180
         var dLon = (area.longitude - snapshotLongitude) * Math.PI / 180
         var a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
@@ -354,6 +361,74 @@ Item {
                 * Math.sin(dLon / 2) * Math.sin(dLon / 2)
         var distanceM = 2 * 6371008.8 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)))
         return distanceM + area.requiredRadiusM <= snapshotRadius
+    }
+
+    // One request for SET and weather reranking. This cache interval only
+    // controls reuse on demand, never the validity of a flight release.
+    property int missionNotamCacheSeconds: 15 * 60
+    property var pendingMissionNotams: null
+
+    function manualInputKey() {
+        return JSON.stringify([root.missionTaskDescription, root.manualSelectedTemplateIds,
+                               root.manualVehicleAssignments, root.manualEquipmentAssignments,
+                               root.mt01CameraParameters, missionProfileWindow.notamPlanningInputs()])
+    }
+
+    function ensureMissionNotams(forSet) {
+        var area = root.missionNotamQueryArea(root.activeMissionModelJson,
+                        missionProfileWindow.notamPlanningInputs().notamSafetyBufferM)
+        if (root.missionNotamSnapshotCovers(area)
+                && Date.now() / 1000 - faaNmsClient.missionNotamSnapshotEpochS < root.missionNotamCacheSeconds)
+            return true
+        if (root.pendingMissionNotams) {
+            if (!forSet)
+                root.pendingMissionNotams.weather = true
+            return false
+        }
+        var available = typeof faaNmsClient !== "undefined" && faaNmsClient !== null
+        root.pendingMissionNotams = {
+            model: root.activeMissionModelJson, missionId: root.missionId,
+            version: root.manualMissionVersion, mode: root.lifecycleExpectedExecutionMode,
+            manual: forSet, weather: !forSet, inputs: forSet ? root.manualInputKey() : "",
+            area: area, previousId: available ? faaNmsClient.missionNotamSnapshotId : ""
+        }
+        // Missing credentials can fail synchronously inside queryMissionNotams.
+        if (forSet)
+            root.manualModelValidationStatus = "Загрузка NOTAM для района миссии…"
+        if (!available || !area.valid)
+            root.finishMissionNotams(false, available ? area.reason : "FAA_NMS_CLIENT_UNAVAILABLE")
+        else
+            faaNmsClient.queryMissionNotams(area.latitude, area.longitude, area.radiusNm)
+        return false
+    }
+
+    function finishMissionNotams(success, message) {
+        var request = root.pendingMissionNotams
+        if (!request) return
+        root.pendingMissionNotams = null
+        var sameMission = request.model === root.activeMissionModelJson
+                && request.missionId === root.missionId && request.mode === root.lifecycleExpectedExecutionMode
+        var error = ""
+        if (!success)
+            error = "NOTAM · " + message
+        else if (!root.missionNotamSnapshotCovers(request.area)
+                 || request.previousId === faaNmsClient.missionNotamSnapshotId)
+            error = "NOTAM · нет нового снимка для района миссии"
+        if (request.manual && sameMission && root.missionState === "MANUAL"
+                && request.version === root.manualMissionVersion && root.manualCompositionComplete) {
+            if (request.inputs !== root.manualInputKey())
+                root.manualModelValidationStatus = "Параметры миссии изменены · нажмите SET"
+            else if (error)
+                root.manualModelValidationStatus = error
+            else
+                rightPanel.calculateManualMission()
+        }
+        if (request.weather && missionProfileWindow.weatherAcquisitionStatus === "DOWNLOADS_READY_UNDECODED") {
+            if (sameMission && error)
+                missionProfileWindow.weatherAcquisitionMessage = error
+            else
+                missionProfileWindow.maybeEvaluateWeatherAutomatically()
+        }
     }
 
     function activeNotamDataScope() {
@@ -564,6 +639,7 @@ Item {
             weatherDataService: typeof weatherDataServiceContext !== "undefined" ? weatherDataServiceContext : null
             weatherCalculationService: typeof weatherCalculationServiceContext !== "undefined" ? weatherCalculationServiceContext : null
             notamSnapshotBridge: typeof mt01MappingBridge !== "undefined" ? mt01MappingBridge : null
+            ensureMissionNotams: function() { return root.ensureMissionNotams(false) }
             notamSnapshotParameters: ({
                 notamRecords: (typeof faaNmsClient !== "undefined" && faaNmsClient !== null) ? faaNmsClient.missionNotamRecords : [],
                 notamSnapshotId: (typeof faaNmsClient !== "undefined" && faaNmsClient !== null) ? faaNmsClient.missionNotamSnapshotId : "",
@@ -612,12 +688,7 @@ Item {
             target: (typeof faaNmsClient !== "undefined" && faaNmsClient !== null)
                    ? faaNmsClient : null
             function onMissionNotamQueryFinished(success, message) {
-                root.manualModelValidationStatus = success
-                        ? "MISSION_NOTAM_SNAPSHOT_READY; PRESS SET AGAIN"
-                        : "MISSION_NOTAM_QUERY_FAILED: " + message
-                root.manualSetRequested = false
-                root.manualSetBlocked = true
-                root.missionState = "MANUAL"
+                root.finishMissionNotams(success, message)
             }
         }
 
@@ -801,11 +872,13 @@ Item {
             warningActive: root.warningActive
             manualCreationMode: root.missionCreationMode
             manualCompositionComplete: root.manualCompositionComplete
-            manualValidationStarted: root.manualValidationStarted
+            manualValidationStarted: root.manualValidationStarted || root.pendingMissionNotams !== null
             manualValidationSucceeded: root.manualSetSucceeded
             manualSetBlocked: root.manualSetBlocked
             manualModelValidationStatus: root.manualModelValidationStatus
             onSetManualMissionRequested: {
+                if (root.pendingMissionNotams || root.missionState !== "MANUAL")
+                    return
                 // Build the typed Common Mission Model from the exact geometry
                 // currently published by the map. This validates structure only;
                 // it does not calculate a route or authorize flight.
@@ -850,47 +923,20 @@ Item {
                     return
                 }
 
-                // Acquire NOTAMs for the mission AOI independently of the map viewport.
-                // A map pan/zoom can never satisfy or replace this mission snapshot.
-                var missionNotamArea = root.missionNotamQueryArea(root.manualMissionModelJson)
-                if (!missionNotamArea.valid) {
-                    root.manualModelValidationStatus = missionNotamArea.reason
-                    root.manualSetRequested = false
-                    root.manualSetBlocked = true
-                    root.missionState = "MANUAL"
-                    return
-                }
-                if (!root.missionNotamSnapshotCovers(missionNotamArea)) {
-                    if (typeof faaNmsClient === "undefined" || faaNmsClient === null) {
-                        root.manualModelValidationStatus = "FAA_NMS_CLIENT_UNAVAILABLE"
-                    } else {
-                        faaNmsClient.queryMissionNotams(missionNotamArea.latitude,
-                                                       missionNotamArea.longitude,
-                                                       missionNotamArea.radiusNm)
-                        root.manualModelValidationStatus = "MISSION_NOTAM_SNAPSHOT_REQUESTED; WAIT FOR QUERY COMPLETION AND PRESS SET AGAIN"
-                    }
-                    root.manualSetRequested = false
-                    root.manualSetBlocked = true
-                    root.missionState = "MANUAL"
-                    return
-                }
+                root.manualSetRequested = false
+                root.manualSetBlocked = true
+                if (root.ensureMissionNotams(true))
+                    rightPanel.calculateManualMission()
+            }
 
+            function calculateManualMission() {
                 // Invoke the real MT-01 planning bridge with the same v2 mission
                 // aggregate produced by the editor. Missing assignments and
                 // unverified equipment are returned as explicit blockers.
                 var planningParameters = Object.assign(
                             {}, root.mt01CameraParameters || ({}),
                             missionProfileWindow.notamPlanningInputs(),
-                            {
-                                notamRecords: faaNmsClient.missionNotamRecords,
-                                notamSnapshotId: faaNmsClient.missionNotamSnapshotId,
-                                notamSourceId: "FAA_NMS_" + faaNmsClient.environment,
-                                notamSourceVersion: faaNmsClient.missionNotamSnapshotId,
-                                notamSnapshotEpochS: faaNmsClient.missionNotamSnapshotEpochS,
-                                notamQueryLatitude: faaNmsClient.missionNotamQueryLatitude,
-                                notamQueryLongitude: faaNmsClient.missionNotamQueryLongitude,
-                                notamQueryRadiusM: faaNmsClient.missionNotamQueryRadiusM
-                            })
+                            missionProfileWindow.notamSnapshotParameters)
                 root.manualMt01Result = mt01MappingBridge.calculate(
                             root.manualMissionModelJson,
                             planningParameters)
