@@ -19,3 +19,11 @@ Status: approved requirement, implementation verification pending. Applies to al
 - Attempt terrain intersection between waypoints and on turns: AUTO corrects if feasible; MANUAL offers safe correction or rejects; infeasible cases cannot reach READY.
 - Verify NOTAM, aircraft limits, clearance and energy after correction; missing DEM blocks readiness.
 - Exercise MT-01 first, then apply the same contract to all templates.
+
+## Mandatory fly-through points
+- Preserve existing route-bound mandatory point identity and position when marking a waypoint mandatory (historical commits 40a3e555 and db3b7b24). Existing mandatory points must be visible in the profile and route table (8dcfd7e9).
+- Provide canonical operations to mark an existing waypoint mandatory and insert a new mandatory point from map or profile. Resolve profile position to real route coordinates and explicit altitude reference; never create UI-only constraints. Prevent duplicates and preserve route sequence.
+- Mandatory points are hard mission constraints: AUTO optimization and terrain correction shall preserve their required coordinates, altitude constraints and sequence; MANUAL changes require explicit user action. If constraints cannot be satisfied safely, mark BLOCKED and explain the conflict. Do not silently delete or relocate mandatory points.
+- Synchronize accepted creation, edits and deletion across map, profile and table; invalidate readiness and recalculate. Explicit deletion must respect existing controller constraints.
+- Audit baseline: MissionProfileWindow.qml addMandatoryPoint returns -1 pending canonical insertion API; existing altitude editing and removal call RouteController. Creation and optimizer enforcement are not verified. Historical commits 35a05a21 and 02e9fccd cover removal and flag validation. Recover any additional historical creation conditions before implementation; this section does not supersede them.
+- Acceptance: mark an existing point without moving it; insert from map and profile; verify stable identity, coordinates, sequence, no duplicates, and mandatory fly-through after optimization; verify infeasible constraints block READY.
