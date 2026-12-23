@@ -599,8 +599,17 @@ Item {
                  && (root.visible || root.notamAutoLoadEnabled)
         triggeredOnStart: true
         onRunningChanged: if (!running) root.weatherCenter = null
-        onTriggered: webMap.runJavaScript("window.blueskyGetNotamView ? window.blueskyGetNotamView() : ''",
-                                          function(result) { root.updateViewport(result) })
+        onTriggered: {
+            webMap.runJavaScript("window.blueskyGetNotamView ? window.blueskyGetNotamView() : ''", function(result) { root.updateViewport(result) })
+            if (root.compassEnabled)
+                webMap.runJavaScript("window.blueskyGetCompassOrigin ? window.blueskyGetCompassOrigin() : 'null'", function(result) {
+                    try {
+                        var point = JSON.parse(result || "null")
+                        if (JSON.stringify(point) !== JSON.stringify(root.compassOrigin))
+                            root.compassOrigin = point
+                    } catch (e) { root.compassOrigin = null }
+                })
+        }
     }
 
     WebEngineProfile {
