@@ -900,6 +900,8 @@ Item {
             showRightBorder: true
             missionReady: root.missionReady
             missionReleased: root.missionReleased
+            geometryUi: flightChart.geometryUi
+            onGeometryCommand: function(command, value) { flightChart.geometryCommand(command, value) }
             pilotActions: root.pilotChecklistActions
             readinessStatus: root.lifecycleReadinessStatus
             notamRecords: root.activeNotamRecords()
