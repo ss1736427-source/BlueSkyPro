@@ -36,6 +36,8 @@ Item {
     property real mapZoom: 1.0
     signal mapViewChangeRequested(real panX, real panY, real zoom)
 
+    readonly property var geometryUi: mapTilerWebMap.geometryUi
+    function geometryCommand(command, value) { mapTilerWebMap.geometryCommand(command, value) }
     readonly property bool compassWeatherActive: useMapTilerWebGL && mapTilerWebMap.compassEnabled && mapTilerWebMap.compassOrigin !== null
     readonly property var compassOrigin: mapTilerWebMap.compassOrigin
     readonly property var weatherCenter: useMapTilerWebGL ? mapTilerWebMap.weatherCenter
@@ -101,6 +103,7 @@ Item {
         anchors.fill: parent
         z: 2
         visible: root.useMapTilerWebGL
+        debugTools: panelSettingsPopup.enabledTools.indexOf("Debug Tools") < 0 ? [] : ["perf-snapshot","viewport-audit","perf-monitor-open","notam-debug-open","map-status","notam-legend"].filter(function(id) { return debugSettings.enabledTools.indexOf(id) >= 0 })
         compassEnabled: panelSettingsPopup.enabledTools.indexOf("Compass") >= 0
         apiKey: typeof mapTilerApiKey !== "undefined" ? mapTilerApiKey : ""
         routeCoordinates: root.routeCoordinates
@@ -399,8 +402,20 @@ Item {
         width: 260
         height: Math.min(parent.height - 54, 410)
         title: "MAP SETTINGS"
-        enabledTools: tools.filter(function(t) { return t !== "Compass" })
-        tools: ["Base Map", "Airspace / Restrictions", "NOTAM", "Weather Layers", "Route / Waypoints", "Compass", "UAV Display", "Planned / Actual Track", "Map Interaction"]
+        enabledTools: tools.filter(function(t) { return t !== "Compass" && t !== "Debug Tools" })
+        tools: ["Base Map", "Airspace / Restrictions", "NOTAM", "Weather Layers", "Route / Waypoints", "Compass", "UAV Display", "Planned / Actual Track", "Map Interaction", "Debug Tools"]
+        onToolToggled: function(tool, enabled) { if (tool === "Debug Tools") debugSettings.open = enabled }
+        onClosed: open = false
+    }
+    PanelSettingsPopup {
+        id: debugSettings
+        anchors.top: panelSettingsPopup.bottom
+        anchors.right: parent.right
+        width: 260
+        height: Math.min(290, parent.height - y)
+        title: "DEBUG TOOLS"
+        tools: ["perf-snapshot","viewport-audit","perf-monitor-open","notam-debug-open","map-status","notam-legend"]
+        enabledTools: []
         onClosed: open = false
     }
 }
