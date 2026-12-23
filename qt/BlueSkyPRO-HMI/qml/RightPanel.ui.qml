@@ -437,6 +437,8 @@ Item {
     // Set only by the authoritative route-planning/revalidation result.
     // HMI must not infer pilot attention from weather/NOTAM presence alone.
     property bool weatherPilotAttentionRequired: false
+    property var geometryUi: ({})
+    signal geometryCommand(string command, var value)
     property bool compassWeatherActive: false
     property var pointService: null
     property var weatherCenter: null
@@ -572,7 +574,7 @@ Item {
         x: 16
         y: root.selectedOperationalTool === "CHECKLIST" ? 0 : (root.draggingPanel === "Checklist" ? root.dragVisualY : root.panelPositionY("Checklist"))
         width: parent.width - 32
-        height: root.selectedOperationalTool === "CHECKLIST" ? Math.max(34, atcWorkArea.y - 8) : Math.min(42 + root.visibleChecklistItems().length * 18, Math.max(90, parent.height * 0.34))
+        height: root.selectedOperationalTool === "CHECKLIST" ? Math.max(34, atcWorkArea.y - 8) : Math.min(42 + root.visibleChecklistItems().length * 18 + ((root.geometryUi.templates || []).length ? 110 : 0), Math.max(90, parent.height * 0.34))
         clip: root.selectedOperationalTool !== ""
         radius: 8
         color: "transparent"
@@ -676,6 +678,40 @@ Item {
             id: checklistList
             width: checklistScroller.width
             spacing: 1
+            Column {
+                width: checklistList.width
+                visible: (root.geometryUi.templates || []).length > 0
+                spacing: 4
+                Text { width: parent.width; text: root.geometryUi.status || ""; color: root.cyan; font.pixelSize: 11; wrapMode: Text.WordWrap }
+                Repeater {
+                    model: [{key:"origin",label:"SET TAKEOFF ORIGIN"},{key:"start",label:"START OBJECT"},{key:"finish",label:"FINISH OBJECT"},{key:"clear",label:"CLEAR"}]
+                    delegate: Rectangle {
+                        required property var modelData
+                        visible: root.geometryUi[modelData.key] === true
+                        width: checklistList.width
+                        height: visible ? 26 : 0
+                        radius: 4; color: "#10263a"; border.color: "#214a68"
+                        Text { anchors.centerIn: parent; text: parent.modelData.label; color: "#e5f0fa"; font.pixelSize: 11 }
+                        MouseArea { anchors.fill: parent; onClicked: root.geometryCommand(parent.modelData.key, null) }
+                    }
+                }
+                Repeater {
+                    model: root.geometryUi.start ? (root.geometryUi.templates || []) : []
+                    delegate: Rectangle {
+                        required property string modelData
+                        width: checklistList.width; height: 24; radius: 3
+                        color: root.geometryUi.active === modelData ? "#214a68" : "#10263a"
+                        Text { anchors.centerIn: parent; text: parent.modelData; color: "#e5f0fa"; font.pixelSize: 11 }
+                        MouseArea { anchors.fill: parent; onClicked: root.geometryCommand("template", parent.modelData) }
+                    }
+                }
+                Row {
+                    visible: root.geometryUi.agl === true
+                    spacing: 5
+                    Text { text: "TARGET AGL m"; color: root.secondary; font.pixelSize: 11 }
+                    TextInput { width: 45; color: "#ffffff"; text: String(root.geometryUi.aglValue || 40); onEditingFinished: root.geometryCommand("agl", Number(text)) }
+                }
+            }
             Text {
                 visible: root.pilotActions.length === 0
                 width: checklistList.width
