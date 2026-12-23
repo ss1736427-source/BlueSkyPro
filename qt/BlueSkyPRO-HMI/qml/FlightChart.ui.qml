@@ -36,6 +36,8 @@ Item {
     property real mapZoom: 1.0
     signal mapViewChangeRequested(real panX, real panY, real zoom)
 
+    readonly property bool compassWeatherActive: useMapTilerWebGL && mapTilerWebMap.compassEnabled && mapTilerWebMap.compassOrigin !== null
+    readonly property var compassOrigin: mapTilerWebMap.compassOrigin
     readonly property var weatherCenter: useMapTilerWebGL ? mapTilerWebMap.weatherCenter
         : ({ latitude: googleMap.centerLatitude, longitude: googleMap.centerLongitude })
 
