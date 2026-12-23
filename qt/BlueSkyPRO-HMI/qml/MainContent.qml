@@ -876,7 +876,8 @@ Item {
         RightPanel {
             id: rightPanel
             pointService: typeof pilotPointWeather !== "undefined" ? pilotPointWeather : null
-            weatherCenter: flightChart.weatherCenter
+            compassWeatherActive: flightChart.compassWeatherActive
+            weatherCenter: flightChart.compassWeatherActive ? flightChart.compassOrigin : flightChart.weatherCenter
             routeWindState: missionProfileWindow.weatherAcquisitionStatus
             routeWindMessage: missionProfileWindow.weatherAcquisitionMessage
             routeWindResult: missionProfileWindow.weatherAssessmentResult
