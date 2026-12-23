@@ -29,7 +29,13 @@ Status: approved requirement, implementation verification pending. Applies to al
 - Acceptance: mark an existing point without moving it; insert from map and profile; verify stable identity, coordinates, sequence, no duplicates, and mandatory fly-through after optimization; verify infeasible constraints block READY.
 
 ## Sequential mission geometry HMI and takeoff origin
-- Show only the next applicable command after successful completion of the preceding step: takeoff origin, geometry selection, target AGL, object construction, finish, SET. Allow back navigation without discarding still-valid inputs. Adapt to side panels without overlap.
+- Show only the next applicable command after successful completion of the preceding step: takeoff origin, geometry selection, object construction, finish, SET. Allow back navigation without discarding still-valid inputs. Adapt to side panels without overlap.
 - A single map click sets takeoff origin automatically in WGS 84, without confirmation; obtain surface elevation from DEM. Use a red spherical-head metallic pin with its tip anchored to the exact surface position in 2D/3D and constant screen size. Dragging updates coordinates.
 - Right-click the pin to open a discreet single-line editable coordinate field, sized to its content with minimal padding, dark translucent background (70% opacity), no heading or buttons. Example: 46.574000°N 007.909000°E. Support manual input and clipboard paste; validate coordinates; Enter applies and closes, Esc cancels. Outside click closes without committing unfinished edits.
 - Synchronize origin with mission model, map and profile; invalidate previous validation and dependent calculations on accepted changes. Apply to all 13 templates in real and Virtual Flight modes. Implementation and runtime verification pending.
+
+## Automatic working altitude for MT-01
+- Remove mandatory manual TARGET AGL input from the primary geometry workflow for MT-01; do not use a fixed default altitude as a substitute for calculation.
+- Determine working altitude automatically from assigned camera calibration/parameters, required GSD, image overlap and coverage, terrain/obstacles, aircraft performance, airspace restrictions and safety margins. Reconcile vertical references and validate the full trajectory. Request only missing essential inputs; block readiness if no safe feasible solution or required evidence is unavailable.
+- Display calculated altitude on the vertical profile. Manual profile edits require renewed safety and imaging-quality validation; do not silently degrade mission requirements.
+- Generalize the principle of automatic determination of reliably derivable parameters to all templates, without removing template-specific essential inputs. Applies to real and Virtual Flight. Implementation and runtime verification pending.
