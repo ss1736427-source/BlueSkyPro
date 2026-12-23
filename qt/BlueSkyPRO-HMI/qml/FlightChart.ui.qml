@@ -103,7 +103,7 @@ Item {
         anchors.fill: parent
         z: 2
         visible: root.useMapTilerWebGL
-        debugTools: panelSettingsPopup.enabledTools.indexOf("Debug Tools") < 0 ? [] : ["perf-snapshot","viewport-audit","perf-monitor-open","notam-debug-open","map-status","notam-legend"].filter(function(id) { return debugSettings.enabledTools.indexOf(id) >= 0 })
+        debugTools: panelSettingsPopup.enabledTools.indexOf("Debug Tools") < 0 ? [] : ["perf-snapshot","viewport-audit","perf-monitor-open","notam-debug-open","map-status","notam-legend","legacy-map","notam-auto"].filter(function(id) { return debugSettings.enabledTools.indexOf(id) >= 0 })
         compassEnabled: panelSettingsPopup.enabledTools.indexOf("Compass") >= 0
         apiKey: typeof mapTilerApiKey !== "undefined" ? mapTilerApiKey : ""
         routeCoordinates: root.routeCoordinates
@@ -414,7 +414,7 @@ Item {
         width: 260
         height: Math.min(290, parent.height - y)
         title: "DEBUG TOOLS"
-        tools: ["perf-snapshot","viewport-audit","perf-monitor-open","notam-debug-open","map-status","notam-legend"]
+        tools: ["perf-snapshot","viewport-audit","perf-monitor-open","notam-debug-open","map-status","notam-legend","legacy-map","notam-auto"]
         enabledTools: []
         onClosed: open = false
     }
