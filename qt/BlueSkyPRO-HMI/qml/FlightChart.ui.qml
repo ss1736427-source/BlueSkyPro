@@ -99,6 +99,7 @@ Item {
         anchors.fill: parent
         z: 2
         visible: root.useMapTilerWebGL
+        compassEnabled: panelSettingsPopup.enabledTools.indexOf("Compass") >= 0
         apiKey: typeof mapTilerApiKey !== "undefined" ? mapTilerApiKey : ""
         routeCoordinates: root.routeCoordinates
         manualTemplateIds: root.manualTemplateIds
@@ -394,9 +395,10 @@ Item {
         anchors.right: parent.right
         anchors.topMargin: 44
         width: 260
-        height: 254
+        height: Math.min(parent.height - 54, 410)
         title: "MAP SETTINGS"
-        tools: ["Base Map", "Airspace / Restrictions", "NOTAM", "Weather Layers", "Route / Waypoints", "UAV Display", "Planned / Actual Track", "Map Interaction"]
+        enabledTools: tools.filter(function(t) { return t !== "Compass" })
+        tools: ["Base Map", "Airspace / Restrictions", "NOTAM", "Weather Layers", "Route / Waypoints", "Compass", "UAV Display", "Planned / Actual Track", "Map Interaction"]
         onClosed: open = false
     }
 }
