@@ -96,9 +96,13 @@ Item {
         var mode = root.lifecycleExpectedExecutionMode
         var ref = UavCatalog.virtualMt01Reference(mode, templateIds)
         var physical = manual && mode === "PHYSICAL"
+        var description = root.missionTaskDescription.trim()
+        // A selected virtual MT-01 template supplies its standard task when no custom text exists.
+        if (!description && mode === "VIRTUAL" && templateIds.length === 1 && templateIds[0] === "MT-01")
+            description = "MT-01: картографирование заданной области (AOI)"
         return {
-            taskDescription: root.missionTaskDescription,
-            objective: root.missionTaskDescription,
+            taskDescription: description,
+            objective: description,
             taskType: templateIds.indexOf("MT-01") >= 0 ? "MAPPING"
                       : (!manual && templateIds.length ? templateIds[0] : ""),
             executionMode: mode,
