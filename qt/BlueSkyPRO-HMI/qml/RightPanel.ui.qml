@@ -437,6 +437,7 @@ Item {
     // Set only by the authoritative route-planning/revalidation result.
     // HMI must not infer pilot attention from weather/NOTAM presence alone.
     property bool weatherPilotAttentionRequired: false
+    property bool compassWeatherActive: false
     property var pointService: null
     property var weatherCenter: null
     property string routeWindState: "NOT_REQUESTED"
@@ -841,8 +842,8 @@ Item {
                         service: root.pointService
                         mapModeAvailable: true
                         mapCenter: root.weatherCenter
-                        monitorEnabled: root.visible && (root.selectedOperationalTool === "" || root.selectedOperationalTool === "WEATHER")
-                                        && (panelSettingsPopup.enabledTools.indexOf("Weather") >= 0 || root.weatherPilotAttentionRequired)
+                        monitorEnabled: root.compassWeatherActive || (root.visible && (root.selectedOperationalTool === "" || root.selectedOperationalTool === "WEATHER")
+                                        && (panelSettingsPopup.enabledTools.indexOf("Weather") >= 0 || root.weatherPilotAttentionRequired))
                     }
                     Rectangle { width: parent.width; height: 1; color: "#2B4055" }
                     Text {
