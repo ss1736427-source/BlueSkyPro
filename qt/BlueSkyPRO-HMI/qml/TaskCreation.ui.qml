@@ -27,6 +27,7 @@ Item {
 
     function refreshRecommendations() {
         if (typeof missionTemplateResolver === "undefined" || !missionTemplateResolver) {
+            selectedTemplateIndices = []
             recommendedTemplateIds = []
             recommendationDetails = []
             recommendationNeedsClarification = true
@@ -40,9 +41,17 @@ Item {
             ids.push(recommendationDetails[i].templateId)
         recommendedTemplateIds = ids
         recommendationNeedsClarification = result.needsClarification === true
+        var next = []
+        if (taskText.trim().length > 0 && !recommendationNeedsClarification) {
+            for (var j = 0; j < 13; ++j) {
+                if (ids.indexOf(templateId(j)) >= 0)
+                    next.push(j)
+            }
+        }
+        selectedTemplateIndices = next
         recommendationPrompt = recommendationNeedsClarification
                 ? (result.clarificationPrompt || "Уточните цель миссии.")
-                : "Рекомендации по описанию задачи — проверьте их и выберите шаблоны вручную."
+                : "Шаблоны подобраны автоматически. При необходимости скорректируйте выбор."
     }
 
     Component.onCompleted: {
@@ -300,7 +309,7 @@ Item {
                     anchors.leftMargin: 6
                     anchors.topMargin: 4
                     visible: root.recommendedTemplateIds.indexOf(root.templateId(index)) >= 0
-                             && root.selectedTemplateIndices.indexOf(index) < 0
+                             && root.selectedTemplateIndices.indexOf(index) >= 0
                     text: "АВТО"
                     color: root.cyan
                     font.pixelSize: 9
