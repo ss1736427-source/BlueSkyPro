@@ -80,6 +80,13 @@ int main(int argc, char **argv)
     const QVariantMap buildingInspection = resolver.resolve(QString::fromUtf8("необходим осмотр здания на предмет дефектов и проведение его обследования"));
     ok &= check(containsTemplate(buildingInspection, QStringLiteral("MT-03")) && !buildingInspection.value(QStringLiteral("needsClarification")).toBool() && buildingInspection.value(QStringLiteral("recommendations")).toList().size() == 1, "building defect inspection must resolve uniquely to MT-03");
 
+    const auto observation = resolver.resolve(QString::fromUtf8("наблюдение за объектом"));
+    ok &= check(observation.value(QStringLiteral("needsClarification")).toBool() &&
+                observation.value(QStringLiteral("recommendations")).toList().isEmpty() &&
+                observation.value(QStringLiteral("alternatives")).toList().size() == 3 &&
+                observation.value(QStringLiteral("clarificationPrompt")).toString().contains(QStringLiteral("техническое состояние")),
+                "ambiguous observation must offer contextual alternatives without auto-selection");
+
     const QVariantMap empty = resolver.resolve(QString());
     ok &= check(empty.value(QStringLiteral("recommendations")).toList().isEmpty(),
                 "empty input must not recommend a template");
