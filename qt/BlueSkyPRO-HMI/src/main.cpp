@@ -5,6 +5,7 @@
 #include <QDir>
 #include <QFile>
 #include <QGuiApplication>
+#include <QFont>
 #include <QMutex>
 #include <QMutexLocker>
 #include <QLoggingCategory>
@@ -105,6 +106,9 @@ int main(int argc, char *argv[])
 
     writeStartupLog(QStringLiteral("CHECKPOINT: before QGuiApplication constructor"));
     QGuiApplication app(argc, argv);
+    QFont uiFont(QStringLiteral("Roboto"));
+    uiFont.setWeight(QFont::Normal);
+    app.setFont(uiFont);
     qInstallMessageHandler(startupDiagnosticMessageHandler);
     writeStartupLog(QStringLiteral("CHECKPOINT: Qt message handler installed"));
     writeStartupLog(QStringLiteral("CHECKPOINT: after QGuiApplication constructor"));
