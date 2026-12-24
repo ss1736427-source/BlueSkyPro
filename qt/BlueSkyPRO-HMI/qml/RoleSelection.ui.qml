@@ -132,14 +132,14 @@ Item {
             Text {
                 text: "BlueSky PRO"
                 color: root.textColor
-                font.family: "B612"
+                font.family: "Roboto"
                 font.pixelSize: 30
-                font.bold: true
+                font.bold: false
             }
             Text {
                 text: "F L I G H T   P L A N N I N G"
                 color: root.secondaryText
-                font.family: "B612"
+                font.family: "Roboto"
                 font.pixelSize: 10
             }
         }
@@ -155,7 +155,7 @@ Item {
         Text {
             text: root.displayDate
             color: root.textColor
-            font.family: "B612"
+            font.family: "Roboto"
             font.pixelSize: 14
             anchors.verticalCenter: parent.verticalCenter
         }
@@ -163,7 +163,7 @@ Item {
         Text {
             text: root.displayTime
             color: root.textColor
-            font.family: "B612"
+            font.family: "Roboto"
             font.pixelSize: 14
             anchors.verticalCenter: parent.verticalCenter
         }
@@ -210,16 +210,16 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             text: "Авторизация"
             color: root.textColor
-            font.family: "B612"
+            font.family: "Roboto"
             font.pixelSize: 30
-            font.bold: true
+            font.bold: false
         }
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: "Выберите роль"
             color: root.secondaryText
-            font.family: "B612"
+            font.family: "Roboto"
             font.pixelSize: 20
         }
     }
@@ -316,7 +316,7 @@ Item {
                                 anchors.centerIn: parent
                                 text: modelData.icon
                                 color: root.selectedRole === modelData.role ? root.cyan : "#AAB8C8"
-                                font.family: "Arial"
+                                font.family: "Roboto"
                                 font.pixelSize: modelData.role === "ADMIN" ? 58 : 54
                             }
                         }
@@ -325,9 +325,9 @@ Item {
                             width: parent.width
                             text: modelData.title
                             color: root.selectedRole === modelData.role ? root.cyan : root.textColor
-                            font.family: "B612"
+                            font.family: "Roboto"
                             font.pixelSize: 19
-                            font.bold: true
+                            font.bold: false
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.Wrap
                             minimumPixelSize: 13
@@ -345,7 +345,7 @@ Item {
                                     width: parent.width
                                     text: modelData
                                     color: root.secondaryText
-                                    font.family: "B612"
+                                    font.family: "Roboto"
                                     font.pixelSize: 15
                                     horizontalAlignment: Text.AlignHCenter
                                     wrapMode: Text.Wrap
@@ -381,7 +381,7 @@ Item {
             Text {
                 text: "Продолжить"
                 color: root.textColor
-                font.family: "B612"
+                font.family: "Roboto"
                 font.pixelSize: 18
                 anchors.verticalCenter: parent.verticalCenter
             }
