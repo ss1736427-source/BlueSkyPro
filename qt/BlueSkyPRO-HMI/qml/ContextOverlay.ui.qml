@@ -43,9 +43,9 @@ Item {
             width: parent.width
             text: "UAV CONTEXT"
             color: root.secondary
-            font.family: "B612"
+            font.family: "Roboto"
             font.pixelSize: 12
-            font.bold: true
+            font.bold: false
             wrapMode: Text.NoWrap
             elide: Text.ElideRight
         }
@@ -54,7 +54,7 @@ Item {
             width: parent.width
             text: root.uavId + " · Preliminary assessment"
             color: root.text
-            font.family: "B612"
+            font.family: "Roboto"
             font.pixelSize: 13
             wrapMode: Text.Wrap
         }
@@ -63,7 +63,7 @@ Item {
             width: parent.width
             text: "Telemetry · deviation · resource · weather"
             color: root.secondary
-            font.family: "B612"
+            font.family: "Roboto"
             font.pixelSize: 10
             wrapMode: Text.Wrap
         }
@@ -83,9 +83,9 @@ Item {
                     anchors.fill: parent
                     text: "RETURN"
                     color: root.amber
-                    font.family: "B612"
+                    font.family: "Roboto"
                     font.pixelSize: 11
-                    font.bold: true
+                    font.bold: false
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                 }
@@ -108,9 +108,9 @@ Item {
                     anchors.margins: 3
                     text: "ПРОДОЛЖИТЬ ПОЛЁТ"
                     color: root.cyan
-                    font.family: "B612"
+                    font.family: "Roboto"
                     font.pixelSize: 11
-                    font.bold: true
+                    font.bold: false
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                     wrapMode: Text.Wrap
@@ -129,7 +129,7 @@ Item {
                 height: 28
                 text: "×"
                 color: root.secondary
-                font.family: "B612"
+                font.family: "Roboto"
                 font.pixelSize: 16
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
