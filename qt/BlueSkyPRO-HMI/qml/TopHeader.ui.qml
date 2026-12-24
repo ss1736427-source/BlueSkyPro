@@ -59,8 +59,8 @@ Item {
     property int logoVisualHeight: 52
     property int operatorIconSize: 34
     property int operatorLabelSize: 11
-    property int headingSize: 11
-    property int valueSize: 18
+    property int headingSize: 13
+    property int valueSize: 22
     property int headingValueGap: 3
     // One canonical stroke token for every Header line.
     property int headerStrokeWidth: 1
@@ -107,9 +107,9 @@ Item {
             anchors.centerIn: parent
             text: "LOGO"
             color: root.text
-            font.family: "B612"
+            font.family: "Roboto"
             font.pixelSize: 28
-            font.bold: true
+            font.bold: false
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
         }
@@ -145,9 +145,9 @@ Item {
                 Text {
                     text: root.operatorLabel
                     color: root.secondary
-                    font.family: "B612"
+                    font.family: "Roboto"
                     font.pixelSize: Math.min(14, Math.max(10, root.operatorLabelSize + 2))
-                    font.bold: true
+                    font.bold: false
                     horizontalAlignment: Text.AlignHCenter
                     anchors.horizontalCenter: parent.horizontalCenter
                 }
