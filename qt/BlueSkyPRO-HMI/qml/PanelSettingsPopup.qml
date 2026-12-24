@@ -76,7 +76,7 @@ Item {
 
     TextMetrics {
         id: toolLabelMetrics
-        font.family: "B612"
+        font.family: "Roboto"
         font.pixelSize: 13
         text: root.longestToolLabel()
     }
@@ -106,9 +106,9 @@ Item {
         elide: Text.ElideRight
         text: root.title
         color: "#FFFFFF"
-        font.family: "B612"
+        font.family: "Roboto"
         font.pixelSize: 13
-        font.bold: true
+        font.bold: false
     }
 
     Rectangle {
@@ -169,7 +169,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "Sections fixed"
                     color: "#BFBFBF"
-                    font.family: "B612"
+                    font.family: "Roboto"
                     font.pixelSize: 12
                 }
 
@@ -221,7 +221,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         text: toolKey
                         color: "#BFBFBF"
-                        font.family: "B612"
+                        font.family: "Roboto"
                         font.pixelSize: 12
                         elide: Text.ElideRight
                     }
@@ -255,9 +255,9 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             text: (root.groupExpanded(groupData.key) ? "▾  " : "▸  ") + groupData.title
                             color: "#FFFFFF"
-                            font.family: "B612"
+                            font.family: "Roboto"
                             font.pixelSize: 11
-                            font.bold: true
+                            font.bold: false
                             elide: Text.ElideRight
                         }
                         MouseArea { anchors.fill: parent; onClicked: root.toggleGroup(groupData.key); cursorShape: Qt.PointingHandCursor }
@@ -276,7 +276,7 @@ Item {
                                 border.color: toolEnabled ? "#64FF00" : "#536273"; border.width: 1
                                 Rectangle { width: 12; height: 12; radius: 6; anchors.verticalCenter: parent.verticalCenter; x: toolEnabled ? parent.width - width - 2 : 2; color: toolEnabled ? "#08111D" : "#BFBFBF" }
                             }
-                            Text { anchors.left: parent.left; anchors.leftMargin: 50; anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter; text: toolKey; color: "#BFBFBF"; font.family: "B612"; font.pixelSize: 12; elide: Text.ElideRight }
+                            Text { anchors.left: parent.left; anchors.leftMargin: 50; anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter; text: toolKey; color: "#BFBFBF"; font.family: "Roboto"; font.pixelSize: 12; elide: Text.ElideRight }
                             MouseArea { anchors.fill: parent; onClicked: root.toggleTool(toolKey); cursorShape: Qt.PointingHandCursor }
                         }
                     }
@@ -300,9 +300,9 @@ Item {
         anchors.margins: 12
         text: "CLOSE"
         color: "#32FFFF"
-        font.family: "B612 Mono"
+        font.family: "Roboto"
         font.pixelSize: 10
-        font.bold: true
+        font.bold: false
 
         MouseArea {
             anchors.fill: parent
