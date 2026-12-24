@@ -33,14 +33,14 @@ Item {
             Column {
                 width: parent.width - statusBadge.width - 12
                 spacing: 4
-                Text { text: "СПРАВОЧНИК БЕСПИЛОТНЫХ ВОЗДУШНЫХ СУДОВ"; color: root.fg; font.pixelSize: 21; font.bold: true }
+                Text { text: "СПРАВОЧНИК БЕСПИЛОТНЫХ ВОЗДУШНЫХ СУДОВ"; color: root.fg; font.pixelSize: 21; font.bold: false }
                 Text { text: "Типы платформ и справочные модели для планирования"; color: root.muted; font.pixelSize: 12 }
             }
             Rectangle {
                 id: statusBadge
                 width: 142; height: 30; radius: 5
                 color: "#4A3B16"; border.color: "#8B7025"
-                Text { anchors.centerIn: parent; text: "REFERENCE ONLY"; color: root.amber; font.pixelSize: 10; font.bold: true }
+                Text { anchors.centerIn: parent; text: "REFERENCE ONLY"; color: root.amber; font.pixelSize: 10; font.bold: false }
             }
         }
 
@@ -86,7 +86,7 @@ Item {
             Column {
                 id: typeInfo
                 anchors.fill: parent; anchors.margins: 12; spacing: 6
-                Text { text: root.selectedType ? root.selectedType.id + "  /  " + root.selectedType.nameEn : ""; color: root.cyan; font.pixelSize: 10; font.bold: true }
+                Text { text: root.selectedType ? root.selectedType.id + "  /  " + root.selectedType.nameEn : ""; color: root.cyan; font.pixelSize: 10; font.bold: false }
                 Text { width: parent.width; text: root.selectedType ? root.selectedType.description : ""; color: root.fg; font.pixelSize: 12; wrapMode: Text.Wrap }
                 Text { width: parent.width; text: root.selectedType ? "Возможности: " + root.selectedType.capabilities.join(" · ") : ""; color: root.muted; font.pixelSize: 10; wrapMode: Text.Wrap }
                 Text { width: parent.width; text: root.selectedType ? "Условия планирования: " + root.selectedType.planningNotes : ""; color: root.amber; font.pixelSize: 10; wrapMode: Text.Wrap }
@@ -95,7 +95,7 @@ Item {
 
         Row {
             width: parent.width
-            Text { text: "МОДЕЛИ В СПРАВОЧНИКЕ"; color: root.cyan; font.pixelSize: 11; font.bold: true }
+            Text { text: "МОДЕЛИ В СПРАВОЧНИКЕ"; color: root.cyan; font.pixelSize: 11; font.bold: false }
             Item { width: Math.max(0, parent.width - 250); height: 1 }
             Text { text: root.visibleModels.length + " записей"; color: root.muted; font.pixelSize: 10 }
         }
@@ -122,7 +122,7 @@ Item {
                             anchors.fill: parent; anchors.margins: 10; spacing: 5
                             Row {
                                 width: parent.width
-                                Text { text: modelData.manufacturer + (modelData.manufacturerCountry === "RU" ? " · РФ" : "") + "  " + modelData.model; color: root.fg; font.pixelSize: 13; font.bold: true }
+                                Text { text: modelData.manufacturer + (modelData.manufacturerCountry === "RU" ? " · РФ" : "") + "  " + modelData.model; color: root.fg; font.pixelSize: 13; font.bold: false }
                                 Item { width: Math.max(0, parent.width - 300); height: 1 }
                                 Text { text: modelData.qualification; color: root.amber; font.pixelSize: 9 }
                             }
