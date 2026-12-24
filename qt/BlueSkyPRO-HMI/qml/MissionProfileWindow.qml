@@ -1459,9 +1459,9 @@ Item {
                     text: "МИССИЯ"
                     // The profile must not imply a calculated route when the controller is empty.
                     color: root.cyan
-                    font.family: "B612"
+                    font.family: "Roboto"
                     font.pixelSize: 15
-                    font.bold: true
+                    font.bold: false
                 }
                 Text {
                     id: missionIdText
@@ -1470,7 +1470,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.missionId
                     color: root.cyan
-                    font.family: "B612 Mono"
+                    font.family: "Roboto"
                     font.pixelSize: 12
                 }
                 Text {
@@ -1486,9 +1486,9 @@ Item {
                           : "МАРШРУТ НЕ ГОТОВ"
                     color: root.routeValidationState === "VALIDATED" ? root.switchGreen
                            : root.routeValidationState === "BLOCKED" ? "#FF625A" : "#FFD339"
-                    font.family: "B612"
+                    font.family: "Roboto"
                     font.pixelSize: 10
-                    font.bold: true
+                    font.bold: false
                     horizontalAlignment: Text.AlignLeft
                     elide: Text.ElideRight
                 }
@@ -1524,7 +1524,7 @@ Item {
                                       + "\n" + (assignment ? assignment.sector : "Сектор не назначен")
                                       + " · " + modelData.id
                                 color: index === root.selectedUavIndex ? root.cyan : root.textColor
-                                font.family: "B612"
+                                font.family: "Roboto"
                                 font.pixelSize: 10
                                 font.bold: index === root.selectedUavIndex
                                 fontSizeMode: Text.Fit
@@ -1580,7 +1580,7 @@ Item {
                         text: "КАРТА"
                         color: root.cyan
                         font.pixelSize: 12
-                        font.bold: true
+                        font.bold: false
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -1609,7 +1609,7 @@ Item {
                         text: "CLOSE"
                         color: root.cyan
                         font.pixelSize: 13
-                        font.bold: true
+                        font.bold: false
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -1644,9 +1644,9 @@ Item {
                         height: 27
                         text: "GFS / ПОГОДА"
                         color: root.cyan
-                        font.family: "B612"
+                        font.family: "Roboto"
                         font.pixelSize: 10
-                        font.bold: true
+                        font.bold: false
                         verticalAlignment: Text.AlignVCenter
                     }
 
@@ -1660,7 +1660,7 @@ Item {
                             anchors.fill: parent
                             anchors.margins: 4
                             color: root.textColor
-                            font.family: "B612 Mono"
+                            font.family: "Roboto"
                             font.pixelSize: 10
                             verticalAlignment: TextInput.AlignVCenter
                             selectByMouse: true
@@ -1689,7 +1689,7 @@ Item {
                             anchors.fill: parent
                             anchors.margins: 4
                             color: root.textColor
-                            font.family: "B612 Mono"
+                            font.family: "Roboto"
                             font.pixelSize: 10
                             verticalAlignment: TextInput.AlignVCenter
                             selectByMouse: true
@@ -1720,7 +1720,7 @@ Item {
                             anchors.fill: parent
                             anchors.margins: 4
                             color: root.textColor
-                            font.family: "B612 Mono"
+                            font.family: "Roboto"
                             font.pixelSize: 10
                             verticalAlignment: TextInput.AlignVCenter
                             selectByMouse: true
@@ -1751,7 +1751,7 @@ Item {
                             anchors.fill: parent
                             anchors.margins: 4
                             color: root.textColor
-                            font.family: "B612 Mono"
+                            font.family: "Roboto"
                             font.pixelSize: 10
                             verticalAlignment: TextInput.AlignVCenter
                             selectByMouse: true
@@ -1780,9 +1780,9 @@ Item {
                             anchors.fill: parent
                             text: "ЗАГРУЗИТЬ GFS"
                             color: root.cyan
-                            font.family: "B612"
+                            font.family: "Roboto"
                             font.pixelSize: 10
-                            font.bold: true
+                            font.bold: false
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
                         }
@@ -1814,9 +1814,9 @@ Item {
                                   ? "ОЦЕНИТЬ МАРШРУТ" : "НЕТ ДЕКОДЕРА"
                             color: root.weatherCalculationService
                                    && root.weatherCalculationService.decoderAvailable ? "#75E6B0" : "#AAB6C0"
-                            font.family: "B612"
+                            font.family: "Roboto"
                             font.pixelSize: 9
-                            font.bold: true
+                            font.bold: false
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
                         }
@@ -1843,9 +1843,9 @@ Item {
                         height: 27
                         text: "NOTAM / ОКНО"
                         color: root.cyan
-                        font.family: "B612"
+                        font.family: "Roboto"
                         font.pixelSize: 10
-                        font.bold: true
+                        font.bold: false
                         verticalAlignment: Text.AlignVCenter
                     }
 
@@ -1861,7 +1861,7 @@ Item {
                             anchors.fill: parent
                             anchors.margins: 4
                             color: root.textColor
-                            font.family: "B612 Mono"
+                            font.family: "Roboto"
                             font.pixelSize: 10
                             verticalAlignment: TextInput.AlignVCenter
                             selectByMouse: true
@@ -1890,7 +1890,7 @@ Item {
                             anchors.fill: parent
                             anchors.margins: 4
                             color: root.textColor
-                            font.family: "B612 Mono"
+                            font.family: "Roboto"
                             font.pixelSize: 10
                             verticalAlignment: TextInput.AlignVCenter
                             selectByMouse: true
@@ -1916,7 +1916,7 @@ Item {
                         color: root.weatherAcquisitionStatus === "BLOCKED"
                                || root.weatherAcquisitionStatus === "WEATHER_ASSESSMENT_INFEASIBLE"
                                ? "#FFD36A" : root.muted
-                        font.family: "B612"
+                        font.family: "Roboto"
                         font.pixelSize: 9
                         elide: Text.ElideRight
                         verticalAlignment: Text.AlignVCenter
@@ -1970,7 +1970,7 @@ Item {
                                             anchors.margins: 3
                                             text: modelData.label
                                             color: root.textColor
-                                            font.family: "B612"
+                                            font.family: "Roboto"
                                             font.pixelSize: 10
                                             horizontalAlignment: Text.AlignHCenter
                                             verticalAlignment: Text.AlignVCenter
@@ -2037,7 +2037,7 @@ Item {
                                                 color: modelData.key === "energy"
                                                        ? (Number(root.columnValue(routeRowDelegate.rowIndex, modelData.key)) > 70 ? "#64FF00" : "#FFD339")
                                                        : (modelData.key === "type" && root.tableRows[routeRowDelegate.rowIndex].isMandatory ? "#155BFF" : root.textColor)
-                                                font.family: "B612"
+                                                font.family: "Roboto"
                                                 font.pixelSize: 10
                                                 horizontalAlignment: Text.AlignHCenter
                                                 verticalAlignment: Text.AlignVCenter
@@ -2058,7 +2058,7 @@ Item {
                                                     anchors.margins: 2
                                                     text: root.columnValue(routeRowDelegate.rowIndex, "altitude")
                                                     color: root.selectedAltitudeRowIndex === routeRowDelegate.rowIndex ? "#FFFFFF" : root.textColor
-                                                    font.family: "B612 Mono"
+                                                    font.family: "Roboto"
                                                     font.pixelSize: 11
                                                     horizontalAlignment: Text.AlignHCenter
                                                     verticalAlignment: Text.AlignVCenter
@@ -2139,16 +2139,16 @@ Item {
                                 Text {
                                     text: "ПРОФИЛЬ ПОЛЁТА"
                                     color: root.cyan
-                                    font.family: "B612"
+                                    font.family: "Roboto"
                                     font.pixelSize: 15
-                                    font.bold: true
+                                    font.bold: false
                                     anchors.verticalCenter: parent.verticalCenter
                                 }
                                 Item { width: 18; height: 1 }
                                 Text {
                                     text: "━ Маршрут AGL     ▰ " + (root.validatedTerrainProfileSamples.length >= 2 ? "Рельеф AMSL" : "Рельеф · VISUAL ONLY") + " (правая шкала)     ┄ Ограничение высоты     ○ Точки маршрута"
                                     color: root.muted
-                                    font.family: "B612"
+                                    font.family: "Roboto"
                                     font.pixelSize: 9
                                     anchors.verticalCenter: parent.verticalCenter
                                 }
@@ -2162,7 +2162,7 @@ Item {
                                         + "  ·  REFERENCE ONLY — НЕ ЯВЛЯЕТСЯ УТВЕРЖДЁННЫМ ПРОФИЛЕМ"
                                       : "ТИП БПЛА НЕ НАЗНАЧЕН В СПРАВОЧНИКЕ"
                                 color: root.selectedUavReferenceType ? root.muted : "#FFD339"
-                                font.family: "B612"
+                                font.family: "Roboto"
                                 font.pixelSize: 9
                                 elide: Text.ElideRight
                             }
@@ -2184,7 +2184,7 @@ Item {
                                 }
                                 color: root.selectedUavReferenceBindingStatus === "CONFIGURATION_ID_LINKED_NOT_APPROVED"
                                        ? root.muted : "#FFD339"
-                                font.family: "B612"
+                                font.family: "Roboto"
                                 font.pixelSize: 9
                                 elide: Text.ElideRight
                             }
@@ -2201,7 +2201,7 @@ Item {
                                          : "РЕЛЬЕФ: " + root.visualTerrainProfileStatus)
                                 color: root.validatedTerrainProfileSamples.length >= 2 ? "#8FCB78"
                                        : (root.visualTerrainProfileSamples.length >= 2 ? root.muted : "#FFD339")
-                                font.family: "B612"
+                                font.family: "Roboto"
                                 font.pixelSize: 9
                                 elide: Text.ElideRight
                             }
@@ -2676,9 +2676,9 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: "ОТОБРАЖЕНИЕ ПАРАМЕТРОВ"
                                 color: root.textColor
-                                font.family: "B612"
+                                font.family: "Roboto"
                                 font.pixelSize: 14
-                                font.bold: true
+                                font.bold: false
                                 wrapMode: Text.Wrap
                                 verticalAlignment: Text.AlignVCenter
                             }
@@ -2762,7 +2762,7 @@ Item {
                                     width: Math.max(0, parameterRow.width - 48)
                                     text: modelData
                                     color: root.textColor
-                                    font.family: "B612"
+                                    font.family: "Roboto"
                                     font.pixelSize: 16
                                     verticalAlignment: Text.AlignVCenter
                                     horizontalAlignment: Text.AlignLeft
