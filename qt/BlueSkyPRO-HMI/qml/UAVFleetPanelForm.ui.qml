@@ -186,7 +186,7 @@ Item {
                         color: root.secondary
                         font.family: "IBM Plex Sans Condensed"
                         font.pixelSize: Math.max(10, Math.min(13, cardRoot.width / 34))
-                        font.bold: true
+                        font.bold: false
                         elide: Text.ElideRight
                     }
                 }
@@ -268,7 +268,7 @@ Item {
                                 anchors.topMargin: 1
                                 text: modelData.value
                                 color: root.text
-                                font.family: "B612"
+                                font.family: "Roboto"
                                 font.pixelSize: Math.max(11, Math.min(13, cardRoot.width / 35))
                                 horizontalAlignment: Text.AlignRight
                             }
@@ -324,7 +324,7 @@ Item {
                                 anchors.centerIn: parent
                                 text: modelData.label
                                 color: root.secondary
-                                font.family: "B612 Mono"
+                                font.family: "Roboto"
                                 font.pixelSize: 9
                             }
 
@@ -343,7 +343,7 @@ Item {
                     text: root.expandedUavIndex === cardRoot.index
                           ? root.expandedParameterLabel + "  " + root.expandedParameterValue : ""
                     color: root.text
-                    font.family: "B612 Mono"
+                    font.family: "Roboto"
                     font.pixelSize: 12
                     elide: Text.ElideRight
                     visible: root.expandedUavIndex === cardRoot.index
@@ -357,7 +357,7 @@ Item {
                     height: 16
                     text: root.formatMissionTime(modelData.missionRemainingSeconds)
                     color: root.secondary
-                    font.family: "B612 Mono"
+                    font.family: "Roboto"
                     font.pixelSize: 10
                     horizontalAlignment: Text.AlignLeft
                     verticalAlignment: Text.AlignVCenter
@@ -374,9 +374,9 @@ Item {
                     color: modelData.state === "READY" ? root.green
                            : modelData.state === "STBY" ? root.cyan
                            : modelData.state === "WARNING" ? root.red : root.amber
-                    font.family: "B612 Mono"
+                    font.family: "Roboto"
                     font.pixelSize: Math.max(11, Math.min(13, cardRoot.width / 30))
-                    font.bold: true
+                    font.bold: false
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideRight
                 }
@@ -452,9 +452,9 @@ Item {
             width: parent.width - 52
             text: "ПАРАМЕТРЫ КАРТОЧКИ · ДО 8"
             color: root.text
-            font.family: "B612"
+            font.family: "Roboto"
             font.pixelSize: 13
-            font.bold: true
+            font.bold: false
         }
 
         Text {
@@ -546,7 +546,7 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: modelData.label
                                 color: parameterOptionRow.parameterEnabled ? root.text : root.secondary
-                                font.family: "B612"
+                                font.family: "Roboto"
                                 font.pixelSize: 13
                                 elide: Text.ElideRight
                                 verticalAlignment: Text.AlignVCenter
@@ -612,9 +612,9 @@ Item {
             y: parent.height - 34
             text: "ПРИМЕНИТЬ КО ВСЕМ"
             color: root.cyan
-            font.family: "B612 Mono"
+            font.family: "Roboto"
             font.pixelSize: 10
-            font.bold: true
+            font.bold: false
             MouseArea {
                 anchors.fill: parent
                 anchors.margins: -8
