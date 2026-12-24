@@ -449,7 +449,7 @@ Item {
     onSelectedOperationalToolChanged: operationalDetails.contentY = 0
     property bool notamPilotAttentionRequired: false
     readonly property bool geometryActionPending: (geometryUi.templates || []).length > 0 && geometryUi.complete !== true
-    readonly property int checklistActionCount: pilotActions.length + (geometryActionPending ? 1 : 0)
+    readonly property int checklistActionCount: visibleChecklistItems().length + Number(geometryUi.pendingActions || 0)
     readonly property bool mapAlertsEnabled:
         panelSettingsPopup.enabledTools.indexOf("Map Alerts") >= 0
     property var systemMessages: [
@@ -694,16 +694,6 @@ Item {
                         radius: 4; color: "#10263a"; border.color: "#214a68"
                         Text { anchors.centerIn: parent; text: parent.modelData.label; color: "#e5f0fa"; font.pixelSize: 11 }
                         MouseArea { anchors.fill: parent; onClicked: root.geometryCommand(parent.modelData.key, null) }
-                    }
-                }
-                Repeater {
-                    model: root.geometryUi.start ? (root.geometryUi.templates || []) : []
-                    delegate: Rectangle {
-                        required property string modelData
-                        width: checklistList.width; height: 24; radius: 3
-                        color: root.geometryUi.active === modelData ? "#214a68" : "#10263a"
-                        Text { anchors.centerIn: parent; text: parent.modelData; color: "#e5f0fa"; font.pixelSize: 11 }
-                        MouseArea { anchors.fill: parent; onClicked: root.geometryCommand("template", parent.modelData) }
                     }
                 }
                 Row {
