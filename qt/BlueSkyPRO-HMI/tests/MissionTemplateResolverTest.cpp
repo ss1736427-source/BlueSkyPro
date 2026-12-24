@@ -80,6 +80,21 @@ int main(int argc, char **argv)
     const QVariantMap buildingInspection = resolver.resolve(QString::fromUtf8("необходим осмотр здания на предмет дефектов и проведение его обследования"));
     ok &= check(containsTemplate(buildingInspection, QStringLiteral("MT-03")) && !buildingInspection.value(QStringLiteral("needsClarification")).toBool() && buildingInspection.value(QStringLiteral("recommendations")).toList().size() == 1, "building defect inspection must resolve uniquely to MT-03");
 
+    for (const auto &task : {QStringLiteral("проверка магистрали автодороги"),
+                             QStringLiteral("обследовать железнодорожный путь"),
+                             QStringLiteral("диагностика газопровода")}) {
+        const auto result = resolver.resolve(task);
+        ok &= check(containsTemplate(result, QStringLiteral("MT-03")) &&
+                    result.value(QStringLiteral("recommendations")).toList().size() == 1 &&
+                    !result.value(QStringLiteral("intentFacts")).toList().isEmpty(),
+                    "infrastructure ontology must classify inspection");
+    }
+    const auto compoundOntology = resolver.resolve(QStringLiteral("Проверить автодорогу, затем доставить лекарства"));
+    ok &= check(containsTemplate(compoundOntology, QStringLiteral("MT-03")) &&
+                containsTemplate(compoundOntology, QStringLiteral("MT-10")) &&
+                compoundOntology.value(QStringLiteral("recommendations")).toList().size() == 2,
+                "separate clauses must preserve both mission objectives");
+
     const auto observation = resolver.resolve(QString::fromUtf8("наблюдение за объектом"));
     ok &= check(observation.value(QStringLiteral("needsClarification")).toBool() &&
                 observation.value(QStringLiteral("recommendations")).toList().isEmpty() &&
