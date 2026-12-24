@@ -192,14 +192,33 @@ QVariantMap MissionTemplateResolver::resolve(const QString &taskText) const
             usedExperience = true;
         }
     }
+    // Contextual alternatives are not automatic selections.
+    QVariantList alternatives;
+    QString prompt;
+    if (recommendations.isEmpty()) {
+        const QRegularExpression observation(QStringLiteral("(?:наблюд|мониторинг|контрол).{0,30}(?:объект|здан|сооружен)"));
+        if (hasPositiveMatch(normalized, observation)) {
+            for (const Rule &rule : rules) {
+                const QString id = QString::fromLatin1(rule.id);
+                if (id != QStringLiteral("MT-03") && id != QStringLiteral("MT-04") && id != QStringLiteral("MT-05")) continue;
+                alternatives.append(QVariantMap{
+                    {QStringLiteral("templateId"), id},
+                    {QStringLiteral("label"), QString::fromUtf8(rule.label)},
+                    {QStringLiteral("matchLevel"), QStringLiteral("CONTEXT_ALTERNATIVE")}
+                });
+            }
+            prompt = QStringLiteral("Что контролировать: техническое состояние объекта, ход строительства или безопасность территории?");
+        } else {
+            prompt = QStringLiteral("Уточните цель миссии: что требуется обследовать, измерить, обнаружить или доставить?");
+        }
+    }
     const bool needsClarification = recommendations.isEmpty();
     return {
         {QStringLiteral("recommendations"), recommendations},
         {QStringLiteral("needsClarification"), needsClarification},
+        {QStringLiteral("alternatives"), alternatives},
         {QStringLiteral("clarificationPrompt"),
-         needsClarification
-             ? QStringLiteral("Уточните цель миссии: что требуется обследовать, измерить, обнаружить или доставить?")
-             : QString()},
+         prompt},
         {QStringLiteral("method"), usedExperience ? QStringLiteral("operator-experience-exact-v1") : QStringLiteral("explainable-intent-rules-v2")},
         {QStringLiteral("operatorConfirmationRequired"), true},
         {QStringLiteral("flightReleaseEligible"), false}
