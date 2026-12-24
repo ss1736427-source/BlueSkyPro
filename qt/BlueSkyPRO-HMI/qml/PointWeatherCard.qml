@@ -110,7 +110,7 @@ Column {
         width: parent.width
         wrapMode: Text.Wrap
         textFormat: Text.PlainText
-        font.family: "B612"
+        font.family: "Roboto"
         font.pixelSize: 11
         color: card.muted
     }
@@ -131,7 +131,7 @@ Column {
         onAccepted: card.fetchPoint()
     }
 
-    LabelText { text: card.automatic ? "ПОГОДА · ЦЕНТР КАРТЫ" : "ПОГОДА В ТОЧКЕ"; color: card.accent; font.bold: true }
+    LabelText { text: card.automatic ? "ПОГОДА · ЦЕНТР КАРТЫ" : "ПОГОДА В ТОЧКЕ"; color: card.accent; font.bold: false }
     LabelText {
         visible: card.automatic
         text: !card.centerKey ? "Ожидание центра карты…"
@@ -167,7 +167,7 @@ Column {
         border.color: card.accent
         opacity: card.service ? 1 : 0.5
         Text {
-            anchors.centerIn: parent; font.pixelSize: 12; font.bold: true; color: card.accent
+            anchors.centerIn: parent; font.pixelSize: 12; font.bold: false; color: card.accent
             text: card.busy ? "Отменить запрос" : card.ready ? "Обновить" : "Получить погоду"
         }
         MouseArea {
@@ -189,7 +189,7 @@ Column {
         visible: card.ready
         LabelText {
             text: card.ready ? String(card.dataPoint.validUtc).slice(0, 16).replace("T", "  ") + " UTC" : ""
-            color: card.ink; font.bold: true; font.pixelSize: 12
+            color: card.ink; font.bold: false; font.pixelSize: 12
         }
         LabelText { visible: !card.automatic; text: card.formatCoordinates(card.dataPoint) }
         Repeater {
