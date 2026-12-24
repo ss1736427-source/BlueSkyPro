@@ -2051,7 +2051,7 @@ Item {
                                                 anchors.margins: 5
                                                 color: root.selectedAltitudeRowIndex === routeRowDelegate.rowIndex ? "#12465A" : "transparent"
                                                 border.color: root.selectedAltitudeRowIndex === routeRowDelegate.rowIndex ? root.cyan : "#31566A"
-                                                border.width: root.selectedAltitudeRowIndex === routeRowDelegate.rowIndex ? 2 : 1
+                                                border.width: 1
                                                 radius: 2
                                                 TextInput {
                                                     anchors.fill: parent
