@@ -473,7 +473,7 @@ Item {
             text: root.selectedProviderLabel + "  ▾"
             color: "#E5F0FA"
             font.pixelSize: 10
-            font.bold: true
+            font.bold: false
         }
         MouseArea {
             anchors.fill: parent
@@ -639,7 +639,7 @@ Item {
                   ? root.selectedProviderLabel + ": API KEY REQUIRED"
                   : root.attribution.toUpperCase() + ": " + root.mapStatus
             color: "#FFD43B"
-            font.family: "B612 Mono"
+            font.family: "Roboto"
             font.pixelSize: 11
         }
     }
