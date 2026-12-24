@@ -556,8 +556,8 @@ Item {
             showTopBorder: false
             // The side panel is a content surface, not a framed overlay.
             // Keep its cards outlined, but remove the common outer perimeter.
-            showRightBorder: false
-            showLeftBorder: false
+            showRightBorder: true
+            showLeftBorder: true
             // BottomToolbar owns the shared seam; avoid drawing a second line here.
             showBottomBorder: false
             visible: root.leftPanelOpen && root.activeTool !== "ADMIN"
