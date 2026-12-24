@@ -683,7 +683,7 @@ Item {
                 width: checklistList.width
                 visible: (root.geometryUi.templates || []).length > 0
                 spacing: 4
-                Text { width: parent.width; text: root.geometryUi.status || ""; color: root.geometryUi.complete === true ? root.green : "#FF00D4"; font.pixelSize: 11; wrapMode: Text.WordWrap }
+
                 Repeater {
                     model: [{key:"origin",label:"SAT TAKEOFF POINT"},{key:"start",label:"SAT WORKING AREA"},{key:"finish",label:"FINISH AREA"},{key:"clear",label:"CLEAR"}]
                     delegate: Rectangle {
@@ -712,19 +712,6 @@ Item {
                     Text { text: "TARGET AGL m"; color: root.secondary; font.pixelSize: 11 }
                     TextInput { width: 45; color: "#ffffff"; text: String(root.geometryUi.aglValue || 40); onEditingFinished: root.geometryCommand("agl", Number(text)) }
                 }
-            }
-            Text {
-                visible: root.checklistActionCount === 0
-                width: checklistList.width
-                height: 30
-                text: root.readinessStatus === "BLOCKED"
-                      ? "АВТОМАТИЧЕСКИЕ ПРОВЕРКИ НЕ ЗАВЕРШЕНЫ"
-                      : "НЕТ АКТИВНЫХ ДЕЙСТВИЙ ПИЛОТА"
-                color: root.readinessStatus === "BLOCKED" ? root.amber : root.muted
-                font.family: "B612"
-                font.pixelSize: 10
-                wrapMode: Text.WordWrap
-                verticalAlignment: Text.AlignVCenter
             }
             Repeater {
                 model: root.visibleChecklistItems()
