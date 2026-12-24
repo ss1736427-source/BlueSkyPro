@@ -409,7 +409,7 @@ Item {
         x: 10
         y: root.missionVisible ? 110 : 50
         width: parent.width - 20
-        height: Math.max(0, Math.min(templateColumn.implicitHeight, parent.height - y - createMissionButton.height - 20 - (root.analysisVisible && !root.panelConfigOpen ? missionProfileButton.height + 12 : 0)))
+        height: Math.max(0, Math.min(templateColumn.implicitHeight, missionControlsFrame.y - y - 8))
         contentWidth: width
         contentHeight: templateColumn.implicitHeight
         clip: true
@@ -421,59 +421,92 @@ Item {
             spacing: 3
 
             Repeater {
-                model: templateModel
-                delegate: Rectangle {
-                    required property int index
-                    required property string title
-                    required property string shortTitle
-                    visible: root.templateIsVisible(index)
-                    required property string subtitle
-                    required property string accent
+                model: [
+                    {label:"Картографирование", indices:[0,1]},
+                    {label:"Мониторинг", indices:[2,3,4,5,6,7,12]},
+                    {label:"Сельское хозяйство", indices:[8]},
+                    {label:"Доставка грузов", indices:[9]},
+                    {label:"Ретрансляция связи", indices:[10]},
+                    {label:"Аэросъёмка и медиа", indices:[11]}
+                ]
+                delegate: Column {
+                    id: group
+                    required property var modelData
+                    readonly property bool grouped: modelData.indices.length > 1
+                    readonly property var shownIndices: modelData.indices.filter(function(i) { return root.templateIsVisible(i) })
+                    readonly property bool selected: modelData.indices.some(function(i) { return root.templateIsSelected(i) })
+                    property bool expanded: false
+                    onSelectedChanged: if (selected && grouped) expanded = true
+                    Component.onCompleted: if (selected && grouped) expanded = true
+                    visible: shownIndices.length > 0
                     width: templateColumn.width
-                    height: 56
-                    radius: 3
-                    color: root.templateIsSelected(index) ? root.selectedSurface : root.card
-                    opacity: root.missionCreationMode || root.templateIsSelected(index) ? 1.0 : 0.58
-                    border.color: root.templateIsSelected(index) ? root.cyan : root.divider
-                    border.width: 1
-
+                    spacing: 3
                     Rectangle {
-                        anchors.left: parent.left
-                        anchors.top: parent.top
-                        anchors.bottom: parent.bottom
-                        width: 3
-                        radius: 2
-                        color: root.templateIsSelected(index) ? root.cyan : "transparent"
+                        width: parent.width
+                        height: 44
+                        radius: 3
+                        color: group.selected ? root.selectedSurface : root.card
+                        border.color: group.selected ? root.cyan : root.divider
+                        border.width: 1
+                        Text {
+                            anchors.centerIn: parent
+                            text: group.modelData.label
+                            color: root.text
+                            font.family: "Roboto"
+                            font.pixelSize: 15
+                        }
+                        Text {
+                            visible: group.grouped
+                            anchors.right: parent.right
+                            anchors.rightMargin: 8
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: group.expanded ? "⌃" : "⌄"
+                            color: root.cyan
+                            font.pixelSize: 15
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: {
+                                if (group.grouped) group.expanded = !group.expanded
+                                else {
+                                    var i = group.modelData.indices[0]
+                                    if (root.missionCreationMode) root.toggleManualTemplate(i)
+                                    else if (root.templateIsSelected(i)) {
+                                        root.selectedTemplate = i
+                                        root.templateSelected(i)
+                                    }
+                                }
+                            }
+                        }
                     }
-                    TextMetrics {
-                        id: fullTitleMetrics
-                        font: templateLabel.font
-                        text: title
-                    }
-                    Text {
-                        id: templateLabel
-                        anchors.fill: parent
-                        anchors.leftMargin: 8
-                        anchors.rightMargin: 8
-                        elide: Text.ElideNone
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                        text: fullTitleMetrics.width <= width ? title : shortTitle
-                        wrapMode: Text.NoWrap
-                        color: root.text
-                        font.family: "Roboto"
-                        font.pixelSize: 15
-                        font.bold: false
-                    }
-                    MouseArea {
-                        anchors.fill: parent
-                        enabled: root.missionCreationMode || root.templateIsSelected(index)
-                        onClicked: {
-                            if (root.missionCreationMode)
-                                root.toggleManualTemplate(index)
-                            else {
-                                root.selectedTemplate = index
-                                root.templateSelected(index)
+                    Repeater {
+                        model: group.grouped && group.expanded ? group.shownIndices : []
+                        delegate: Rectangle {
+                            required property int modelData
+                            width: group.width - 12
+                            x: 12
+                            height: 30
+                            radius: 3
+                            color: root.templateIsSelected(modelData) ? root.selectedSurface : root.card
+                            border.color: root.templateIsSelected(modelData) ? root.cyan : root.divider
+                            border.width: 1
+                            Text {
+                                anchors.centerIn: parent
+                                text: modelData === 0 ? "2D-картографирование" : modelData === 1 ? "3D-картографирование" : templateModel.get(modelData).shortTitle
+                                font.family: "Roboto"
+                                font.pixelSize: 15
+                                color: root.text
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: root.missionCreationMode || root.templateIsSelected(modelData)
+                                onClicked: {
+                                    if (root.missionCreationMode) root.toggleManualTemplate(modelData)
+                                    else {
+                                        root.selectedTemplate = modelData
+                                        root.templateSelected(modelData)
+                                    }
+                                }
                             }
                         }
                     }
@@ -482,14 +515,27 @@ Item {
         }
     }
 
+    Rectangle {
+        id: missionControlsFrame
+        x: 10
+        y: (missionProfileButton.visible ? missionProfileButton.y : createMissionButton.y) - 6
+        width: parent.width - 20
+        height: createMissionButton.y + createMissionButton.height + 6 - y
+        color: "transparent"
+        border.color: "#236078"
+        border.width: 1
+        radius: 8
+        z: 29
+    }
+
     // Mission profile button is fixed above Create Mission, independent of template-list length.
     Rectangle {
         id: missionProfileButton
         visible: root.analysisVisible && !root.panelConfigOpen
-        x: 10
+        x: 16
         // Fixed to the bottom control zone, directly above Create Mission.
         y: createMissionButton.y - height - 12
-        width: parent.width - 20
+        width: parent.width - 32
         height: 44
         radius: 2
         color: root.selectedSurface
@@ -515,9 +561,9 @@ Item {
     }
     Rectangle {
         id: createMissionButton
-        x: 10
+        x: 16
         y: parent.height - height - 12
-        width: parent.width - 20
+        width: parent.width - 32
         height: 44
         radius: 2
         color: root.card
