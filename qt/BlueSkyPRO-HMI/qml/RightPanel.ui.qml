@@ -929,7 +929,7 @@ Item {
                         height: recordColumn.implicitHeight + 12
                         color: String(modelData.id || "UNKNOWN") === root.selectedNotamId ? "#18354A" : "#071321"
                         border.color: String(modelData.id || "UNKNOWN") === root.selectedNotamId ? root.cyan : "#31465B"
-                        border.width: String(modelData.id || "UNKNOWN") === root.selectedNotamId ? 2 : 1
+                        border.width: 1
                         radius: 3
                         MouseArea {
                             anchors.fill: parent
