@@ -292,7 +292,7 @@ Item {
                     radius: 8
                     color: root.selectedRole === modelData.role ? root.selectedColor : root.panelColor
                     border.color: root.selectedRole === modelData.role ? root.cyan : root.borderColor
-                    border.width: root.selectedRole === modelData.role ? 2 : 1
+                    border.width: 1
 
                     Rectangle {
                         anchors.fill: parent
