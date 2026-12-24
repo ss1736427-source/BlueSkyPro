@@ -19,9 +19,9 @@ Item {
         y: 22
         text: root.contextName === "UAV" ? "UAV  /  " + root.selectedUavId : root.contextName
         color: "#FFFFFF"
-        font.family: "B612"
+        font.family: "Roboto"
         font.pixelSize: 20
-        font.bold: true
+        font.bold: false
     }
 
     Text {
@@ -29,7 +29,7 @@ Item {
         y: 52
         text: root.contextSubtitle
         color: "#7F7F7F"
-        font.family: "B612 Mono"
+        font.family: "Roboto"
         font.pixelSize: 10
     }
 
@@ -56,9 +56,9 @@ Item {
             y: 14
             text: root.selectedUavId + "   CONTROL STATE: UNAVAILABLE"
             color: "#FFD339"
-            font.family: "B612 Mono"
+            font.family: "Roboto"
             font.pixelSize: 13
-            font.bold: true
+            font.bold: false
         }
 
         Rectangle {
@@ -74,13 +74,13 @@ Item {
                 anchors.centerIn: parent
                 text: "CAMERA VIDEO"
                 color: "#7F7F7F"
-                font.family: "B612 Mono"
+                font.family: "Roboto"
                 font.pixelSize: 12
             }
         }
 
-        Text { x: 18; y: 174; text: "TELEMETRY: NOT CONNECTED"; color: "#FFD339"; font.family: "B612 Mono"; font.pixelSize: 10 }
-        Text { x: 18; y: 196; text: "C2: UNKNOWN     VIDEO: UNKNOWN     RC: UNKNOWN"; color: "#BFBFBF"; font.family: "B612 Mono"; font.pixelSize: 10 }
+        Text { x: 18; y: 174; text: "TELEMETRY: NOT CONNECTED"; color: "#FFD339"; font.family: "Roboto"; font.pixelSize: 10 }
+        Text { x: 18; y: 196; text: "C2: UNKNOWN     VIDEO: UNKNOWN     RC: UNKNOWN"; color: "#BFBFBF"; font.family: "Roboto"; font.pixelSize: 10 }
 
         Rectangle {
             x: parent.width - 190
@@ -95,9 +95,9 @@ Item {
                 anchors.fill: parent
                 text: "CONTROL TRANSFER UNAVAILABLE"
                 color: "#FFD339"
-                font.family: "B612 Mono"
+                font.family: "Roboto"
                 font.pixelSize: 10
-                font.bold: true
+                font.bold: false
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
             }
@@ -109,7 +109,7 @@ Item {
             y: 226
             text: "Prototype display only — no control link"
             color: "#7F7F7F"
-            font.family: "B612"
+            font.family: "Roboto"
             font.pixelSize: 10
         }
     }
@@ -136,9 +136,9 @@ Item {
                     y: 12
                     text: modelData
                     color: "#BFBFBF"
-                    font.family: "B612"
+                    font.family: "Roboto"
                     font.pixelSize: 12
-                    font.bold: true
+                    font.bold: false
                 }
 
                 Text {
@@ -146,7 +146,7 @@ Item {
                     y: 38
                     text: "CONFIGURABLE"
                     color: "#7F7F7F"
-                    font.family: "B612 Mono"
+                    font.family: "Roboto"
                     font.pixelSize: 9
                 }
             }
