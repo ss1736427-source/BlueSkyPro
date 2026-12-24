@@ -35,3 +35,8 @@ These are technology references, not evidence of measured suitability for BlueSk
 
 ## Current implementation boundary
 Ontology V1 is deterministic; legacy lexical fallback and exact-match local operator experience remain. Next: separate ontology data from code, introduce semantic provider interface and benchmark corpus, then evaluate local inference and validated experience retrieval.
+
+## Pending integration checkpoint — 2026-12-24
+Status: PENDING — deferred until sufficient compute and execution capabilities are available.
+Build 1575 passed CI but failed practical semantic acceptance: gas leak inspection, group search, mineral exploration, territory inspection, field treatment, delivery, observation all returned generic clarification. These cases must enter the regression corpus, with targeted clarification for ambiguous or unsupported tasks. Separate mission-type recognition from execution parameter completeness. Do not force unsupported capabilities into a template.
+Resume with actual local multilingual neural semantic model evaluation and integration into the existing MissionTemplateResolver and existing HMI; no new UI, no new branches, no further ad hoc lexical patches as a substitute for neural integration. Preserve all 13 templates, operator confirmation and independent safety gates. Benchmark held-out Russian paraphrases, ambiguity, negation, multi-intent, latency and memory; verify Windows/Linux CI and practical HMI acceptance. Model selection and runtime integration remain unimplemented; do not mark complete until verified.
