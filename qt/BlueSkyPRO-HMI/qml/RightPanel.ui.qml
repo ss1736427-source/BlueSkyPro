@@ -561,9 +561,9 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             text: "INFORMATION"
             color: root.text
-            font.family: "B612"
+            font.family: "Roboto"
             font.pixelSize: 15
-            font.bold: true
+            font.bold: false
             elide: Text.ElideRight
         }
     }
@@ -612,9 +612,9 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             text: "CHECKLIST"
             color: root.text
-            font.family: "B612"
+            font.family: "Roboto"
             font.pixelSize: 13
-            font.bold: true
+            font.bold: false
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
         }
@@ -648,16 +648,16 @@ Item {
             Text {
                 text: String(root.checklistActionCount)
                 color: root.checklistActionCount > 0 ? "#FF00D4" : (root.readinessStatus === "READY" ? root.green : root.secondary)
-                font.family: "B612"
+                font.family: "Roboto"
                 font.pixelSize: 13
-                font.bold: true
+                font.bold: false
             }
             Text {
                 text: "ACTIONS"
                 color: root.checklistActionCount > 0 ? "#FF00D4" : (root.readinessStatus === "READY" ? root.green : root.secondary)
-                font.family: "B612"
+                font.family: "Roboto"
                 font.pixelSize: 13
-                font.bold: true
+                font.bold: false
             }
         }
     }
@@ -720,7 +720,7 @@ Item {
                     height: 17
                     text: "○  " + modelData.label
                     color: root.secondary
-                    font.family: "B612"
+                    font.family: "Roboto"
                     font.pixelSize: 11
                     elide: Text.ElideRight
                     verticalAlignment: Text.AlignVCenter
@@ -758,7 +758,7 @@ Item {
                 anchors.right: parent.right; anchors.rightMargin: 32
                 anchors.verticalCenter: parent.verticalCenter
                 text: "FLIGHT CONDITIONS"
-                color: root.text; font.family: "B612"; font.pixelSize: 12; font.bold: true
+                color: root.text; font.family: "Roboto"; font.pixelSize: 12; font.bold: false
             }
         MouseArea {
             // The panel header is the drag handle. No visual grip is shown.
@@ -789,8 +789,8 @@ Item {
                 Row {
                     anchors.fill: parent
                     spacing: 8
-                    Text { id: weatherStatusLabel; width: parent.width * 0.42; text: "WEATHER"; color: weatherPoint.ready ? root.green : root.amber; font.family: "B612"; font.pixelSize: 11; verticalAlignment: Text.AlignVCenter }
-                    Text { width: parent.width - weatherStatusLabel.width - parent.spacing; text: weatherPoint.summary; color: weatherPoint.ready ? root.cyan : root.amber; elide: Text.ElideRight; font.family: "B612"; font.pixelSize: 10; font.bold: true; horizontalAlignment: Text.AlignRight; verticalAlignment: Text.AlignVCenter }
+                    Text { id: weatherStatusLabel; width: parent.width * 0.42; text: "WEATHER"; color: weatherPoint.ready ? root.green : root.amber; font.family: "Roboto"; font.pixelSize: 11; verticalAlignment: Text.AlignVCenter }
+                    Text { width: parent.width - weatherStatusLabel.width - parent.spacing; text: weatherPoint.summary; color: weatherPoint.ready ? root.cyan : root.amber; elide: Text.ElideRight; font.family: "Roboto"; font.pixelSize: 10; font.bold: false; horizontalAlignment: Text.AlignRight; verticalAlignment: Text.AlignVCenter }
                 }
                 MouseArea { anchors.fill: parent; z: 1; cursorShape: Qt.PointingHandCursor; onClicked: root.selectedOperationalTool = "WEATHER" }
             }
@@ -810,7 +810,7 @@ Item {
                         width: 48
                         text: "NOTAM"
                         color: root.notamRecords.length > 0 ? "#64FF00" : root.amber
-                        font.family: "B612"
+                        font.family: "Roboto"
                         font.pixelSize: 11
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -822,9 +822,9 @@ Item {
                         visible: root.notamRecords.length > 0
                         text: String(root.notamRecords.length)
                         color: root.cyan
-                        font.family: "B612"
+                        font.family: "Roboto"
                         font.pixelSize: 9
-                        font.bold: true
+                        font.bold: false
                         horizontalAlignment: Text.AlignRight
                         verticalAlignment: Text.AlignVCenter
                         elide: Text.ElideRight
@@ -872,7 +872,7 @@ Item {
                     Rectangle { width: parent.width; height: 1; color: "#2B4055" }
                     Text {
                         text: "ВЕТЕР ПО МАРШРУТУ · GFS"
-                        color: root.cyan; font.family: "B612"; font.bold: true; font.pixelSize: 11
+                        color: root.cyan; font.family: "Roboto"; font.bold: false; font.pixelSize: 11
                     }
                     Text {
                         width: parent.width
@@ -881,7 +881,7 @@ Item {
                             : root.routeWindMessage
                         textFormat: Text.PlainText; wrapMode: Text.Wrap
                         color: root.routeWindState === "WEATHER_ASSESSMENT_READY" ? root.text : root.amber
-                        font.family: "B612"; font.pixelSize: 11
+                        font.family: "Roboto"; font.pixelSize: 11
                     }
                     Text {
                         width: parent.width
@@ -889,7 +889,7 @@ Item {
                         text: visible ? "Выпуск NOAA " + String(root.routeWindResult.modelRunUtc || "—")
                             + "\nСнимок " + String(root.routeWindResult.weatherSnapshotId || "—") : ""
                         textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere
-                        color: root.secondary; font.family: "B612"; font.pixelSize: 10
+                        color: root.secondary; font.family: "Roboto"; font.pixelSize: 10
                     }
                     Rectangle {
                         width: parent.width; height: 30; radius: 4; color: "#112A3B"; border.color: "#315770"
@@ -898,7 +898,7 @@ Item {
                     }
                     Text {
                         width: parent.width; wrapMode: Text.WordWrap; color: root.secondary
-                        font.family: "B612"; font.pixelSize: 10
+                        font.family: "Roboto"; font.pixelSize: 10
                         text: "Прогноз ветра не подтверждает готовность к полёту."
                     }
                 }
@@ -906,7 +906,7 @@ Item {
                     width: parent.width
                     visible: root.selectedOperationalTool === "NOTAM"
                     text: root.notamRecords.length > 0 ? "Ограничений загружено: " + root.notamRecords.length + ". Маршрут ещё не проверен." : "Ограничения не загружены. Это не подтверждает отсутствие запретов."
-                    color: root.text; font.family: "B612"; font.pixelSize: 11; wrapMode: Text.WordWrap
+                    color: root.text; font.family: "Roboto"; font.pixelSize: 11; wrapMode: Text.WordWrap
                 }
                 Repeater {
                     id: notamRepeater
@@ -928,16 +928,16 @@ Item {
                         Column {
                             id: recordColumn
                             x: 6; y: 6; width: parent.width - 12; spacing: 3
-                            Text { width: parent.width; text: String(modelData.number || modelData.id || "NOTAM"); color: root.amber; font.family: "B612"; font.pixelSize: 10; font.bold: true; wrapMode: Text.WrapAnywhere }
-                            Text { width: parent.width; text: "Высота: " + String(modelData.lowerLimitRaw || "не указана") + " — " + String(modelData.upperLimitRaw || "не указана"); color: root.text; font.family: "B612"; font.pixelSize: 10; wrapMode: Text.WordWrap }
-                            Text { width: parent.width; text: "Действует: " + String(modelData.effectiveStart || "время не указано") + " — " + String(modelData.effectiveEnd || "время не указано"); color: root.secondary; font.family: "B612"; font.pixelSize: 9; wrapMode: Text.WordWrap }
-                            Text { width: parent.width; text: String(modelData.originalText || modelData.text || "Текст NOTAM недоступен"); color: root.text; font.family: "B612"; font.pixelSize: 10; wrapMode: Text.WordWrap; maximumLineCount: String(modelData.id || "UNKNOWN") === root.selectedNotamId ? 0 : 6; elide: String(modelData.id || "UNKNOWN") === root.selectedNotamId ? Text.ElideNone : Text.ElideRight }
+                            Text { width: parent.width; text: String(modelData.number || modelData.id || "NOTAM"); color: root.amber; font.family: "Roboto"; font.pixelSize: 10; font.bold: false; wrapMode: Text.WrapAnywhere }
+                            Text { width: parent.width; text: "Высота: " + String(modelData.lowerLimitRaw || "не указана") + " — " + String(modelData.upperLimitRaw || "не указана"); color: root.text; font.family: "Roboto"; font.pixelSize: 10; wrapMode: Text.WordWrap }
+                            Text { width: parent.width; text: "Действует: " + String(modelData.effectiveStart || "время не указано") + " — " + String(modelData.effectiveEnd || "время не указано"); color: root.secondary; font.family: "Roboto"; font.pixelSize: 9; wrapMode: Text.WordWrap }
+                            Text { width: parent.width; text: String(modelData.originalText || modelData.text || "Текст NOTAM недоступен"); color: root.text; font.family: "Roboto"; font.pixelSize: 10; wrapMode: Text.WordWrap; maximumLineCount: String(modelData.id || "UNKNOWN") === root.selectedNotamId ? 0 : 6; elide: String(modelData.id || "UNKNOWN") === root.selectedNotamId ? Text.ElideNone : Text.ElideRight }
                         }
                     }
                 }
                 Text {
                     text: "‹ НАЗАД"
-                    color: root.cyan; font.family: "B612"; font.pixelSize: 10
+                    color: root.cyan; font.family: "Roboto"; font.pixelSize: 10
                     MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: root.selectedOperationalTool = "" }
                 }
             }
@@ -1032,9 +1032,9 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             text: "ALERTING"
             color: root.text
-            font.family: "B612"
+            font.family: "Roboto"
             font.pixelSize: 13
-            font.bold: true
+            font.bold: false
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
         }
@@ -1105,9 +1105,9 @@ Item {
                            modelData.kind === "WARNING" ? "⚠  " : "•  ") + modelData.kind
                     color: modelData.severity === "critical" ? root.red :
                            modelData.severity === "warning" ? root.amber : root.cyan
-                    font.family: "B612"
+                    font.family: "Roboto"
                     font.pixelSize: 9
-                    font.bold: true
+                    font.bold: false
                 }
 
                 Text {
@@ -1117,7 +1117,7 @@ Item {
                     width: parent.width - 8
                     text: modelData.title
                     color: root.text
-                    font.family: "B612"
+                    font.family: "Roboto"
                     font.pixelSize: 13
                     wrapMode: Text.WordWrap
                     horizontalAlignment: Text.AlignLeft
@@ -1161,7 +1161,7 @@ Item {
             visible: root.selectedOperationalTool === "ALERTING"
             text: "‹ НАЗАД К СООБЩЕНИЯМ"
             color: root.cyan
-            font.family: "B612"
+            font.family: "Roboto"
             font.pixelSize: 11
             MouseArea {
                 anchors.fill: parent
@@ -1178,9 +1178,9 @@ Item {
             width: parent.width
             text: root.selectedInformationMessage ? root.selectedInformationMessage.title : ""
             color: root.text
-            font.family: "B612"
+            font.family: "Roboto"
             font.pixelSize: 13
-            font.bold: true
+            font.bold: false
             wrapMode: Text.Wrap
         }
 
@@ -1190,7 +1190,7 @@ Item {
                   ? "ТРЕБУЕТСЯ ДЕЙСТВИЕ ПИЛОТА"
                   : (root.selectedInformationMessage ? root.selectedInformationMessage.detail : "")
             color: root.text
-            font.family: "B612"
+            font.family: "Roboto"
             font.pixelSize: 13
             wrapMode: Text.Wrap
         }
@@ -1202,7 +1202,7 @@ Item {
                   ? root.selectedInformationMessage.action
                   : "Нажмите, чтобы открыть область действий пилота."
             color: root.cyan
-            font.family: "B612"
+            font.family: "Roboto"
             font.pixelSize: 13
             wrapMode: Text.Wrap
         }
@@ -1225,9 +1225,9 @@ Item {
                     anchors.fill: parent
                     text: "К ДЕЙСТВИЮ"
                     color: root.cyan
-                    font.family: "B612"
+                    font.family: "Roboto"
                     font.pixelSize: 8
-                    font.bold: true
+                    font.bold: false
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                 }
@@ -1257,9 +1257,9 @@ Item {
                           root.selectedInformationMessage.requiresIntervention &&
                           !root.interventionMode ? "НАЗАД" : "ПОДТВЕРДИТЬ"
                     color: root.secondary
-                    font.family: "B612"
+                    font.family: "Roboto"
                     font.pixelSize: 8
-                    font.bold: true
+                    font.bold: false
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                 }
@@ -1330,9 +1330,9 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             text: "ATC"
             color: root.text
-            font.family: "B612"
+            font.family: "Roboto"
             font.pixelSize: 13
-            font.bold: true
+            font.bold: false
             verticalAlignment: Text.AlignVCenter
         }
         MouseArea {
@@ -1372,9 +1372,9 @@ Item {
               : root.manualSetBlocked ? "SET · ПОВТОРИТЬ" : "SET"
         opacity: root.manualCreationMode && !root.manualCompositionComplete ? 0.65 : 1.0
         color: root.manualValidationSucceeded ? root.bg : (root.manualSetBlocked ? root.amber : root.green)
-        font.family: "B612"
+        font.family: "Roboto"
         font.pixelSize: 12
-        font.bold: true
+        font.bold: false
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
     }
@@ -1409,7 +1409,7 @@ Item {
         ToolTip.text: root.manualModelValidationStatus
         HoverHandler { id: modelStatusHover }
         color: root.amber
-        font.family: "B612"
+        font.family: "Roboto"
         font.pixelSize: 10
         wrapMode: Text.Wrap
         verticalAlignment: Text.AlignVCenter
@@ -1441,7 +1441,7 @@ Item {
         height: root.atcButtonHeight
         text: "SEND FLIGHT PLAN"
         color: root.secondary
-        font.family: "B612"
+        font.family: "Roboto"
         font.pixelSize: 12
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
@@ -1466,9 +1466,9 @@ Item {
         height: root.atcButtonHeight
         text: "START MISSION"
         color: root.missionReleased ? root.green : root.muted
-        font.family: "B612"
+        font.family: "Roboto"
         font.pixelSize: 12
-        font.bold: true
+        font.bold: false
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
     }
