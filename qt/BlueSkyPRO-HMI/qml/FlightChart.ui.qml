@@ -104,7 +104,7 @@ Item {
         z: 2
         visible: root.useMapTilerWebGL
         debugTools: panelSettingsPopup.enabledTools.indexOf("Debug Tools") < 0 ? [] : ["perf-snapshot","viewport-audit","perf-monitor-open","notam-debug-open","map-status","notam-legend","legacy-map","notam-auto"].filter(function(id) { return debugSettings.enabledTools.indexOf(id) >= 0 })
-        compassEnabled: panelSettingsPopup.enabledTools.indexOf("Compass") >= 0
+        compassEnabled: true
         apiKey: typeof mapTilerApiKey !== "undefined" ? mapTilerApiKey : ""
         routeCoordinates: root.routeCoordinates
         manualTemplateIds: root.manualTemplateIds
@@ -402,8 +402,8 @@ Item {
         width: 260
         height: Math.min(parent.height - 54, 410)
         title: "MAP SETTINGS"
-        enabledTools: tools.filter(function(t) { return t !== "Compass" && t !== "Debug Tools" })
-        tools: ["Base Map", "Airspace / Restrictions", "NOTAM", "Weather Layers", "Route / Waypoints", "Compass", "UAV Display", "Planned / Actual Track", "Map Interaction", "Debug Tools"]
+        enabledTools: tools.filter(function(t) { return t !== "Debug Tools" })
+        tools: ["Base Map", "Airspace / Restrictions", "NOTAM", "Weather Layers", "Route / Waypoints", "UAV Display", "Planned / Actual Track", "Map Interaction", "Debug Tools"]
         onToolToggled: function(tool, enabled) { if (tool === "Debug Tools") debugSettings.open = enabled }
         onClosed: open = false
     }
