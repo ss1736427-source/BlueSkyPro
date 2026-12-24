@@ -591,6 +591,19 @@ QVariantMap NotamGeometryEngine::normalize(const QVariantMap &source) {
             upper = upper.trimmed();
         }
     }
+    // UNKNOWN placeholders are missing values, not altitude limits.
+    if (lower.compare("UNKNOWN", Qt::CaseInsensitive)==0) lower.clear();
+    if (upper.compare("UNKNOWN", Qt::CaseInsensitive)==0) upper.clear();
+    if (lower.isEmpty() || upper.isEmpty()) {
+        static const QRegularExpression range(QStringLiteral(
+            R"(\bFROM\s+(FL\s*\d{2,3}|\d+(?:[.,]\d+)?\s*(?:FT|M)(?:\s*(?:AGL|AMSL|MSL))?|GND|SFC)\s+(?:UP\s+TO|TO)\s+(FL\s*\d{2,3}|\d+(?:[.,]\d+)?\s*(?:FT|M)(?:\s*(?:AGL|AMSL|MSL))?)\b)"),
+            QRegularExpression::CaseInsensitiveOption);
+        const auto match = range.match(text);
+        if (match.hasMatch()) {
+            if (lower.isEmpty()) lower=match.captured(1).trimmed();
+            if (upper.isEmpty()) upper=match.captured(2).trimmed();
+        }
+    }
     double lo=0,hi=0;QString ld,hd;const bool lowerParsed=alt(lower,lo,ld);
     const bool upperParsed=alt(upper,hi,hd);
     // Only ground-referenced AGL and mean-sea-level bounds can validate
@@ -613,13 +626,16 @@ QVariantMap NotamGeometryEngine::normalize(const QVariantMap &source) {
     // These are separate references, never a validated planning interval.
     const bool elevatedAgl=lowerParsed && upperParsed && lo>0 && hi>lo
         && ld=="AGL" && (hd=="FL" || hd=="AMSL");
-    const bool verticalDisplayEligible=sameDisplayDatum||groundToFlightLevel||groundToAmsl
+    const bool unspecifiedToFl=lowerParsed && upperParsed && hi>lo
+        && ld=="UNSPECIFIED" && hd=="FL";
+    const bool verticalDisplayEligible=unspecifiedToFl||sameDisplayDatum||groundToFlightLevel||groundToAmsl
         ||groundToUnreferencedHeight||elevatedAgl;
     QString verticalDisplayMode=QStringLiteral("UNRESOLVED");
     if (vok) verticalDisplayMode=ld;
     else if (groundToFlightLevel) verticalDisplayMode="GROUND_TO_FL_VISUAL_ONLY";
     else if (groundToAmsl) verticalDisplayMode="GROUND_TO_AMSL_VISUAL_ONLY";
     else if (groundToUnreferencedHeight) verticalDisplayMode="GROUND_TO_UNREFERENCED_HEIGHT_VISUAL_ONLY";
+    else if (unspecifiedToFl) verticalDisplayMode="UNSPECIFIED_TO_FL_VISUAL_ONLY";
     else if (elevatedAgl) verticalDisplayMode="AGL_TO_"+hd+"_VISUAL_ONLY";
     else if (sameDisplayDatum && ld=="FL") verticalDisplayMode="FL_BAND_VISUAL_ONLY";
     out["lowerLimitRaw"]=lower;out["upperLimitRaw"]=upper;out["lowerMeters"]=lo;out["upperMeters"]=hi;
