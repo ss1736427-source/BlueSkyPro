@@ -8,6 +8,7 @@ Item {
     property string taskText: ""
     property var selectedTemplateIndices: []
     property var recommendedTemplateIds: []
+    property var alternativeTemplateIds: []
     property var recommendationDetails: []
     property bool recommendationNeedsClarification: true
     property string recommendationPrompt: "Опишите задачу, чтобы получить рекомендации."
@@ -29,6 +30,7 @@ Item {
         if (typeof missionTemplateResolver === "undefined" || !missionTemplateResolver) {
             selectedTemplateIndices = []
             recommendedTemplateIds = []
+            alternativeTemplateIds = []
             recommendationDetails = []
             recommendationNeedsClarification = true
             recommendationPrompt = "Автоматические рекомендации недоступны; выберите шаблон вручную."
@@ -40,6 +42,7 @@ Item {
         for (var i = 0; i < recommendationDetails.length; ++i)
             ids.push(recommendationDetails[i].templateId)
         recommendedTemplateIds = ids
+        alternativeTemplateIds = (result.alternatives || []).map(function(item) { return item.templateId })
         recommendationNeedsClarification = result.needsClarification === true
         var next = []
         if (taskText.trim().length > 0 && !recommendationNeedsClarification) {
@@ -272,8 +275,8 @@ Item {
                 height: templates.tileHeight
                 radius: 8
                 color: root.selectedTemplateIndices.indexOf(index) >= 0 ? "#103A35" : root.card
-                border.color: root.selectedTemplateIndices.indexOf(index) >= 0 ? root.green : (root.recommendedTemplateIds.indexOf(root.templateId(index)) >= 0 ? root.cyan : root.line)
-                border.width: root.selectedTemplateIndices.indexOf(index) >= 0 ? 2 : (root.recommendedTemplateIds.indexOf(root.templateId(index)) >= 0 ? 2 : 1)
+                border.color: root.selectedTemplateIndices.indexOf(index) >= 0 ? root.green : ((root.recommendedTemplateIds.indexOf(root.templateId(index)) >= 0 || root.alternativeTemplateIds.indexOf(root.templateId(index)) >= 0) ? root.cyan : root.line)
+                border.width: root.selectedTemplateIndices.indexOf(index) >= 0 ? 2 : ((root.recommendedTemplateIds.indexOf(root.templateId(index)) >= 0 || root.alternativeTemplateIds.indexOf(root.templateId(index)) >= 0) ? 2 : 1)
 
                 Column {
                     anchors.centerIn: parent
@@ -308,9 +311,8 @@ Item {
                     anchors.top: parent.top
                     anchors.leftMargin: 6
                     anchors.topMargin: 4
-                    visible: root.recommendedTemplateIds.indexOf(root.templateId(index)) >= 0
-                             && root.selectedTemplateIndices.indexOf(index) >= 0
-                    text: "АВТО"
+                    visible: root.alternativeTemplateIds.indexOf(root.templateId(index)) >= 0 || (root.recommendedTemplateIds.indexOf(root.templateId(index)) >= 0 && root.selectedTemplateIndices.indexOf(index) >= 0)
+                    text: root.alternativeTemplateIds.indexOf(root.templateId(index)) >= 0 ? "ВАРИАНТ" : "АВТО"
                     color: root.cyan
                     font.pixelSize: 9
                     font.bold: true
