@@ -149,7 +149,7 @@ Item {
         radius: 10
         color: root.panel
         border.color: taskInput.activeFocus ? root.cyan : root.line
-        border.width: taskInput.activeFocus ? 2 : 1
+        border.width: 1
 
         TextEdit {
             id: taskInput
@@ -276,7 +276,7 @@ Item {
                 radius: 8
                 color: root.selectedTemplateIndices.indexOf(index) >= 0 ? "#103A35" : root.card
                 border.color: root.selectedTemplateIndices.indexOf(index) >= 0 ? root.green : ((root.recommendedTemplateIds.indexOf(root.templateId(index)) >= 0 || root.alternativeTemplateIds.indexOf(root.templateId(index)) >= 0) ? root.cyan : root.line)
-                border.width: root.selectedTemplateIndices.indexOf(index) >= 0 ? 2 : ((root.recommendedTemplateIds.indexOf(root.templateId(index)) >= 0 || root.alternativeTemplateIds.indexOf(root.templateId(index)) >= 0) ? 2 : 1)
+                border.width: 1
 
                 Column {
                     anchors.centerIn: parent
