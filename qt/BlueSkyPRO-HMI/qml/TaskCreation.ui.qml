@@ -119,18 +119,18 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             text: "BlueSky PRO"
             color: root.textColor
-            font.family: "B612"
+            font.family: "Roboto"
             font.pixelSize: Math.max(22, Math.min(32, parent.height * 0.38))
-            font.bold: true
+            font.bold: false
         }
 
         Text {
             anchors.centerIn: parent
             text: "СОЗДАНИЕ ЗАДАЧИ"
             color: root.textColor
-            font.family: "B612"
+            font.family: "Roboto"
             font.pixelSize: Math.max(18, Math.min(28, parent.height * 0.32))
-            font.bold: true
+            font.bold: false
             font.letterSpacing: 1
         }
 
@@ -159,7 +159,7 @@ Item {
             color: root.textColor
             selectionColor: "#24678D"
             selectedTextColor: "#FFFFFF"
-            font.family: "Noto Sans"
+            font.family: "Roboto"
             font.pixelSize: Math.max(18, Math.min(30, root.width * 0.016))
             wrapMode: TextEdit.Wrap
             selectByMouse: true
@@ -230,7 +230,7 @@ Item {
             elide: Text.ElideRight
             wrapMode: Text.NoWrap
             color: root.recommendationNeedsClarification ? root.muted : root.cyan
-            font.family: "Noto Sans"
+            font.family: "Roboto"
             font.pixelSize: Math.max(11, Math.min(15, root.width * 0.008))
             text: root.recommendationPrompt
         }
@@ -287,9 +287,9 @@ Item {
                         width: parent.width
                         text: modelData.shortName
                         color: root.selectedTemplateIndices.indexOf(index) >= 0 ? root.green : root.textColor
-                        font.family: "B612"
+                        font.family: "Roboto"
                         font.pixelSize: Math.max(10, Math.min(16, root.width * 0.0085))
-                        font.bold: true
+                        font.bold: false
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                         elide: Text.ElideRight
@@ -299,7 +299,7 @@ Item {
                         visible: templates.tileHeight > 60
                         text: modelData.fullName
                         color: root.muted
-                        font.family: "Noto Sans"
+                        font.family: "Roboto"
                         font.pixelSize: Math.max(9, Math.min(11, root.width * 0.006))
                         horizontalAlignment: Text.AlignHCenter
                         elide: Text.ElideRight
@@ -315,7 +315,7 @@ Item {
                     text: root.alternativeTemplateIds.indexOf(root.templateId(index)) >= 0 ? "ВАРИАНТ" : "АВТО"
                     color: root.cyan
                     font.pixelSize: 9
-                    font.bold: true
+                    font.bold: false
                 }
 
                 MouseArea {
@@ -346,9 +346,9 @@ Item {
             Text {
                 text: "ПРОДОЛЖИТЬ"
                 color: root.textColor
-                font.family: "B612"
+                font.family: "Roboto"
                 font.pixelSize: 14
-                font.bold: true
+                font.bold: false
                 anchors.verticalCenter: parent.verticalCenter
             }
             Text {
@@ -422,7 +422,7 @@ Item {
                                 anchors.centerIn: parent
                                 text: modelData === "BACKSPACE" ? "⌫" : modelData === "ENTER" ? "↵" : modelData === "SHIFT" ? "⇧" : modelData
                                 color: root.textColor
-                                font.family: "Noto Sans"
+                                font.family: "Roboto"
                                 font.pixelSize: Math.max(14, Math.min(24, root.width * 0.013))
                             }
                             MouseArea {
