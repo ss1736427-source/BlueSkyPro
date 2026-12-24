@@ -842,9 +842,9 @@ Item {
                     text: "VIRTUAL FLIGHT"
                     color: "#B8E8F7"
                     opacity: 0.30
-                    font.family: "B612"
+                    font.family: "Roboto"
                     font.pixelSize: Math.max(22, Math.min(34, parent.width * 0.035))
-                    font.bold: true
+                    font.bold: false
                     font.letterSpacing: 3
                     horizontalAlignment: Text.AlignHCenter
                     style: Text.Outline
@@ -856,7 +856,7 @@ Item {
                           + " / PROVENANCE: " + (root.lifecycleExecutionProvenance || "UNBOUND")
                     color: "#B8E8F7"
                     opacity: 0.72
-                    font.family: "B612 Mono"
+                    font.family: "Roboto"
                     font.pixelSize: 10
                     horizontalAlignment: Text.AlignHCenter
                 }
@@ -866,7 +866,7 @@ Item {
                     text: "SIMULATOR EXECUTION NOT ADMITTED — SIL VEHICLE BINDING REQUIRED"
                     color: "#FFD166"
                     opacity: 0.82
-                    font.family: "B612 Mono"
+                    font.family: "Roboto"
                     font.pixelSize: 9
                     horizontalAlignment: Text.AlignHCenter
                 }
@@ -1073,9 +1073,9 @@ Item {
                           ? rightPanel.selectedInformationMessage.kind
                           : "ALERTING"
                     color: "#FFFFFF"
-                    font.family: "B612"
+                    font.family: "Roboto"
                     font.pixelSize: 14
-                    font.bold: true
+                    font.bold: false
                 }
                 Text {
                     anchors.right: parent.right
@@ -1136,7 +1136,7 @@ Item {
                                    modelData.kind === "WARNING" ? "⚠  " : "•  ")
                                   + modelData.kind + "\n" + modelData.title
                             color: "#FFFFFF"
-                            font.family: "B612"
+                            font.family: "Roboto"
                             font.pixelSize: 13
                             lineHeight: 1.15
                             wrapMode: Text.Wrap
@@ -1164,9 +1164,9 @@ Item {
                     text: rightPanel.selectedInformationMessage
                           ? rightPanel.selectedInformationMessage.title : ""
                     color: "#FFFFFF"
-                    font.family: "B612"
+                    font.family: "Roboto"
                     font.pixelSize: 14
-                    font.bold: true
+                    font.bold: false
                     wrapMode: Text.Wrap
                 }
 
@@ -1177,7 +1177,7 @@ Item {
                           : (rightPanel.selectedInformationMessage
                              ? rightPanel.selectedInformationMessage.detail : "")
                     color: "#D8E4EF"
-                    font.family: "B612"
+                    font.family: "Roboto"
                     font.pixelSize: 13
                     wrapMode: Text.Wrap
                 }
@@ -1189,7 +1189,7 @@ Item {
                     text: rightPanel.selectedInformationMessage
                           ? rightPanel.selectedInformationMessage.action : ""
                     color: "#32FFFF"
-                    font.family: "B612"
+                    font.family: "Roboto"
                     font.pixelSize: 13
                     wrapMode: Text.Wrap
                 }
@@ -1212,9 +1212,9 @@ Item {
                             anchors.fill: parent
                             text: "К ДЕЙСТВИЮ"
                             color: "#32FFFF"
-                            font.family: "B612"
+                            font.family: "Roboto"
                             font.pixelSize: 10
-                            font.bold: true
+                            font.bold: false
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
                         }
@@ -1247,9 +1247,9 @@ Item {
                                   && !rightPanel.interventionMode
                                   ? "НАЗАД" : "ПОДТВЕРДИТЬ"
                             color: "#D8E4EF"
-                            font.family: "B612"
+                            font.family: "Roboto"
                             font.pixelSize: 10
-                            font.bold: true
+                            font.bold: false
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
                         }
@@ -1425,9 +1425,9 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: "BlueSky PRO"
                 color: "#E5F0FA"
-                font.family: "B612"
+                font.family: "Roboto"
                 font.pixelSize: 38
-                font.bold: true
+                font.bold: false
             }
             Rectangle {
                 width: 220
@@ -1439,7 +1439,7 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: "ФОРМИРОВАНИЕ МИССИИ"
                 color: "#9FB4C9"
-                font.family: "B612"
+                font.family: "Roboto"
                 font.pixelSize: 15
                 font.letterSpacing: 2
             }
