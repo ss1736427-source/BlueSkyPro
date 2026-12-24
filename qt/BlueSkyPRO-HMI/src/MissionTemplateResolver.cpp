@@ -1,4 +1,5 @@
 #include "MissionTemplateResolver.h"
+#include "MissionIntentOntology.h"
 
 #include <QRegularExpression>
 #include <QVariantList>
@@ -63,28 +64,12 @@ bool hasPositiveMatch(const QString &text, const QRegularExpression &expression)
 }
 
 // Versioned action/object ontology. Match within a clause, not across unrelated tasks.
-struct IntentRelation { const char *action; const char *actionPattern; const char *object; const char *objectPattern; const char *id; };
-const IntentRelation ontology[] = {
-    {"MAP", "картограф|составить.{0,12}карт|измерить.{0,12}площад|map", "AREA", "территор|участ|местност|площад|area", "MT-01"},
-    {"MODEL", "постро|созда|воссозда|получить|build|create", "MODEL_3D", "3d|3-д|трехмерн|облак.{0,10}точек|объемн.{0,10}модел", "MT-02"},
-    {"INSPECT", "провер|осмотр|осмотрет|обслед|инспекц|диагност|inspect", "INFRASTRUCTURE", "автодорог|дорог|магистрал|трасс|мост|путепровод|железнодорож|рельс|трубопровод|газопровод|нефтепровод|лэп|электропередач|опор|здан|фасад|кровл|сооружен|инфраструктур|road|bridge|pipeline", "MT-03"},
-    {"TRACK_PROGRESS", "контрол|отслед|отслеж|мониторинг|оцен|track", "CONSTRUCTION", "строительств|возведен|стройплощад|строительн.{0,10}работ|construction", "MT-04"},
-    {"GUARD", "охраня|контрол|патрул|наблюд|guard", "BOUNDARY", "периметр|огражден|забор|границ|boundary", "MT-05"},
-    {"SEARCH", "найти|поиск|разыск|отыск|обнаруж|search", "PERSON", "человек|людей|пострадавш|турист|пропавш|ребен|person", "MT-06"},
-    {"DETECT", "найти|выяв|обнаруж|контрол|мониторинг|detect", "FIRE", "возгоран|пожар|задым|очаг.{0,10}огня|fire", "MT-07"},
-    {"OBSERVE_NATURE", "наблюд|мониторинг|контрол|оцен|подсчет|учет|observe", "NATURE", "животн|птиц|лес|водоем|экосистем|загрязнен|wildlife", "MT-08"},
-    {"ASSESS_CROP", "оцен|провер|мониторинг|выяв|измер|assess", "CROP", "посев|всход|урожай|сорняк|сельхоз|crop", "MT-09"},
-    {"TRANSPORT", "достав|перевез|перевоз|транспортир|deliver", "PAYLOAD", "груз|посыл|лекарств|медикамент|товар|оборудован|cargo", "MT-10"},
-    {"PROVIDE_LINK", "обеспеч|восстанов|расшир|ретрансляц|усил|provide", "COMMUNICATION", "радиосвяз|связь|радиопокрыти|сигнал|coverage", "MT-11"},
-    {"CAPTURE_MEDIA", "снять|снимать|записать|создать|film", "MEDIA", "видео|ролик|фильм|панорам|video", "MT-12"},
-    {"DETECT_UAV", "обнаруж|выяв|отслед|сопровожд|detect", "OTHER_UAV", "чуж.{0,10}бпла|неизвестн.{0,10}дрон|несанкционирован.{0,15}беспилотник|unknown drone", "MT-13"}
-};
 QVariantList interpretIntent(const QString &normalized)
 {
     QVariantList facts;
     const auto clauses = normalized.split(QRegularExpression(QStringLiteral("[,;.!?]|\\s+(?:но|затем|после чего)\\s+")), Qt::SkipEmptyParts);
     for (const auto &clause : clauses) {
-        for (const auto &relation : ontology) {
+        for (const auto &relation : MissionIntentOntology::ontology) {
             const QRegularExpression action(QString::fromUtf8(relation.actionPattern));
             const QRegularExpression object(QString::fromUtf8(relation.objectPattern));
             if (!hasPositiveMatch(clause, action) || !hasPositiveMatch(clause, object)) continue;
@@ -258,7 +243,7 @@ QVariantMap MissionTemplateResolver::resolve(const QString &taskText) const
         {QStringLiteral("needsClarification"), needsClarification},
         {QStringLiteral("alternatives"), alternatives},
         {QStringLiteral("intentFacts"), intentFacts},
-        {QStringLiteral("ontologyVersion"), 1},
+        {QStringLiteral("ontologyVersion"), MissionIntentOntology::version},
         {QStringLiteral("clarificationPrompt"),
          prompt},
         {QStringLiteral("method"), usedExperience ? QStringLiteral("operator-experience-exact-v1") : QStringLiteral("explainable-intent-rules-v2")},
