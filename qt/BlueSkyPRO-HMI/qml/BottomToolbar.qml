@@ -432,7 +432,7 @@ signal workspaceContextRequested(string tool)
                 anchors.centerIn: parent
                 text: "LEFT"
                 color: root.leftOpen ? root.cyan : root.secondary
-                font.family: "B612 Mono"
+                font.family: "Roboto"
                 font.pixelSize: 10
             }
 
@@ -526,7 +526,7 @@ signal workspaceContextRequested(string tool)
                             anchors.centerIn: parent
                             text: model.label
                             color: root.activeTool === model.key ? root.cyan : root.secondary
-                            font.family: "B612 Mono"
+                            font.family: "Roboto"
                             font.pixelSize: 10
                         }
 
@@ -623,7 +623,7 @@ signal workspaceContextRequested(string tool)
                 anchors.centerIn: parent
                 text: "RIGHT"
                 color: root.rightOpen ? root.cyan : root.secondary
-                font.family: "B612 Mono"
+                font.family: "Roboto"
                 font.pixelSize: 10
             }
 
@@ -649,7 +649,7 @@ signal workspaceContextRequested(string tool)
                 id: clockText
                 text: root.formattedClock(root.utcMinute, root.clockTimeZone)
                 color: root.secondary
-                font.family: "B612 Mono"
+                font.family: "Roboto"
                 font.pixelSize: 14
             }
         }
@@ -664,7 +664,7 @@ signal workspaceContextRequested(string tool)
                 anchors.centerIn: parent
                 text: "☰"
                 color: toolsPopup.visible ? root.text : root.cyan
-                font.family: "B612 Mono"
+                font.family: "Roboto"
                 font.pixelSize: 14
             }
 
@@ -702,7 +702,7 @@ signal workspaceContextRequested(string tool)
 
         TextMetrics {
             id: configLabelMetrics
-            font.family: "B612 Mono"
+            font.family: "Roboto"
             font.pixelSize: 10
             text: "VIRTUAL FLT"
         }
@@ -719,7 +719,7 @@ signal workspaceContextRequested(string tool)
                 y: 14
                 text: "TOOLS CONFIGURATION"
                 color: root.text
-                font.family: "B612 Mono"
+                font.family: "Roboto"
                 font.pixelSize: 11
             }
 
@@ -728,7 +728,7 @@ signal workspaceContextRequested(string tool)
                 y: 34
                 text: "ENABLE / DISABLE | ORDER"
                 color: root.secondary
-                font.family: "B612 Mono"
+                font.family: "Roboto"
                 font.pixelSize: 8
             }
 
@@ -788,7 +788,7 @@ signal workspaceContextRequested(string tool)
                     anchors.verticalCenter: parent.verticalCenter
                     text: model.label
                     color: root.text
-                    font.family: "B612 Mono"
+                    font.family: "Roboto"
                     font.pixelSize: 10
                 }
 
@@ -843,7 +843,7 @@ signal workspaceContextRequested(string tool)
                 anchors.verticalCenter: parent.verticalCenter
                 text: "ЧАСОВОЙ ПОЯС"
                 color: root.secondary
-                font.family: "B612 Mono"
+                font.family: "Roboto"
                 font.pixelSize: 9
             }
 
@@ -870,7 +870,7 @@ signal workspaceContextRequested(string tool)
                             anchors.centerIn: parent
                             text: modelData.label
                             color: root.clockTimeZone === modelData.key ? root.cyan : root.secondary
-                            font.family: "B612 Mono"
+                            font.family: "Roboto"
                             font.pixelSize: 10
                         }
 
