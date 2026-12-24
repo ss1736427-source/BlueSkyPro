@@ -74,6 +74,43 @@ QString normalizeIntent(const QString &text)
 {
     return text.toCaseFolded().replace(QChar(0x0451), QChar(0x0435)).simplified();
 }
+// Exact normalized intent only: never generalize unvalidated operator preferences.
+QJsonArray learnedIntent(const QString &normalized)
+{
+    if (normalized.isEmpty()) return {};
+    const QString path = feedbackPath();
+    if (path.isEmpty()) return {};
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly) || file.size() > 16 * 1024 * 1024) return {};
+    QJsonArray agreed;
+    QSet<QString> dates;
+    while (!file.atEnd()) {
+        const auto doc = QJsonDocument::fromJson(file.readLine());
+        if (!doc.isObject()) continue;
+        const auto e = doc.object();
+        if (e.value(QStringLiteral("schema")).toInt() != 1 ||
+            e.value(QStringLiteral("source")).toString() != QStringLiteral("OPERATOR_CONFIRMATION") ||
+            e.value(QStringLiteral("status")).toString() != QStringLiteral("CANDIDATE") ||
+            e.value(QStringLiteral("normalized")).toString() != normalized ||
+            normalizeIntent(e.value(QStringLiteral("task")).toString()) != normalized) continue;
+        const auto ids = e.value(QStringLiteral("confirmed")).toArray();
+        if (ids.isEmpty()) continue;
+        QSet<QString> unique;
+        for (const auto &v : ids) {
+            for (const Rule &rule : rules)
+                if (v.toString() == QString::fromLatin1(rule.id)) unique.insert(v.toString());
+        }
+        if (unique.size() != ids.size()) continue;
+        const auto utc = QDateTime::fromString(e.value(QStringLiteral("utc")).toString(), Qt::ISODateWithMs);
+        if (!utc.isValid()) continue;
+        if (!agreed.isEmpty() && agreed != ids) return {};
+        agreed = ids;
+        dates.insert(utc.toUTC().date().toString(Qt::ISODate));
+    }
+    // Repeated agreement on separate UTC days; not a verified safety rule.
+    return dates.size() >= 2 ? agreed : QJsonArray{};
+}
+
 QJsonArray canonicalIds(const QVariantList &ids)
 {
     QJsonArray out;
@@ -139,6 +176,22 @@ QVariantMap MissionTemplateResolver::resolve(const QString &taskText) const
         }
     }
 
+    // Learned preferences may fill a knowledge gap, never override explicit rules.
+    bool usedExperience = false;
+    if (recommendations.isEmpty()) {
+        const auto learned = learnedIntent(normalized);
+        for (const Rule &rule : rules) {
+            const QString id = QString::fromLatin1(rule.id);
+            if (!learned.contains(QJsonValue(id))) continue;
+            recommendations.append(QVariantMap{
+                {QStringLiteral("templateId"), id},
+                {QStringLiteral("label"), QString::fromUtf8(rule.label)},
+                {QStringLiteral("reason"), QStringLiteral("Повторно подтвержденный выбор оператора для идентичной задачи.")},
+                {QStringLiteral("matchLevel"), QStringLiteral("OPERATOR_EXPERIENCE")}
+            });
+            usedExperience = true;
+        }
+    }
     const bool needsClarification = recommendations.isEmpty();
     return {
         {QStringLiteral("recommendations"), recommendations},
@@ -147,7 +200,7 @@ QVariantMap MissionTemplateResolver::resolve(const QString &taskText) const
          needsClarification
              ? QStringLiteral("Уточните цель миссии: что требуется обследовать, измерить, обнаружить или доставить?")
              : QString()},
-        {QStringLiteral("method"), QStringLiteral("explainable-intent-rules-v2")},
+        {QStringLiteral("method"), usedExperience ? QStringLiteral("operator-experience-exact-v1") : QStringLiteral("explainable-intent-rules-v2")},
         {QStringLiteral("operatorConfirmationRequired"), true},
         {QStringLiteral("flightReleaseEligible"), false}
     };
