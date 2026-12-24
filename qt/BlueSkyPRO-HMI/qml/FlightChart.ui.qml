@@ -226,9 +226,9 @@ Item {
         y: 16
         text: "FLIGHT CHART"
         color: root.secondary
-        font.family: "B612"
+        font.family: "Roboto"
         font.pixelSize: 14
-        font.bold: true
+        font.bold: false
     }
 
     Rectangle {
@@ -245,7 +245,7 @@ Item {
             anchors.centerIn: parent
             text: "SCHEMATIC VIEW"
             color: "#FFD43B"
-            font.family: "B612 Mono"
+            font.family: "Roboto"
             font.pixelSize: 9
         }
     }
@@ -269,14 +269,14 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: "WIND"
                 color: root.muted
-                font.family: "B612 Mono"
+                font.family: "Roboto"
                 font.pixelSize: 9
             }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: "↗  — m/s"
                 color: root.cyan
-                font.family: "B612 Mono"
+                font.family: "Roboto"
                 font.pixelSize: 12
             }
         }
@@ -317,7 +317,7 @@ Item {
                     Text {
                         text: modelData.label
                         color: root.secondary
-                        font.family: "B612 Mono"
+                        font.family: "Roboto"
                         font.pixelSize: 8
                         anchors.verticalCenter: parent.verticalCenter
                     }
@@ -334,7 +334,7 @@ Item {
         anchors.bottomMargin: 14
         text: "SCHEMATIC ROUTE • NOT FOR FLIGHT EXECUTION"
         color: root.muted
-        font.family: "B612 Mono"
+        font.family: "Roboto"
         font.pixelSize: 9
     }
 
@@ -370,7 +370,7 @@ Item {
         anchors.centerIn: parent
         text: "НЕТ АКТИВНОЙ МИССИИ"
         color: root.muted
-        font.family: "B612 Mono"
+        font.family: "Roboto"
         font.pixelSize: 12
     }
 
@@ -380,9 +380,9 @@ Item {
         y: 24
         text: "РУЧНОЕ СОЗДАНИЕ МИССИИ · M"
         color: "#64FF00"
-        font.family: "B612 Mono"
+        font.family: "Roboto"
         font.pixelSize: 12
-        font.bold: true
+        font.bold: false
     }
 
     PanelSettingsButton {
