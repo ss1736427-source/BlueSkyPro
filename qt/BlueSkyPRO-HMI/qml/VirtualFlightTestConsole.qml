@@ -70,8 +70,8 @@ Item {
 
         Column {
             spacing: 5
-            Text { text: "VIRTUAL FLIGHT / TEST ENVIRONMENT"; color: root.text; font.family: "B612"; font.pixelSize: 22; font.bold: true }
-            Text { text: "SIMULATION INPUTS / MOCK CONNECTORS / REPLAY"; color: root.muted; font.family: "B612 Mono"; font.pixelSize: 10 }
+            Text { text: "VIRTUAL FLIGHT / TEST ENVIRONMENT"; color: root.text; font.family: "Roboto"; font.pixelSize: 22; font.bold: false }
+            Text { text: "SIMULATION INPUTS / MOCK CONNECTORS / REPLAY"; color: root.muted; font.family: "Roboto"; font.pixelSize: 10 }
         }
 
         Rectangle {
@@ -79,8 +79,8 @@ Item {
             color: "#2B2115"; border.color: "#8B682F"
             Column {
                 anchors.fill: parent; anchors.margins: 10; spacing: 4
-                Text { text: root.testStubsEnabled ? "SYNTHETIC TEST DATA — NOT FOR FLIGHT OPERATIONS" : "TEST STUBS DISABLED — NO PROFILE INPUT"; color: root.amber; font.family: "B612 Mono"; font.pixelSize: 11; font.bold: true }
-                Text { text: root.testStubsEnabled ? "Weather values are illustrative averages for exercising UI and planning interfaces; NOTAM records and zones are stubs, not current aeronautical information." : "Enable test stubs in ADMIN / EXTERNAL INTEGRATIONS before selecting a fixture. No live provider is connected."; color: root.text; font.family: "B612"; font.pixelSize: 10; wrapMode: Text.Wrap; width: parent.width }
+                Text { text: root.testStubsEnabled ? "SYNTHETIC TEST DATA — NOT FOR FLIGHT OPERATIONS" : "TEST STUBS DISABLED — NO PROFILE INPUT"; color: root.amber; font.family: "Roboto"; font.pixelSize: 11; font.bold: false }
+                Text { text: root.testStubsEnabled ? "Weather values are illustrative averages for exercising UI and planning interfaces; NOTAM records and zones are stubs, not current aeronautical information." : "Enable test stubs in ADMIN / EXTERNAL INTEGRATIONS before selecting a fixture. No live provider is connected."; color: root.text; font.family: "Roboto"; font.pixelSize: 10; wrapMode: Text.Wrap; width: parent.width }
             }
         }
 
@@ -94,7 +94,7 @@ Item {
                     radius: 3
                     color: root.scenarioIndex === index ? "#10283A" : root.panel
                     border.color: root.scenarioIndex === index ? root.cyan : root.line
-                    Text { anchors.centerIn: parent; text: modelData.name; color: root.scenarioIndex === index ? root.cyan : root.text; font.family: "B612 Mono"; font.pixelSize: 9; font.bold: true }
+                    Text { anchors.centerIn: parent; text: modelData.name; color: root.scenarioIndex === index ? root.cyan : root.text; font.family: "Roboto"; font.pixelSize: 9; font.bold: false }
                     MouseArea { anchors.fill: parent; onClicked: { if (root.testStubsEnabled) { root.scenarioIndex = index; root.runRequested = false } } }
                 }
             }
@@ -121,8 +121,8 @@ Item {
                     border.color: root.line
                     Column {
                         anchors.fill: parent; anchors.margins: 12; spacing: 8
-                        Text { text: modelData.label; color: root.muted; font.family: "B612 Mono"; font.pixelSize: 9 }
-                        Text { text: modelData.value; color: root.text; font.family: "B612"; font.pixelSize: 16; font.bold: true }
+                        Text { text: modelData.label; color: root.muted; font.family: "Roboto"; font.pixelSize: 9 }
+                        Text { text: modelData.value; color: root.text; font.family: "Roboto"; font.pixelSize: 16; font.bold: false }
                     }
                 }
             }
@@ -133,8 +133,8 @@ Item {
             color: root.panel; border.color: root.line
             Column {
                 anchors.fill: parent; anchors.margins: 10; spacing: 5
-                Text { text: "DATA PROVENANCE"; color: root.cyan; font.family: "B612 Mono"; font.pixelSize: 10; font.bold: true }
-                Text { width: parent.width; text: "PROFILE " + root.scenario.profileId + " / " + root.scenario.sourceType + " / " + root.scenario.datasetVersion + " / LOCATION " + root.scenario.locationId + " / PERIOD " + root.scenario.averagingPeriod + " — " + root.scenario.profile; color: root.muted; font.family: "B612"; font.pixelSize: 10; wrapMode: Text.Wrap }
+                Text { text: "DATA PROVENANCE"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 10; font.bold: false }
+                Text { width: parent.width; text: "PROFILE " + root.scenario.profileId + " / " + root.scenario.sourceType + " / " + root.scenario.datasetVersion + " / LOCATION " + root.scenario.locationId + " / PERIOD " + root.scenario.averagingPeriod + " — " + root.scenario.profile; color: root.muted; font.family: "Roboto"; font.pixelSize: 10; wrapMode: Text.Wrap }
             }
         }
 
@@ -144,10 +144,10 @@ Item {
             color: "#0B1724"; border.color: root.assessmentResult.combinedClear ? "#8B682F" : "#8B3A3A"
             Column {
                 anchors.fill: parent; anchors.margins: 10; spacing: 4
-                Text { text: "CANONICAL CORE RESULT / " + String(root.assessmentResult.profileId || "NO PROFILE"); color: root.cyan; font.family: "B612 Mono"; font.pixelSize: 10; font.bold: true }
-                Text { width: parent.width; text: "ROUTE: " + String(root.assessmentResult.routeSource || "UNAVAILABLE") + " / NOTAM: " + String(root.assessmentResult.notamRecordCount || 0) + " / FIXTURE: " + String(root.assessmentResult.datasetVersion || "UNKNOWN") + " / RELEASE ELIGIBLE: NO"; color: root.text; font.family: "B612 Mono"; font.pixelSize: 9; wrapMode: Text.Wrap }
-                Text { width: parent.width; text: (root.assessmentResult.errors || []).join(" · ") || "Airspace/NOTAM clear only; all other operational gates remain unchecked."; color: root.assessmentResult.combinedClear ? root.amber : "#FF8C8C"; font.family: "B612"; font.pixelSize: 9; wrapMode: Text.Wrap }
-                Text { width: parent.width; text: String(root.assessmentResult.scope || "Scope unavailable") ; color: root.muted; font.family: "B612"; font.pixelSize: 9; wrapMode: Text.Wrap }
+                Text { text: "CANONICAL CORE RESULT / " + String(root.assessmentResult.profileId || "NO PROFILE"); color: root.cyan; font.family: "Roboto"; font.pixelSize: 10; font.bold: false }
+                Text { width: parent.width; text: "ROUTE: " + String(root.assessmentResult.routeSource || "UNAVAILABLE") + " / NOTAM: " + String(root.assessmentResult.notamRecordCount || 0) + " / FIXTURE: " + String(root.assessmentResult.datasetVersion || "UNKNOWN") + " / RELEASE ELIGIBLE: NO"; color: root.text; font.family: "Roboto"; font.pixelSize: 9; wrapMode: Text.Wrap }
+                Text { width: parent.width; text: (root.assessmentResult.errors || []).join(" · ") || "Airspace/NOTAM clear only; all other operational gates remain unchecked."; color: root.assessmentResult.combinedClear ? root.amber : "#FF8C8C"; font.family: "Roboto"; font.pixelSize: 9; wrapMode: Text.Wrap }
+                Text { width: parent.width; text: String(root.assessmentResult.scope || "Scope unavailable") ; color: root.muted; font.family: "Roboto"; font.pixelSize: 9; wrapMode: Text.Wrap }
             }
         }
 
@@ -156,7 +156,7 @@ Item {
             Rectangle {
                 width: 190; height: 42; radius: 3
                 color: "#10283A"; border.color: root.cyan
-                Text { anchors.centerIn: parent; text: !root.testStubsEnabled ? "TEST STUBS OFF" : (root.runRequested ? "ASSESSMENT COMPLETE" : "RUN CORE ASSESSMENT"); color: root.cyan; font.family: "B612 Mono"; font.pixelSize: 10; font.bold: true }
+                Text { anchors.centerIn: parent; text: !root.testStubsEnabled ? "TEST STUBS OFF" : (root.runRequested ? "ASSESSMENT COMPLETE" : "RUN CORE ASSESSMENT"); color: root.cyan; font.family: "Roboto"; font.pixelSize: 10; font.bold: false }
                 MouseArea { anchors.fill: parent; onClicked: { if (root.testStubsEnabled) { root.assessmentResult = root.manualCompositionComplete && root.manualTemplateIds.length > 0 && ((JSON.parse(root.manualGeometryJson).objects || []).length > 0) ? virtualFlightAssessmentBridge.assessManualGeometry(root.manualGeometryJson, root.manualTemplateIds, root.manualMissionId, root.manualMissionVersion, root.manualCompositionComplete, root.scenarioIndex) : virtualFlightAssessmentBridge.assessSyntheticFixture(root.scenarioIndex); root.runRequested = true } } }
             }
             Text {
@@ -168,7 +168,7 @@ Item {
                          : root.manualCompositionComplete && root.manualTemplateIds.length > 0 && ((JSON.parse(root.manualGeometryJson).objects || []).length > 0)
                          ? "Run the canonical planning-core assessment against the current manual geometry and synthetic airspace/NOTAM fixtures. Flight release remains blocked."
                          : "Run the canonical planning-core assessment against a fixed synthetic route and synthetic NOTAM snapshot. This does not use the operator map route or authorize a flight.")
-                color: root.muted; font.family: "B612"; font.pixelSize: 10; wrapMode: Text.Wrap; verticalAlignment: Text.AlignVCenter
+                color: root.muted; font.family: "Roboto"; font.pixelSize: 10; wrapMode: Text.Wrap; verticalAlignment: Text.AlignVCenter
             }
         }
     }
