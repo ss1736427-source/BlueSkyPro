@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QVariantMap>
+#include <QVariantList>
 
 class MissionTemplateResolver final : public QObject
 {
@@ -10,6 +11,7 @@ class MissionTemplateResolver final : public QObject
 public:
     explicit MissionTemplateResolver(QObject *parent = nullptr);
 
-    // Explainable lexical baseline only; this does not validate mission safety or feasibility.
+    // Recommendations only; never validates flight safety or feasibility.
     Q_INVOKABLE QVariantMap resolve(const QString &taskText) const;
+    Q_INVOKABLE bool recordFeedback(const QString &taskText, const QVariantList &suggested, const QVariantList &confirmed) const;
 };
