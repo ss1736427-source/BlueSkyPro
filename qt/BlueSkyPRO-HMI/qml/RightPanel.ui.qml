@@ -450,6 +450,11 @@ Item {
     property bool notamPilotAttentionRequired: false
     readonly property bool geometryActionPending: (geometryUi.templates || []).length > 0 && geometryUi.complete !== true
     readonly property int checklistActionCount: visibleChecklistItems().length + Number(geometryUi.pendingActions || 0)
+    readonly property bool checklistComplete: checklistActionCount === 0 && !geometryActionPending
+    onChecklistCompleteChanged: {
+        if (checklistComplete && selectedOperationalTool === "CHECKLIST")
+            selectedOperationalTool = ""
+    }
     readonly property bool mapAlertsEnabled:
         panelSettingsPopup.enabledTools.indexOf("Map Alerts") >= 0
     property var systemMessages: [
@@ -575,7 +580,7 @@ Item {
         x: 16
         y: root.selectedOperationalTool === "CHECKLIST" ? 0 : (root.draggingPanel === "Checklist" ? root.dragVisualY : root.panelPositionY("Checklist"))
         width: parent.width - 32
-        height: root.selectedOperationalTool === "CHECKLIST" ? Math.max(34, atcWorkArea.y - 8) : Math.min(48 + checklistList.implicitHeight, Math.max(90, parent.height * 0.34))
+        height: root.checklistComplete ? 34 : (root.selectedOperationalTool === "CHECKLIST" ? Math.max(34, atcWorkArea.y - 8) : Math.min(48 + checklistList.implicitHeight, Math.max(90, parent.height * 0.34)))
         clip: root.selectedOperationalTool !== ""
         radius: 8
         color: "transparent"
@@ -610,8 +615,8 @@ Item {
             anchors.right: checklistCounts.left
             anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
-            text: "CHECKLIST"
-            color: root.text
+            text: root.checklistComplete ? "CHECKLIST OK" : "CHECKLIST"
+            color: root.checklistComplete ? root.green : root.text
             font.family: "Roboto"
             font.pixelSize: 13
             font.bold: false
@@ -630,7 +635,7 @@ Item {
             }
             onCanceled: root.cancelPanelDrag("Checklist")
             onClicked: {
-                if (root.selectedOperationalTool === "CHECKLIST") {
+                if (root.checklistComplete || root.selectedOperationalTool === "CHECKLIST") {
                     root.selectedOperationalTool = ""
                 } else {
                     root.selectedOperationalTool = "CHECKLIST"
@@ -640,6 +645,7 @@ Item {
 
         Row {
             id: checklistCounts
+            visible: !root.checklistComplete && root.checklistActionCount > 0
             anchors.right: parent.right
             anchors.rightMargin: 10
             anchors.verticalCenter: parent.verticalCenter
@@ -673,7 +679,7 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         flickableDirection: Flickable.VerticalFlick
-        visible: checklistCard.visible && (root.selectedOperationalTool === "" || root.selectedOperationalTool === "CHECKLIST")
+        visible: checklistCard.visible && !root.checklistComplete && (root.selectedOperationalTool === "" || root.selectedOperationalTool === "CHECKLIST")
 
         Column {
             id: checklistList
