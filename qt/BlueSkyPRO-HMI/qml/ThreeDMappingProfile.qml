@@ -107,9 +107,9 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "3D-КАРТОГРАФИЯ"
                     color: root.cyan
-                    font.family: "B612"
+                    font.family: "Roboto"
                     font.pixelSize: 15
-                    font.bold: true
+                    font.bold: false
                 }
 
                 Text {
@@ -118,7 +118,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.missionId
                     color: root.muted
-                    font.family: "B612 Mono"
+                    font.family: "Roboto"
                     font.pixelSize: 11
                 }
 
@@ -128,7 +128,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "INPUT → PLAN → VERIFY"
                     color: root.muted
-                    font.family: "B612"
+                    font.family: "Roboto"
                     font.pixelSize: 10
                 }
             }
@@ -160,9 +160,9 @@ Item {
                             Text {
                                 text: "ОПЕРАТОР"
                                 color: root.cyan
-                                font.family: "B612"
+                                font.family: "Roboto"
                                 font.pixelSize: 11
-                                font.bold: true
+                                font.bold: false
                             }
 
                             Repeater {
@@ -197,9 +197,9 @@ Item {
                                         width: parent.width * 0.46
                                         text: modelData[0]
                                         color: root.muted
-                                        font.family: "B612"
+                                        font.family: "Roboto"
                                         font.pixelSize: 9
-                                        font.bold: true
+                                        font.bold: false
                                         elide: Text.ElideRight
                                     }
 
@@ -212,7 +212,7 @@ Item {
                                         text: root.fieldValue(modelData[1])
                                         color: root.textColor
                                         placeholderText: "AUTO"
-                                        font.family: "B612"
+                                        font.family: "Roboto"
                                         font.pixelSize: 11
                                         background: Rectangle { color: "transparent" }
                                         onEditingFinished: {
@@ -249,9 +249,9 @@ Item {
                         Text {
                             text: "BLUE SKY — РАСЧЁТ"
                             color: root.cyan
-                            font.family: "B612"
+                            font.family: "Roboto"
                             font.pixelSize: 11
-                            font.bold: true
+                            font.bold: false
                         }
 
                         Repeater {
@@ -281,9 +281,9 @@ Item {
                                     width: parent.width * 0.62
                                     text: modelData[0]
                                     color: root.muted
-                                    font.family: "B612"
+                                    font.family: "Roboto"
                                     font.pixelSize: 9
-                                    font.bold: true
+                                    font.bold: false
                                     elide: Text.ElideRight
                                 }
                                 Text {
@@ -292,9 +292,9 @@ Item {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: root.derivedValue(modelData[1])
                                     color: root.textColor
-                                    font.family: "B612 Mono"
+                                    font.family: "Roboto"
                                     font.pixelSize: 11
-                                    font.bold: true
+                                    font.bold: false
                                 }
                             }
                         }
@@ -308,16 +308,16 @@ Item {
                         Text {
                             text: "VALIDATION"
                             color: root.cyan
-                            font.family: "B612"
+                            font.family: "Roboto"
                             font.pixelSize: 11
-                            font.bold: true
+                            font.bold: false
                         }
 
                         Text {
                             width: parent.width
                             text: "AREA · UAV/PAYLOAD · ACQUISITION GEOMETRY ·\nCONSTRAINTS · COVERAGE · ENERGY · DATA QUALITY"
                             color: root.muted
-                            font.family: "B612"
+                            font.family: "Roboto"
                             font.pixelSize: 10
                             lineHeight: 1.2
                         }
@@ -334,9 +334,9 @@ Item {
                                 anchors.fill: parent
                                 text: root.planningStatusText()
                                 color: root.green
-                                font.family: "B612"
+                                font.family: "Roboto"
                                 font.pixelSize: 10
-                                font.bold: true
+                                font.bold: false
                                 horizontalAlignment: Text.AlignHCenter
                                 verticalAlignment: Text.AlignVCenter
                             }
@@ -361,7 +361,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         text: "Ручные изменения → новый расчёт → повторная проверка"
                         color: root.warning
-                        font.family: "B612"
+                        font.family: "Roboto"
                         font.pixelSize: 10
                     }
                 }
@@ -377,9 +377,9 @@ Item {
                         anchors.fill: parent
                         text: "ЗАКРЫТЬ"
                         color: root.textColor
-                        font.family: "B612"
+                        font.family: "Roboto"
                         font.pixelSize: 10
-                        font.bold: true
+                        font.bold: false
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -395,9 +395,9 @@ Item {
                         anchors.fill: parent
                         text: "ПРИМЕНИТЬ"
                         color: "#041018"
-                        font.family: "B612"
+                        font.family: "Roboto"
                         font.pixelSize: 10
-                        font.bold: true
+                        font.bold: false
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                     }
