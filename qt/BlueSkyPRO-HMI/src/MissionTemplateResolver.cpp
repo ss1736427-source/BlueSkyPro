@@ -2,6 +2,15 @@
 
 #include <QRegularExpression>
 #include <QVariantList>
+#include <QStandardPaths>
+#include <QDir>
+#include <QFile>
+#include <QLockFile>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonArray>
+#include <QDateTime>
+#include <QSet>
 
 namespace {
 struct Rule {
@@ -54,6 +63,55 @@ bool hasPositiveMatch(const QString &text, const QRegularExpression &expression)
 }
 }
 
+namespace {
+QString feedbackPath()
+{
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    if (dir.isEmpty() || !QDir().mkpath(dir)) return {};
+    return QDir(dir).filePath(QStringLiteral("mission-intent-feedback-v1.jsonl"));
+}
+QString normalizeIntent(const QString &text)
+{
+    return text.toCaseFolded().replace(QChar(0x0451), QChar(0x0435)).simplified();
+}
+QJsonArray canonicalIds(const QVariantList &ids)
+{
+    QJsonArray out;
+    for (const Rule &rule : rules) {
+        const QString id = QString::fromLatin1(rule.id);
+        for (const QVariant &v : ids) {
+            if (v.toString() == id) { out.append(id); break; }
+        }
+    }
+    return out;
+}
+}
+
+bool MissionTemplateResolver::recordFeedback(const QString &taskText, const QVariantList &suggested, const QVariantList &confirmed) const
+{
+    const QString normalized = normalizeIntent(taskText);
+    const auto accepted = canonicalIds(confirmed);
+    if (normalized.isEmpty() || normalized.size() > 8192 || accepted.isEmpty()) return false;
+    const QString path = feedbackPath();
+    if (path.isEmpty()) return false;
+    QLockFile lock(path + QStringLiteral(".lock"));
+    if (!lock.tryLock(0)) return false;
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Append)) return false;
+    const QJsonObject entry{
+        {QStringLiteral("schema"), 1},
+        {QStringLiteral("utc"), QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs)},
+        {QStringLiteral("task"), taskText},
+        {QStringLiteral("normalized"), normalized},
+        {QStringLiteral("suggested"), canonicalIds(suggested)},
+        {QStringLiteral("confirmed"), accepted},
+        {QStringLiteral("status"), QStringLiteral("CANDIDATE")},
+        {QStringLiteral("source"), QStringLiteral("OPERATOR_CONFIRMATION")}
+    };
+    const QByteArray line = QJsonDocument(entry).toJson(QJsonDocument::Compact) + '\n';
+    return file.write(line) == line.size() && file.flush();
+}
+
 MissionTemplateResolver::MissionTemplateResolver(QObject *parent)
     : QObject(parent)
 {
@@ -61,7 +119,7 @@ MissionTemplateResolver::MissionTemplateResolver(QObject *parent)
 
 QVariantMap MissionTemplateResolver::resolve(const QString &taskText) const
 {
-    const QString normalized = taskText.toCaseFolded().replace(QChar(0x0451), QChar(0x0435)).simplified();
+    const QString normalized = normalizeIntent(taskText);
     QVariantList recommendations;
 
     if (!normalized.isEmpty()) {
