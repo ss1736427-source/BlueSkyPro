@@ -1512,7 +1512,7 @@ Item {
                             radius: 3
                             color: index === root.selectedUavIndex ? "#102B3A" : "#091725"
                             border.color: index === root.selectedUavIndex ? root.cyan : root.line
-                            border.width: index === root.selectedUavIndex ? 1.5 : 1
+                            border.width: 1
 
                             Text {
                                 id: tabLabel
@@ -1602,7 +1602,7 @@ Item {
                     radius: 3
                     color: "transparent"
                     border.color: root.cyan
-                    border.width: 1.5
+                    border.width: 1
 
                     Text {
                         anchors.fill: parent
@@ -2635,7 +2635,7 @@ Item {
                                             radius: width / 2
                                             color: "#155BFF"
                                             border.color: "#B8D4FF"
-                                            border.width: 1.5
+                                            border.width: 1
                                         }
                                     }
                                 }
