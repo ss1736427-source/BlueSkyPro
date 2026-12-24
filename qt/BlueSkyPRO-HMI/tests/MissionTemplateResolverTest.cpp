@@ -57,6 +57,26 @@ int main(int argc, char **argv)
                     "lexical recommendation must never release a flight");
     }
 
+    const struct { const char *text; const char *id; } intentCases[] = {
+        {"Получить ортофотоплан участка", "MT-01"},
+        {"Построить облако точек здания", "MT-02"},
+        {"Проверить фасад на наличие трещин", "MT-03"},
+        {"Отследить ход возведения здания", "MT-04"},
+        {"Контролировать ограждение объекта", "MT-05"},
+        {"Найти потерявшегося туриста", "MT-06"},
+        {"Выявить очаг возгорания", "MT-07"},
+        {"Подсчет животных", "MT-08"},
+        {"Оценить состояние всходов", "MT-09"},
+        {"Перевезти лекарства", "MT-10"},
+        {"Обеспечить радиосвязь", "MT-11"},
+        {"Снять рекламный ролик", "MT-12"},
+        {"Отследить неизвестный дрон", "MT-13"}
+    };
+    for (const auto &testCase : intentCases) {
+        const auto result = resolver.resolve(QString::fromUtf8(testCase.text));
+        ok &= check(containsTemplate(result, QString::fromLatin1(testCase.id)) && result.value(QStringLiteral("recommendations")).toList().size() == 1 && !result.value(QStringLiteral("needsClarification")).toBool(), testCase.text);
+    }
+
     const QVariantMap buildingInspection = resolver.resolve(QString::fromUtf8("необходим осмотр здания на предмет дефектов и проведение его обследования"));
     ok &= check(containsTemplate(buildingInspection, QStringLiteral("MT-03")) && !buildingInspection.value(QStringLiteral("needsClarification")).toBool() && buildingInspection.value(QStringLiteral("recommendations")).toList().size() == 1, "building defect inspection must resolve uniquely to MT-03");
 
