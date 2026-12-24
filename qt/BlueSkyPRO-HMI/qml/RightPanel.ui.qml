@@ -448,7 +448,8 @@ Item {
     signal windProfileRequested()
     onSelectedOperationalToolChanged: operationalDetails.contentY = 0
     property bool notamPilotAttentionRequired: false
-    readonly property int checklistActionCount: pilotActions.length
+    readonly property bool geometryActionPending: (geometryUi.templates || []).length > 0 && geometryUi.complete !== true
+    readonly property int checklistActionCount: pilotActions.length + (geometryActionPending ? 1 : 0)
     readonly property bool mapAlertsEnabled:
         panelSettingsPopup.enabledTools.indexOf("Map Alerts") >= 0
     property var systemMessages: [
@@ -574,7 +575,7 @@ Item {
         x: 16
         y: root.selectedOperationalTool === "CHECKLIST" ? 0 : (root.draggingPanel === "Checklist" ? root.dragVisualY : root.panelPositionY("Checklist"))
         width: parent.width - 32
-        height: root.selectedOperationalTool === "CHECKLIST" ? Math.max(34, atcWorkArea.y - 8) : Math.min(42 + root.visibleChecklistItems().length * 18 + ((root.geometryUi.templates || []).length ? 110 : 0), Math.max(90, parent.height * 0.34))
+        height: root.selectedOperationalTool === "CHECKLIST" ? Math.max(34, atcWorkArea.y - 8) : Math.min(48 + checklistList.implicitHeight, Math.max(90, parent.height * 0.34))
         clip: root.selectedOperationalTool !== ""
         radius: 8
         color: "transparent"
@@ -646,14 +647,14 @@ Item {
 
             Text {
                 text: String(root.checklistActionCount)
-                color: root.checklistActionCount > 0 ? root.amber : root.green
+                color: root.checklistActionCount > 0 ? root.amber : (root.readinessStatus === "READY" ? root.green : root.secondary)
                 font.family: "B612"
                 font.pixelSize: 13
                 font.bold: true
             }
             Text {
                 text: "ACTIONS"
-                color: "#FF00D4"
+                color: root.checklistActionCount > 0 ? root.amber : (root.readinessStatus === "READY" ? root.green : root.secondary)
                 font.family: "B612"
                 font.pixelSize: 13
                 font.bold: true
@@ -682,7 +683,7 @@ Item {
                 width: checklistList.width
                 visible: (root.geometryUi.templates || []).length > 0
                 spacing: 4
-                Text { width: parent.width; text: root.geometryUi.status || ""; color: root.cyan; font.pixelSize: 11; wrapMode: Text.WordWrap }
+                Text { width: parent.width; text: root.geometryUi.status || ""; color: root.geometryUi.complete === true ? root.green : root.amber; font.pixelSize: 11; wrapMode: Text.WordWrap }
                 Repeater {
                     model: [{key:"origin",label:"SET TAKEOFF ORIGIN"},{key:"start",label:"START OBJECT"},{key:"finish",label:"FINISH OBJECT"},{key:"clear",label:"CLEAR"}]
                     delegate: Rectangle {
@@ -713,7 +714,7 @@ Item {
                 }
             }
             Text {
-                visible: root.pilotActions.length === 0
+                visible: root.checklistActionCount === 0
                 width: checklistList.width
                 height: 30
                 text: root.readinessStatus === "BLOCKED"
