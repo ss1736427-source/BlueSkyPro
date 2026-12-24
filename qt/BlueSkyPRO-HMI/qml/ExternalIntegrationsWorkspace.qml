@@ -214,7 +214,7 @@ Item {
                          : root.selectedKind === "notam" ? "Подключение NOTAM / AIP" : "Внешние интеграции"
                     color: root.fg
                     font.pixelSize: 28
-                    font.bold: true
+                    font.bold: false
                     wrapMode: Text.Wrap
                 }
                 Rectangle {
@@ -226,7 +226,7 @@ Item {
                     height: 42
                     radius: 6
                     color: root.cyan
-                    Text { anchors.centerIn: parent; text: "+  Добавить источник"; color: "#07111B"; font.pixelSize: 12; font.bold: true }
+                    Text { anchors.centerIn: parent; text: "+  Добавить источник"; color: "#07111B"; font.pixelSize: 12; font.bold: false }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.chooseSource("notam") }
                 }
             }
@@ -250,7 +250,7 @@ Item {
                     Column {
                         id: windInfo
                         x: 18; y: 18; width: parent.width - 36; spacing: 12
-                        Text { text: "NOAA GFS  ·  ВЕТЕР ПО МАРШРУТУ"; color: root.cyan; font.bold: true; font.pixelSize: 12 }
+                        Text { text: "NOAA GFS  ·  ВЕТЕР ПО МАРШРУТУ"; color: root.cyan; font.bold: false; font.pixelSize: 12 }
                         Text {
                             width: parent.width; wrapMode: Text.Wrap; color: root.fg; font.pixelSize: 12
                             text: "NCEP NOMADS  /  GRIB2  /  сетка 0,25°\nВысоты над землёй 10, 20, 30, 40, 50, 80 и 100 м."
@@ -262,7 +262,7 @@ Item {
                         Rectangle {
                             width: parent.width; height: 34; radius: 4; color: "#113449"; border.color: root.cyan
                             opacity: root.windProbe ? 1 : 0.5
-                            Text { anchors.centerIn: parent; text: root.checkingWind ? "Отменить проверку" : "Проверить каталог NOAA"; color: root.cyan; font.bold: true; font.pixelSize: 12 }
+                            Text { anchors.centerIn: parent; text: root.checkingWind ? "Отменить проверку" : "Проверить каталог NOAA"; color: root.cyan; font.bold: false; font.pixelSize: 12 }
                             MouseArea {
                                 anchors.fill: parent; enabled: !!root.windProbe; cursorShape: Qt.PointingHandCursor
                                 onClicked: root.checkingWind ? root.windProbe.cancel() : root.checkWindSource()
@@ -307,12 +307,12 @@ Item {
                         Repeater { model: ["Адрес","Ключ","Проверка"]
                             delegate: Row { required property string modelData; required property int index; spacing: 6
                                 Rectangle { width: 22; height: 22; radius: 11; color: root.wizardStep >= index ? root.cyan : "#26394B"
-                                    Text { anchors.centerIn: parent; text: String(index + 1); color: root.wizardStep >= index ? "#07111B" : root.muted; font.pixelSize: 10; font.bold: true } }
+                                    Text { anchors.centerIn: parent; text: String(index + 1); color: root.wizardStep >= index ? "#07111B" : root.muted; font.pixelSize: 10; font.bold: false } }
                                 Text { anchors.verticalCenter: parent.verticalCenter; text: modelData; color: root.wizardStep === index ? root.fg : root.muted; font.pixelSize: 11 }
                             }
                         }
                     }
-                    Text { text: root.wizardStep === 0 ? "Шаг 1. Укажите адрес источника" : root.wizardStep === 1 ? "Шаг 2. Ключ доступа" : "Шаг 3. Проверка источника"; color: root.fg; font.pixelSize: 18; font.bold: true }
+                    Text { text: root.wizardStep === 0 ? "Шаг 1. Укажите адрес источника" : root.wizardStep === 1 ? "Шаг 2. Ключ доступа" : "Шаг 3. Проверка источника"; color: root.fg; font.pixelSize: 18; font.bold: false }
                     Text {
                         width: parent.width; wrapMode: Text.Wrap; color: root.muted; font.pixelSize: 12
                         text: root.wizardStep === 0 ? "Укажите базовый URL выбранного источника. Для FAA NMS используйте выданный адрес STAGING или FIT." : root.wizardStep === 1 ? (root.faaNmsMode ? (root.faaCredentialsSaved ? "Client ID и Client Secret уже сохранены в Windows Credential Manager. Оставьте оба поля пустыми, чтобы использовать сохранённые данные; введите оба значения только для замены." : "FAA NMS использует OAuth: введите Client ID и Client Secret. После сохранения они останутся в защищённом хранилище Windows и не потребуют повторного ввода.") : "Для NOTAC введите API-ключ/токен. Он сохраняется в системном защищённом хранилище.") : (root.faaNmsMode ? "Проверяется OAuth-аутентификация FAA NMS и доступность ping. Успешный ping ещё не означает, что NOTAM загружены." : "Тест проверяет ответ NOTAC REST API по ожидаемой JSON-схеме; он не подтверждает покрытие воздушного пространства РФ.")
@@ -383,11 +383,11 @@ Item {
                             MouseArea { anchors.fill: parent; onClicked: { root.wizardStep -= 1; root.wizardState = "idle"; root.wizardMessage = "" } }
                         }
                         Rectangle { visible: root.wizardStep === 0; width: 170; height: 38; radius: 5; color: root.cyan
-                            Text { anchors.centerIn: parent; text: "Принять адрес  →"; color: "#07111B"; font.pixelSize: 12; font.bold: true }
+                            Text { anchors.centerIn: parent; text: "Принять адрес  →"; color: "#07111B"; font.pixelSize: 12; font.bold: false }
                             MouseArea { anchors.fill: parent; onClicked: root.validateEndpoint() }
                         }
                         Rectangle { visible: root.wizardStep === 1; width: 190; height: 38; radius: 5; color: root.cyan
-                            Text { anchors.centerIn: parent; text: "Сохранить и проверить  →"; color: "#07111B"; font.pixelSize: 12; font.bold: true }
+                            Text { anchors.centerIn: parent; text: "Сохранить и проверить  →"; color: "#07111B"; font.pixelSize: 12; font.bold: false }
                             MouseArea { anchors.fill: parent; onClicked: root.runNotamTest() }
                         }
                         Rectangle { visible: root.wizardStep === 2; width: 130; height: 38; radius: 5; color: "#223442"
@@ -395,7 +395,7 @@ Item {
                             MouseArea { anchors.fill: parent; onClicked: root.runNotamTest() }
                         }
                         Rectangle { visible: root.wizardStep === 2; width: 100; height: 38; radius: 5; color: root.cyan
-                            Text { anchors.centerIn: parent; text: "Готово"; color: "#07111B"; font.pixelSize: 12; font.bold: true }
+                            Text { anchors.centerIn: parent; text: "Готово"; color: "#07111B"; font.pixelSize: 12; font.bold: false }
                             MouseArea { anchors.fill: parent; onClicked: { root.selectedKind = ""; root.wizardStep = 0; root.wizardMessage = ""; root.wizardState = "idle" } }
                         }
                     }
@@ -455,7 +455,7 @@ Item {
                                     text: modelData.title
                                     color: root.fg
                                     font.pixelSize: 15
-                                    font.bold: true
+                                    font.bold: false
                                     width: parent.width
                                     wrapMode: Text.Wrap
                                 }
@@ -478,7 +478,7 @@ Item {
                 visible: root.selectedKind === ""
                 width: parent.width; height: note.implicitHeight + 28; radius: 7; color: "#101D28"; border.color: root.line
                 Column { id: note; anchors.fill: parent; anchors.margins: 14; spacing: 7
-                    Text { text: "ВАЖНО"; color: root.cyan; font.pixelSize: 10; font.bold: true }
+                    Text { text: "ВАЖНО"; color: root.cyan; font.pixelSize: 10; font.bold: false }
                     Text { width: parent.width; wrapMode: Text.Wrap
                         text: "Статус соединения не равен готовности данных к планированию. Российский NOTAM-источник пока не подключён. NOAA GFS используется для расчёта ветра. Open-Meteo даёт справочный прогноз в точке. Авиационные METAR, SPECI и TAF ещё не подключены."
                         color: root.muted; font.pixelSize: 11
