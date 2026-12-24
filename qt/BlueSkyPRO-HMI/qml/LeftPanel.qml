@@ -116,16 +116,16 @@ Item {
         ListElement { title: "Картографирование территории"; shortTitle: "Картографирование"; subtitle: ""; accent: "#BFBFBF" }
         ListElement { title: "3D-картография и реконструкция"; shortTitle: "3D-картография"; subtitle: ""; accent: "#32FFFF" }
         ListElement { title: "Инспекция объектов и инфраструктуры"; shortTitle: "Инспекция объектов"; subtitle: ""; accent: "#BFBFBF" }
-        ListElement { title: "Мониторинг строительства"; shortTitle: "Мониторинг строительства"; subtitle: ""; accent: "#BFBFBF" }
-        ListElement { title: "Мониторинг территории и периметра"; shortTitle: "Контроль территории и периметра"; subtitle: ""; accent: "#BFBFBF" }
+        ListElement { title: "Мониторинг строительства"; shortTitle: "Мониторинг стройки"; subtitle: ""; accent: "#BFBFBF" }
+        ListElement { title: "Мониторинг территории и периметра"; shortTitle: "Мониторинг территории"; subtitle: ""; accent: "#BFBFBF" }
         ListElement { title: "Поиск и спасение"; shortTitle: "Поиск и спасение"; subtitle: ""; accent: "#BFBFBF" }
         ListElement { title: "Пожарный мониторинг и ЧС"; shortTitle: "Пожары и ЧС"; subtitle: ""; accent: "#BFBFBF" }
-        ListElement { title: "Экологический и природный мониторинг"; shortTitle: "Экологический мониторинг"; subtitle: ""; accent: "#BFBFBF" }
+        ListElement { title: "Экологический и природный мониторинг"; shortTitle: "Экомониторинг"; subtitle: ""; accent: "#BFBFBF" }
         ListElement { title: "Сельское хозяйство"; shortTitle: "Сельское хозяйство"; subtitle: ""; accent: "#BFBFBF" }
         ListElement { title: "Доставка грузов"; shortTitle: "Доставка грузов"; subtitle: ""; accent: "#BFBFBF" }
         ListElement { title: "Ретрансляция связи"; shortTitle: "Ретрансляция связи"; subtitle: ""; accent: "#BFBFBF" }
         ListElement { title: "Аэрофотосъёмка и медиапроизводство"; shortTitle: "Аэросъёмка и медиа"; subtitle: ""; accent: "#BFBFBF" }
-        ListElement { title: "Обнаружение и наблюдение за БПЛА (C-UAS)"; shortTitle: "Обнаружение БПЛА (C-UAS)"; subtitle: ""; accent: "#BFBFBF" }
+        ListElement { title: "Обнаружение и наблюдение за БПЛА (C-UAS)"; shortTitle: "Обнаружение БПЛА"; subtitle: ""; accent: "#BFBFBF" }
     }
     Rectangle {
         anchors.fill: parent
@@ -459,7 +459,7 @@ Item {
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                         text: fullTitleMetrics.width <= width ? title : shortTitle
-                        wrapMode: Text.WordWrap
+                        wrapMode: Text.NoWrap
                         color: root.text
                         font.family: "Roboto"
                         font.pixelSize: 15
