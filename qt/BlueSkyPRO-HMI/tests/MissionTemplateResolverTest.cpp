@@ -57,6 +57,9 @@ int main(int argc, char **argv)
                     "lexical recommendation must never release a flight");
     }
 
+    const QVariantMap buildingInspection = resolver.resolve(QString::fromUtf8("необходим осмотр здания на предмет дефектов и проведение его обследования"));
+    ok &= check(containsTemplate(buildingInspection, QStringLiteral("MT-03")) && !buildingInspection.value(QStringLiteral("needsClarification")).toBool() && buildingInspection.value(QStringLiteral("recommendations")).toList().size() == 1, "building defect inspection must resolve uniquely to MT-03");
+
     const QVariantMap empty = resolver.resolve(QString());
     ok &= check(empty.value(QStringLiteral("recommendations")).toList().isEmpty(),
                 "empty input must not recommend a template");
