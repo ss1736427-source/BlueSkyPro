@@ -5,17 +5,17 @@ Item {
 
     TextMetrics {
         id: widestTemplateText
-        font.family: "Noto Sans"
+        font.family: "Roboto"
         font.pixelSize: 12
-        font.bold: true
+        font.bold: false
         text: "Обнаружение и наблюдение за БПЛА (C-UAS)"
     }
 
     TextMetrics {
         id: headerTitleText
-        font.family: "Noto Sans"
+        font.family: "Roboto"
         font.pixelSize: 13
-        font.bold: true
+        font.bold: false
         text: "Миссии • TEST"
     }
 
@@ -193,9 +193,9 @@ Item {
             width: 90
             text: "Миссии"
             color: root.cyan
-            font.family: "B612"
+            font.family: "Roboto"
             font.pixelSize: 13
-            font.bold: true
+            font.bold: false
 
             MouseArea {
                 anchors.fill: parent
@@ -227,12 +227,12 @@ Item {
                     verticalAlignment: Text.AlignVCenter
                     text: "return to auto"
                     color: root.cyan
-                    font.family: "B612"
+                    font.family: "Roboto"
                     font.pixelSize: 10
                     fontSizeMode: Text.Fit
                     minimumPixelSize: 8
                     wrapMode: Text.NoWrap
-                    font.bold: true
+                    font.bold: false
                 }
 
                 MouseArea {
@@ -246,7 +246,7 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 text: "≡"
                 color: root.panelConfigOpen ? root.text : root.cyan
-                font.family: "B612 Mono"
+                font.family: "Roboto"
                 font.pixelSize: 16
 
                 MouseArea {
@@ -283,9 +283,9 @@ Item {
             minimumPixelSize: 8
             wrapMode: Text.NoWrap
             color: root.missionIdStatusColor
-            font.family: "B612 Mono"
+            font.family: "Roboto"
             font.pixelSize: 11
-            font.bold: true
+            font.bold: false
 
         }
 
@@ -305,7 +305,7 @@ Item {
             elide: Text.ElideRight
             text: root.missionSummary
             color: root.secondary
-            font.family: "Noto Sans"
+            font.family: "Roboto"
             font.pixelSize: 10
         }
 
@@ -328,9 +328,9 @@ Item {
             y: 10
             text: "ИНСТРУМЕНТЫ ПАНЕЛИ"
             color: root.secondary
-            font.family: "Noto Sans"
+            font.family: "Roboto"
             font.pixelSize: 10
-            font.bold: true
+            font.bold: false
         }
 
         Column {
@@ -357,7 +357,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         text: modelData.label
                         color: modelData.enabled ? root.text : root.secondary
-                        font.family: "B612"
+                        font.family: "Roboto"
                         font.pixelSize: 12
                         elide: Text.ElideRight
                     }
@@ -453,9 +453,9 @@ Item {
                         verticalAlignment: Text.AlignVCenter
                         text: title
                         color: root.text
-                        font.family: "B612"
+                        font.family: "Roboto"
                         font.pixelSize: 12
-                        font.bold: true
+                        font.bold: false
                     }
                     MouseArea {
                         anchors.fill: parent
@@ -493,9 +493,9 @@ Item {
             anchors.fill: parent
             text: String.fromCharCode(1055, 1056, 1054, 1060, 1048, 1051, 1068, 32, 1052, 1048, 1057, 1057, 1048, 1048)
             color: root.text
-            font.family: 'B612'
+            font.family: "Roboto"
             font.pixelSize: 12
-            font.bold: true
+            font.bold: false
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
         }
@@ -521,9 +521,9 @@ Item {
             anchors.fill: parent
             text: "СОЗДАТЬ МИССИЮ"
             color: root.automaticMissionAccent
-            font.family: "B612"
+            font.family: "Roboto"
             font.pixelSize: 12
-            font.bold: true
+            font.bold: false
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
         }
