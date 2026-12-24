@@ -318,8 +318,8 @@ Item {
             Column {
                 width: parent.width
                 spacing: 5
-                Text { text: "EXTERNAL INTEGRATIONS"; color: root.text; font.family: "B612"; font.pixelSize: 22; font.bold: true }
-                Text { text: "ADMINISTRATOR / LIVE SOURCE CONNECTIONS"; color: root.muted; font.family: "B612 Mono"; font.pixelSize: 10 }
+                Text { text: "EXTERNAL INTEGRATIONS"; color: root.text; font.family: "Roboto"; font.pixelSize: 22; font.bold: false }
+                Text { text: "ADMINISTRATOR / LIVE SOURCE CONNECTIONS"; color: root.muted; font.family: "Roboto"; font.pixelSize: 10 }
             }
 
             Rectangle {
@@ -332,14 +332,14 @@ Item {
                     anchors.fill: parent
                     anchors.margins: 12
                     spacing: 8
-                    Text { text: "TEST LOCATION / WGS84"; color: root.cyan; font.family: "B612 Mono"; font.pixelSize: 10; font.bold: true }
+                    Text { text: "TEST LOCATION / WGS84"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 10; font.bold: false }
                     Row {
                         width: parent.width
                         spacing: 12
                         Column {
                             width: (parent.width - 12) / 2
                             spacing: 4
-                            Text { text: "LATITUDE"; color: root.muted; font.family: "B612 Mono"; font.pixelSize: 9 }
+                            Text { text: "LATITUDE"; color: root.muted; font.family: "Roboto"; font.pixelSize: 9 }
                             TextField {
                                 width: parent.width
                                 height: 34
@@ -353,7 +353,7 @@ Item {
                         Column {
                             width: (parent.width - 12) / 2
                             spacing: 4
-                            Text { text: "LONGITUDE"; color: root.muted; font.family: "B612 Mono"; font.pixelSize: 9 }
+                            Text { text: "LONGITUDE"; color: root.muted; font.family: "Roboto"; font.pixelSize: 9 }
                             TextField {
                                 width: parent.width
                                 height: 34
@@ -365,7 +365,7 @@ Item {
                             }
                         }
                     }
-                    Text { text: "For this initial test, enter a location manually. Route-based sampling is not connected yet."; color: root.muted; font.family: "B612"; font.pixelSize: 9; wrapMode: Text.Wrap }
+                    Text { text: "For this initial test, enter a location manually. Route-based sampling is not connected yet."; color: root.muted; font.family: "Roboto"; font.pixelSize: 9; wrapMode: Text.Wrap }
                 }
             }
 
@@ -404,23 +404,23 @@ Item {
                         x: 12; y: 12
                         width: parent.width - 24
                         spacing: 8
-                        Text { text: "TERRAIN / OPEN-METEO ELEVATION"; color: root.cyan; font.family: "B612 Mono"; font.pixelSize: 11; font.bold: true; wrapMode: Text.Wrap }
-                        Text { text: root.demStatus; color: root.statusColor(root.demStatus); font.family: "B612 Mono"; font.pixelSize: 9; wrapMode: Text.Wrap }
+                        Text { text: "TERRAIN / OPEN-METEO ELEVATION"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 11; font.bold: false; wrapMode: Text.Wrap }
+                        Text { text: root.demStatus; color: root.statusColor(root.demStatus); font.family: "Roboto"; font.pixelSize: 9; wrapMode: Text.Wrap }
                         Text {
                             width: parent.width
                             text: root.demResult
                                   ? "COORDINATE " + root.latitudeText + ", " + root.longitudeText
                                     + "\\nELEVATION " + root.demResult.elevation[0] + " m"
                                   : "Point elevation will appear here after a successful request."
-                            color: root.text; font.family: "B612 Mono"; font.pixelSize: 9; wrapMode: Text.Wrap
+                            color: root.text; font.family: "Roboto"; font.pixelSize: 9; wrapMode: Text.Wrap
                         }
-                        Text { visible: root.demError !== ""; width: parent.width; text: root.demError; color: root.red; font.family: "B612"; font.pixelSize: 9; wrapMode: Text.Wrap }
+                        Text { visible: root.demError !== ""; width: parent.width; text: root.demError; color: root.red; font.family: "Roboto"; font.pixelSize: 9; wrapMode: Text.Wrap }
                         Rectangle {
                             width: parent.width; height: 34; radius: 3; color: "#10283A"; border.color: root.cyan
-                            Text { anchors.centerIn: parent; text: "FETCH POINT ELEVATION"; color: root.cyan; font.family: "B612 Mono"; font.pixelSize: 9; font.bold: true }
+                            Text { anchors.centerIn: parent; text: "FETCH POINT ELEVATION"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 9; font.bold: false }
                             MouseArea { anchors.fill: parent; onClicked: root.requestElevation() }
                         }
-                        Text { width: parent.width; text: "This is a point query, not a terrain profile or obstacle database. Source resolution and vertical datum must be verified before operational use."; color: root.muted; font.family: "B612"; font.pixelSize: 9; wrapMode: Text.Wrap }
+                        Text { width: parent.width; text: "This is a point query, not a terrain profile or obstacle database. Source resolution and vertical datum must be verified before operational use."; color: root.muted; font.family: "Roboto"; font.pixelSize: 9; wrapMode: Text.Wrap }
                     }
                 }
             }
@@ -436,19 +436,19 @@ Item {
                     x: 12; y: 12
                     width: parent.width - 24
                     spacing: 8
-                    Text { text: "NOTAM / AIP — RUSSIAN FEDERATION"; color: root.cyan; font.family: "B612 Mono"; font.pixelSize: 11; font.bold: true }
-                    Text { text: root.notamStatus; color: root.amber; font.family: "B612 Mono"; font.pixelSize: 9 }
+                    Text { text: "NOTAM / AIP — RUSSIAN FEDERATION"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 11; font.bold: false }
+                    Text { text: root.notamStatus; color: root.amber; font.family: "Roboto"; font.pixelSize: 9 }
                     Text {
                         width: parent.width
                         text: "Official source: Centre for Aeronautical Information (CAI), State ATM Corporation. The official NOTAM service is identified, but a public machine-readable API, automated access terms and credentials have not been verified. No NOTAM feed is being parsed or treated as connected."
-                        color: root.text; font.family: "B612"; font.pixelSize: 10; wrapMode: Text.Wrap
+                        color: root.text; font.family: "Roboto"; font.pixelSize: 10; wrapMode: Text.Wrap
                     }
                     Rectangle {
                         width: 240; height: 34; radius: 3; color: "#10283A"; border.color: root.cyan
-                        Text { anchors.centerIn: parent; text: "OPEN OFFICIAL NOTAM PORTAL"; color: root.cyan; font.family: "B612 Mono"; font.pixelSize: 9; font.bold: true }
+                        Text { anchors.centerIn: parent; text: "OPEN OFFICIAL NOTAM PORTAL"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 9; font.bold: false }
                         MouseArea { anchors.fill: parent; onClicked: Qt.openUrlExternally("https://aip.caica.ru/notam/") }
                     }
-                    Text { width: parent.width; text: "Next integration step: confirm the official machine-readable delivery channel and access rights. Until then, NOTAM status remains UNAVAILABLE and must block operational release."; color: root.amber; font.family: "B612"; font.pixelSize: 10; wrapMode: Text.Wrap }
+                    Text { width: parent.width; text: "Next integration step: confirm the official machine-readable delivery channel and access rights. Until then, NOTAM status remains UNAVAILABLE and must block operational release."; color: root.amber; font.family: "Roboto"; font.pixelSize: 10; wrapMode: Text.Wrap }
                 }
             }
 
@@ -463,11 +463,11 @@ Item {
                     x: 14; y: 14
                     width: parent.width - 28
                     spacing: 12
-                    Text { text: "PROVIDER CONNECTION NODES"; color: root.cyan; font.family: "B612 Mono"; font.pixelSize: 12; font.bold: true }
+                    Text { text: "PROVIDER CONNECTION NODES"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 12; font.bold: false }
                     Text {
                         width: parent.width
                         text: "Setup: obtain the provider key, paste it into the masked field, select SAVE KEY, then test the connection. Keys are stored in the current Windows user Credential Manager, not in QSettings or the repository. Unsupported platforms fail closed."
-                        color: root.text; font.family: "B612"; font.pixelSize: 10; wrapMode: Text.Wrap
+                        color: root.text; font.family: "Roboto"; font.pixelSize: 10; wrapMode: Text.Wrap
                     }
 
                     Rectangle {
@@ -477,9 +477,9 @@ Item {
                         Column {
                             id: faaNmsNode
                             x: 12; y: 12; width: parent.width - 24; spacing: 7
-                            Text { text: "FAA NMS / US TEST SOURCE"; color: root.cyan; font.family: "B612 Mono"; font.pixelSize: 11; font.bold: true }
-                            Text { text: "Environment: " + (typeof faaNmsClient !== "undefined" ? faaNmsClient.environment : "CLIENT UNAVAILABLE") + " · Status: " + (typeof faaNmsClient !== "undefined" ? faaNmsClient.status : "UNAVAILABLE"); color: root.muted; font.family: "B612 Mono"; font.pixelSize: 9; wrapMode: Text.Wrap }
-                            Text { text: "Enter the FAA-provisioned staging credentials. They are saved as separate Windows Credential Manager entries; never paste credentials into source code or chat."; width: parent.width; color: root.amber; font.family: "B612"; font.pixelSize: 10; wrapMode: Text.Wrap }
+                            Text { text: "FAA NMS / US TEST SOURCE"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 11; font.bold: false }
+                            Text { text: "Environment: " + (typeof faaNmsClient !== "undefined" ? faaNmsClient.environment : "CLIENT UNAVAILABLE") + " · Status: " + (typeof faaNmsClient !== "undefined" ? faaNmsClient.status : "UNAVAILABLE"); color: root.muted; font.family: "Roboto"; font.pixelSize: 9; wrapMode: Text.Wrap }
+                            Text { text: "Enter the FAA-provisioned staging credentials. They are saved as separate Windows Credential Manager entries; never paste credentials into source code or chat."; width: parent.width; color: root.amber; font.family: "Roboto"; font.pixelSize: 10; wrapMode: Text.Wrap }
                             TextField {
                                 width: parent.width; height: 32; text: root.faaClientIdInput
                                 onTextChanged: root.faaClientIdInput = text
@@ -495,24 +495,24 @@ Item {
                             }
                             Row { width: parent.width; spacing: 8
                                 Rectangle { width: (parent.width - 16) / 3; height: 32; radius: 3; color: "#10283A"; border.color: root.cyan
-                                    Text { anchors.centerIn: parent; text: "SAVE"; color: root.cyan; font.family: "B612 Mono"; font.pixelSize: 9; font.bold: true }
+                                    Text { anchors.centerIn: parent; text: "SAVE"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 9; font.bold: false }
                                     MouseArea { anchors.fill: parent; onClicked: root.saveFaaNmsCredentials() } }
                                 Rectangle { width: (parent.width - 16) / 3; height: 32; radius: 3; color: "#10283A"; border.color: root.cyan
-                                    Text { anchors.centerIn: parent; text: "TEST CONNECTION"; color: root.cyan; font.family: "B612 Mono"; font.pixelSize: 8; font.bold: true }
+                                    Text { anchors.centerIn: parent; text: "TEST CONNECTION"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 8; font.bold: false }
                                     MouseArea { anchors.fill: parent; onClicked: if (typeof faaNmsClient !== "undefined") faaNmsClient.testConnection() } }
                                 Rectangle { width: (parent.width - 16) / 3; height: 32; radius: 3; color: "#241D20"; border.color: root.red
-                                    Text { anchors.centerIn: parent; text: "DELETE"; color: root.red; font.family: "B612 Mono"; font.pixelSize: 9; font.bold: true }
+                                    Text { anchors.centerIn: parent; text: "DELETE"; color: root.red; font.family: "Roboto"; font.pixelSize: 9; font.bold: false }
                                     MouseArea { anchors.fill: parent; onClicked: root.deleteFaaNmsCredentials() } }
                             }
-                            Text { text: root.faaNmsMessage; width: parent.width; color: root.muted; font.family: "B612"; font.pixelSize: 9; wrapMode: Text.Wrap }
+                            Text { text: root.faaNmsMessage; width: parent.width; color: root.muted; font.family: "Roboto"; font.pixelSize: 9; wrapMode: Text.Wrap }
                             Row { width: parent.width; spacing: 8
-                                Text { text: "SEARCH RADIUS (NM)"; color: root.muted; font.family: "B612 Mono"; font.pixelSize: 9; anchors.verticalCenter: parent.verticalCenter }
+                                Text { text: "SEARCH RADIUS (NM)"; color: root.muted; font.family: "Roboto"; font.pixelSize: 9; anchors.verticalCenter: parent.verticalCenter }
                                 TextField { width: 90; height: 30; text: String(root.faaNotamRadiusNm); validator: DoubleValidator { bottom: 0.1; top: 100; decimals: 1 }
                                     onEditingFinished: { var n = Number(text); if (isFinite(n) && n > 0 && n <= 100) root.faaNotamRadiusNm = n; else text = String(root.faaNotamRadiusNm) }
                                     color: root.text; background: Rectangle { color: "#07111B"; border.color: root.line; radius: 3 }
                                 }
                                 Rectangle { width: 180; height: 32; radius: 3; color: "#10283A"; border.color: root.cyan
-                                    Text { anchors.centerIn: parent; text: "QUERY NOTAM RECORDS"; color: root.cyan; font.family: "B612 Mono"; font.pixelSize: 9; font.bold: true }
+                                    Text { anchors.centerIn: parent; text: "QUERY NOTAM RECORDS"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 9; font.bold: false }
                                     MouseArea { anchors.fill: parent; onClicked: {
                                         if (typeof faaNmsClient === "undefined") { root.faaNotamQueryMessage = "FAA NMS client unavailable."; return }
                                         if (!root.coordinatesValid()) { root.faaNotamQueryMessage = "Enter valid WGS84 latitude and longitude in TEST LOCATION above."; return }
@@ -521,9 +521,9 @@ Item {
                                     } }
                                 }
                             }
-                            Text { text: "QUERY RESULT: " + root.faaNotamQueryMessage; width: parent.width; color: root.faaNotamRecordCount >= 0 ? root.green : root.amber; font.family: "B612"; font.pixelSize: 9; wrapMode: Text.Wrap }
-                            Text { visible: root.faaNotamRecordCount >= 0; text: "NORMALIZED RECORDS: " + root.faaNotamRecordCount + " · RECORDS WITH GEOMETRY JSON: " + root.faaNotamGeometryCount + "\nSNAPSHOT: " + root.faaNotamSnapshot + "\nMAP INPUT: records are bound to MapTilerWebMap; visible zone rendering still requires valid GeoJSON and a loaded map style."; width: parent.width; color: root.text; font.family: "B612 Mono"; font.pixelSize: 9; wrapMode: Text.Wrap }
-                            Text { text: "Test scope: TEST CONNECTION checks OAuth + ping only. QUERY NOTAM RECORDS is a separate data request. This does not feed the flight-safety validator. FAA NMS is a US test source, not an authoritative Russian NOTAM feed."; width: parent.width; color: root.muted; font.family: "B612"; font.pixelSize: 9; wrapMode: Text.Wrap }
+                            Text { text: "QUERY RESULT: " + root.faaNotamQueryMessage; width: parent.width; color: root.faaNotamRecordCount >= 0 ? root.green : root.amber; font.family: "Roboto"; font.pixelSize: 9; wrapMode: Text.Wrap }
+                            Text { visible: root.faaNotamRecordCount >= 0; text: "NORMALIZED RECORDS: " + root.faaNotamRecordCount + " · RECORDS WITH GEOMETRY JSON: " + root.faaNotamGeometryCount + "\nSNAPSHOT: " + root.faaNotamSnapshot + "\nMAP INPUT: records are bound to MapTilerWebMap; visible zone rendering still requires valid GeoJSON and a loaded map style."; width: parent.width; color: root.text; font.family: "Roboto"; font.pixelSize: 9; wrapMode: Text.Wrap }
+                            Text { text: "Test scope: TEST CONNECTION checks OAuth + ping only. QUERY NOTAM RECORDS is a separate data request. This does not feed the flight-safety validator. FAA NMS is a US test source, not an authoritative Russian NOTAM feed."; width: parent.width; color: root.muted; font.family: "Roboto"; font.pixelSize: 9; wrapMode: Text.Wrap }
                         }
                     }
 
@@ -534,9 +534,9 @@ Item {
                         Column {
                             id: notacNode
                             x: 12; y: 12; width: parent.width - 24; spacing: 7
-                            Text { text: "NOTAM NODE / NOTAC REST JSON"; color: root.cyan; font.family: "B612 Mono"; font.pixelSize: 11; font.bold: true }
-                            Text { text: "TEST PROVIDER · NOTAM dataset is FAA-sourced; this tests transport/auth/schema only, not Russian airspace coverage."; width: parent.width; color: root.amber; font.family: "B612"; font.pixelSize: 10; wrapMode: Text.Wrap }
-                            Text { text: "API BASE URL"; color: root.muted; font.family: "B612 Mono"; font.pixelSize: 9 }
+                            Text { text: "NOTAM NODE / NOTAC REST JSON"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 11; font.bold: false }
+                            Text { text: "TEST PROVIDER · NOTAM dataset is FAA-sourced; this tests transport/auth/schema only, not Russian airspace coverage."; width: parent.width; color: root.amber; font.family: "Roboto"; font.pixelSize: 10; wrapMode: Text.Wrap }
+                            Text { text: "API BASE URL"; color: root.muted; font.family: "Roboto"; font.pixelSize: 9 }
                             TextField {
                                 width: parent.width; height: 34
                                 text: root.notamBaseUrl
@@ -544,7 +544,7 @@ Item {
                                 color: root.text; selectByMouse: true
                                 background: Rectangle { color: "#07111B"; border.color: root.line; radius: 3 }
                             }
-                            Text { text: "API TOKEN · paste the secret key here"; color: root.muted; font.family: "B612 Mono"; font.pixelSize: 9 }
+                            Text { text: "API TOKEN · paste the secret key here"; color: root.muted; font.family: "Roboto"; font.pixelSize: 9 }
                             TextField {
                                 width: parent.width; height: 34
                                 text: root.notamApiKey
@@ -555,22 +555,22 @@ Item {
                                 color: root.text; selectByMouse: true
                                 background: Rectangle { color: "#07111B"; border.color: root.line; radius: 3 }
                             }
-                            Text { text: root.notamSecretSaved ? "KEY SAVED IN SYSTEM VAULT" : "NO SAVED KEY"; color: root.notamSecretSaved ? root.green : root.muted; font.family: "B612 Mono"; font.pixelSize: 9 }
+                            Text { text: root.notamSecretSaved ? "KEY SAVED IN SYSTEM VAULT" : "NO SAVED KEY"; color: root.notamSecretSaved ? root.green : root.muted; font.family: "Roboto"; font.pixelSize: 9 }
                             Row { width: parent.width; spacing: 6
                                 Rectangle { width: (parent.width - 12) / 3; height: 32; radius: 3; color: "#10283A"; border.color: root.cyan
-                                    Text { anchors.centerIn: parent; text: "SAVE KEY"; color: root.cyan; font.family: "B612 Mono"; font.pixelSize: 9; font.bold: true }
+                                    Text { anchors.centerIn: parent; text: "SAVE KEY"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 9; font.bold: false }
                                     MouseArea { anchors.fill: parent; onClicked: root.saveProviderSecret("notam") } }
                                 Rectangle { width: (parent.width - 12) / 3; height: 32; radius: 3; color: "#241D20"; border.color: root.red
-                                    Text { anchors.centerIn: parent; text: "DELETE KEY"; color: root.red; font.family: "B612 Mono"; font.pixelSize: 9; font.bold: true }
+                                    Text { anchors.centerIn: parent; text: "DELETE KEY"; color: root.red; font.family: "Roboto"; font.pixelSize: 9; font.bold: false }
                                     MouseArea { anchors.fill: parent; onClicked: root.deleteProviderSecret("notam") } }
                                 Rectangle { width: (parent.width - 12) / 3; height: 32; radius: 3; color: "#10283A"; border.color: root.cyan
-                                    Text { anchors.centerIn: parent; text: "TEST API"; color: root.cyan; font.family: "B612 Mono"; font.pixelSize: 9; font.bold: true }
+                                    Text { anchors.centerIn: parent; text: "TEST API"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 9; font.bold: false }
                                     MouseArea { anchors.fill: parent; onClicked: root.requestNotamApiTest() } }
                             }
-                            Text { text: root.notamApiStatus; color: root.statusColor(root.notamApiStatus); font.family: "B612 Mono"; font.pixelSize: 9; wrapMode: Text.Wrap }
-                            Text { visible: root.notamApiError !== ""; text: root.notamApiError; width: parent.width; color: root.red; font.family: "B612"; font.pixelSize: 9; wrapMode: Text.Wrap }
-                            Text { visible: root.notamApiCount >= 0; text: "MATCHING RECORDS: " + root.notamApiCount + "\\nSAMPLE: " + root.notamApiSample; width: parent.width; color: root.text; font.family: "B612 Mono"; font.pixelSize: 9; wrapMode: Text.Wrap }
-                            Text { text: "API docs: https://notac.aero/api/ · token is sent in the Authorization: Bearer header, never in the URL."; width: parent.width; color: root.muted; font.family: "B612"; font.pixelSize: 9; wrapMode: Text.Wrap }
+                            Text { text: root.notamApiStatus; color: root.statusColor(root.notamApiStatus); font.family: "Roboto"; font.pixelSize: 9; wrapMode: Text.Wrap }
+                            Text { visible: root.notamApiError !== ""; text: root.notamApiError; width: parent.width; color: root.red; font.family: "Roboto"; font.pixelSize: 9; wrapMode: Text.Wrap }
+                            Text { visible: root.notamApiCount >= 0; text: "MATCHING RECORDS: " + root.notamApiCount + "\\nSAMPLE: " + root.notamApiSample; width: parent.width; color: root.text; font.family: "Roboto"; font.pixelSize: 9; wrapMode: Text.Wrap }
+                            Text { text: "API docs: https://notac.aero/api/ · token is sent in the Authorization: Bearer header, never in the URL."; width: parent.width; color: root.muted; font.family: "Roboto"; font.pixelSize: 9; wrapMode: Text.Wrap }
                         }
                     }
 
@@ -581,16 +581,16 @@ Item {
                         Column {
                             id: natsNode
                             x: 12; y: 12; width: parent.width - 24; spacing: 7
-                            Text { text: "FREE TEST SOURCE / NATS UK PUBLIC PIB XML"; color: root.cyan; font.family: "B612 Mono"; font.pixelSize: 11; font.bold: true }
-                            Text { text: "No API key configured. Public UK NOTAM PIB is updated hourly and covers UK notices; it is a connectivity/XML smoke test only, not a Russian source or operational briefing."; width: parent.width; color: root.amber; font.family: "B612"; font.pixelSize: 10; wrapMode: Text.Wrap }
-                            Text { text: root.natsXmlStatus; width: parent.width; color: root.statusColor(root.natsXmlStatus); font.family: "B612 Mono"; font.pixelSize: 9; wrapMode: Text.Wrap }
-                            Text { visible: root.natsXmlError !== ""; text: root.natsXmlError; width: parent.width; color: root.red; font.family: "B612"; font.pixelSize: 9; wrapMode: Text.Wrap }
-                            Text { visible: root.natsXmlNotamCount >= 0; text: "HEURISTIC <NOTAM> TAG COUNT: " + root.natsXmlNotamCount + "\\nXML PREVIEW: " + root.natsXmlSample; width: parent.width; color: root.text; font.family: "B612 Mono"; font.pixelSize: 9; wrapMode: Text.Wrap }
+                            Text { text: "FREE TEST SOURCE / NATS UK PUBLIC PIB XML"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 11; font.bold: false }
+                            Text { text: "No API key configured. Public UK NOTAM PIB is updated hourly and covers UK notices; it is a connectivity/XML smoke test only, not a Russian source or operational briefing."; width: parent.width; color: root.amber; font.family: "Roboto"; font.pixelSize: 10; wrapMode: Text.Wrap }
+                            Text { text: root.natsXmlStatus; width: parent.width; color: root.statusColor(root.natsXmlStatus); font.family: "Roboto"; font.pixelSize: 9; wrapMode: Text.Wrap }
+                            Text { visible: root.natsXmlError !== ""; text: root.natsXmlError; width: parent.width; color: root.red; font.family: "Roboto"; font.pixelSize: 9; wrapMode: Text.Wrap }
+                            Text { visible: root.natsXmlNotamCount >= 0; text: "HEURISTIC <NOTAM> TAG COUNT: " + root.natsXmlNotamCount + "\\nXML PREVIEW: " + root.natsXmlSample; width: parent.width; color: root.text; font.family: "Roboto"; font.pixelSize: 9; wrapMode: Text.Wrap }
                             Rectangle { width: parent.width; height: 34; radius: 3; color: "#10283A"; border.color: root.cyan
-                                Text { anchors.centerIn: parent; text: "FETCH PUBLIC UK NOTAM XML"; color: root.cyan; font.family: "B612 Mono"; font.pixelSize: 9; font.bold: true }
+                                Text { anchors.centerIn: parent; text: "FETCH PUBLIC UK NOTAM XML"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 9; font.bold: false }
                                 MouseArea { anchors.fill: parent; onClicked: root.requestNatsPibTest() }
                             }
-                            Text { text: "Source: https://pibs.nats.co.uk/operational/pibs/PIB.xml · NATS states the XML schema is undeclared and may change. Tag count is diagnostic only; no normalized NOTAM records are passed to the safety core."; width: parent.width; color: root.muted; font.family: "B612"; font.pixelSize: 9; wrapMode: Text.Wrap }
+                            Text { text: "Source: https://pibs.nats.co.uk/operational/pibs/PIB.xml · NATS states the XML schema is undeclared and may change. Tag count is diagnostic only; no normalized NOTAM records are passed to the safety core."; width: parent.width; color: root.muted; font.family: "Roboto"; font.pixelSize: 9; wrapMode: Text.Wrap }
                         }
                     }
 
@@ -601,8 +601,8 @@ Item {
                         Column {
                             id: icaoNode
                             x: 12; y: 12; width: parent.width - 24; spacing: 6
-                            Text { text: "ICAO NOTAM API / FUTURE ALTERNATE"; color: root.cyan; font.family: "B612 Mono"; font.pixelSize: 11; font.bold: true }
-                            Text { text: "Key field is provided for configuration planning. Endpoint parameters and Russian/UAS coverage must be verified before enabling a live test."; width: parent.width; color: root.muted; font.family: "B612"; font.pixelSize: 10; wrapMode: Text.Wrap }
+                            Text { text: "ICAO NOTAM API / FUTURE ALTERNATE"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 11; font.bold: false }
+                            Text { text: "Key field is provided for configuration planning. Endpoint parameters and Russian/UAS coverage must be verified before enabling a live test."; width: parent.width; color: root.muted; font.family: "Roboto"; font.pixelSize: 10; wrapMode: Text.Wrap }
                             TextField {
                                 width: parent.width; height: 32
                                 text: root.icaoApiKey
@@ -613,13 +613,13 @@ Item {
                                 color: root.text
                                 background: Rectangle { color: "#07111B"; border.color: root.line; radius: 3 }
                             }
-                            Text { text: root.icaoSecretSaved ? "KEY SAVED IN SYSTEM VAULT" : "NO SAVED KEY"; color: root.icaoSecretSaved ? root.green : root.muted; font.family: "B612 Mono"; font.pixelSize: 9 }
+                            Text { text: root.icaoSecretSaved ? "KEY SAVED IN SYSTEM VAULT" : "NO SAVED KEY"; color: root.icaoSecretSaved ? root.green : root.muted; font.family: "Roboto"; font.pixelSize: 9 }
                             Row { width: parent.width; spacing: 8
                                 Rectangle { width: (parent.width - 8) / 2; height: 30; radius: 3; color: "#10283A"; border.color: root.cyan
-                                    Text { anchors.centerIn: parent; text: "SAVE KEY"; color: root.cyan; font.family: "B612 Mono"; font.pixelSize: 9; font.bold: true }
+                                    Text { anchors.centerIn: parent; text: "SAVE KEY"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 9; font.bold: false }
                                     MouseArea { anchors.fill: parent; onClicked: root.saveProviderSecret("icao") } }
                                 Rectangle { width: (parent.width - 8) / 2; height: 30; radius: 3; color: "#241D20"; border.color: root.red
-                                    Text { anchors.centerIn: parent; text: "DELETE KEY"; color: root.red; font.family: "B612 Mono"; font.pixelSize: 9; font.bold: true }
+                                    Text { anchors.centerIn: parent; text: "DELETE KEY"; color: root.red; font.family: "Roboto"; font.pixelSize: 9; font.bold: false }
                                     MouseArea { anchors.fill: parent; onClicked: root.deleteProviderSecret("icao") } }
                             }
                         }
@@ -632,8 +632,8 @@ Item {
                         Column {
                             id: mapNode
                             x: 12; y: 12; width: parent.width - 24; spacing: 7
-                            Text { text: "MAP NODE / MAPTILER"; color: root.cyan; font.family: "B612 Mono"; font.pixelSize: 11; font.bold: true }
-                            Text { text: "Paste the MapTiler key issued for the BlueSky PRO application. This field does not replace or alter the currently configured map provider yet."; width: parent.width; color: root.muted; font.family: "B612"; font.pixelSize: 10; wrapMode: Text.Wrap }
+                            Text { text: "MAP NODE / MAPTILER"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 11; font.bold: false }
+                            Text { text: "Paste the MapTiler key issued for the BlueSky PRO application. This field does not replace or alter the currently configured map provider yet."; width: parent.width; color: root.muted; font.family: "Roboto"; font.pixelSize: 10; wrapMode: Text.Wrap }
                             TextField {
                                 width: parent.width; height: 34
                                 text: root.mapTilerApiKey
@@ -644,13 +644,13 @@ Item {
                                 color: root.text
                                 background: Rectangle { color: "#07111B"; border.color: root.line; radius: 3 }
                             }
-                            Text { text: root.mapTilerSecretSaved ? "KEY SAVED IN SYSTEM VAULT" : "NO SAVED KEY"; color: root.mapTilerSecretSaved ? root.green : root.muted; font.family: "B612 Mono"; font.pixelSize: 9 }
+                            Text { text: root.mapTilerSecretSaved ? "KEY SAVED IN SYSTEM VAULT" : "NO SAVED KEY"; color: root.mapTilerSecretSaved ? root.green : root.muted; font.family: "Roboto"; font.pixelSize: 9 }
                             Row { width: parent.width; spacing: 8
                                 Rectangle { width: (parent.width - 8) / 2; height: 30; radius: 3; color: "#10283A"; border.color: root.cyan
-                                    Text { anchors.centerIn: parent; text: "SAVE KEY"; color: root.cyan; font.family: "B612 Mono"; font.pixelSize: 9; font.bold: true }
+                                    Text { anchors.centerIn: parent; text: "SAVE KEY"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 9; font.bold: false }
                                     MouseArea { anchors.fill: parent; onClicked: root.saveProviderSecret("maptiler") } }
                                 Rectangle { width: (parent.width - 8) / 2; height: 30; radius: 3; color: "#241D20"; border.color: root.red
-                                    Text { anchors.centerIn: parent; text: "DELETE KEY"; color: root.red; font.family: "B612 Mono"; font.pixelSize: 9; font.bold: true }
+                                    Text { anchors.centerIn: parent; text: "DELETE KEY"; color: root.red; font.family: "Roboto"; font.pixelSize: 9; font.bold: false }
                                     MouseArea { anchors.fill: parent; onClicked: root.deleteProviderSecret("maptiler") } }
                             }
                         }
@@ -663,8 +663,8 @@ Item {
                         Column {
                             id: wxNode
                             x: 12; y: 12; width: parent.width - 24; spacing: 7
-                            Text { text: "WEATHER NODE / OPEN-METEO"; color: root.cyan; font.family: "B612 Mono"; font.pixelSize: 11; font.bold: true }
-                            Text { text: "The current prototype uses public Open-Meteo endpoints without an API key. Do not paste a paid-provider key here expecting it to affect the current request; commercial-provider adapter selection is not implemented."; width: parent.width; color: root.muted; font.family: "B612"; font.pixelSize: 10; wrapMode: Text.Wrap }
+                            Text { text: "WEATHER NODE / OPEN-METEO"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 11; font.bold: false }
+                            Text { text: "The current prototype uses public Open-Meteo endpoints without an API key. Do not paste a paid-provider key here expecting it to affect the current request; commercial-provider adapter selection is not implemented."; width: parent.width; color: root.muted; font.family: "Roboto"; font.pixelSize: 10; wrapMode: Text.Wrap }
                             TextField {
                                 width: parent.width; height: 34
                                 text: root.wxCommercialApiKey
@@ -675,13 +675,13 @@ Item {
                                 color: root.text
                                 background: Rectangle { color: "#07111B"; border.color: root.line; radius: 3 }
                             }
-                            Text { text: root.wxSecretSaved ? "KEY SAVED IN SYSTEM VAULT" : "NO SAVED KEY"; color: root.wxSecretSaved ? root.green : root.muted; font.family: "B612 Mono"; font.pixelSize: 9 }
+                            Text { text: root.wxSecretSaved ? "KEY SAVED IN SYSTEM VAULT" : "NO SAVED KEY"; color: root.wxSecretSaved ? root.green : root.muted; font.family: "Roboto"; font.pixelSize: 9 }
                             Row { width: parent.width; spacing: 8
                                 Rectangle { width: (parent.width - 8) / 2; height: 30; radius: 3; color: "#10283A"; border.color: root.cyan
-                                    Text { anchors.centerIn: parent; text: "SAVE KEY"; color: root.cyan; font.family: "B612 Mono"; font.pixelSize: 9; font.bold: true }
+                                    Text { anchors.centerIn: parent; text: "SAVE KEY"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 9; font.bold: false }
                                     MouseArea { anchors.fill: parent; onClicked: root.saveProviderSecret("weather") } }
                                 Rectangle { width: (parent.width - 8) / 2; height: 30; radius: 3; color: "#241D20"; border.color: root.red
-                                    Text { anchors.centerIn: parent; text: "DELETE KEY"; color: root.red; font.family: "B612 Mono"; font.pixelSize: 9; font.bold: true }
+                                    Text { anchors.centerIn: parent; text: "DELETE KEY"; color: root.red; font.family: "Roboto"; font.pixelSize: 9; font.bold: false }
                                     MouseArea { anchors.fill: parent; onClicked: root.deleteProviderSecret("weather") } }
                             }
                         }
@@ -690,7 +690,7 @@ Item {
                     Text {
                         width: parent.width
                         text: "SECURITY: secrets are stored in Windows Credential Manager. They are not written to QSettings or the repository. ICAO and commercial-weather keys are stored for future adapter work but are not used by a live adapter yet. MapTiler is loaded at startup from the vault when no environment-variable key is supplied."
-                        color: root.amber; font.family: "B612"; font.pixelSize: 10; wrapMode: Text.Wrap
+                        color: root.amber; font.family: "Roboto"; font.pixelSize: 10; wrapMode: Text.Wrap
                     }
                 }
             }
@@ -698,7 +698,7 @@ Item {
             Text {
                 width: parent.width
                 text: "CREDENTIAL VAULT: " + root.credentialStoreStatus + (root.credentialStoreMessage === "" ? "" : "\n" + root.credentialStoreMessage) + "\nDATA SAFETY: a successful HTTP response proves transport only. Source timestamp, coverage, integrity, freshness, licence, vertical datum and schema must be validated separately. These initial requests do not authorise flight release."
-                color: root.muted; font.family: "B612"; font.pixelSize: 10; wrapMode: Text.Wrap
+                color: root.muted; font.family: "Roboto"; font.pixelSize: 10; wrapMode: Text.Wrap
             }
         }
     }
