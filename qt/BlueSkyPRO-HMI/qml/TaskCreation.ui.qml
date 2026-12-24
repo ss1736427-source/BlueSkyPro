@@ -359,7 +359,14 @@ Item {
         MouseArea {
             anchors.fill: parent
             enabled: root.selectedTemplateIndices.length > 0
-            onClicked: root.missionSetRequested(root.selectedTemplateIndices, root.taskText, root.selectedTemplateIndices.map(function(i) { return root.templateId(i) }))
+            onClicked: {
+                var confirmed = root.selectedTemplateIndices.map(function(i) { return root.templateId(i) })
+                if (typeof missionTemplateResolver !== "undefined" && missionTemplateResolver && root.taskText.trim().length > 0) {
+                    if (!missionTemplateResolver.recordFeedback(root.taskText, root.recommendedTemplateIds, confirmed))
+                        console.warn("Mission intent feedback could not be stored")
+                }
+                root.missionSetRequested(root.selectedTemplateIndices, root.taskText, confirmed)
+            }
         }
     }
 
