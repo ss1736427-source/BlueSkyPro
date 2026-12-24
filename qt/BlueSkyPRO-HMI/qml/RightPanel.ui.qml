@@ -647,14 +647,14 @@ Item {
 
             Text {
                 text: String(root.checklistActionCount)
-                color: root.checklistActionCount > 0 ? root.amber : (root.readinessStatus === "READY" ? root.green : root.secondary)
+                color: root.checklistActionCount > 0 ? "#FF00D4" : (root.readinessStatus === "READY" ? root.green : root.secondary)
                 font.family: "B612"
                 font.pixelSize: 13
                 font.bold: true
             }
             Text {
                 text: "ACTIONS"
-                color: root.checklistActionCount > 0 ? root.amber : (root.readinessStatus === "READY" ? root.green : root.secondary)
+                color: root.checklistActionCount > 0 ? "#FF00D4" : (root.readinessStatus === "READY" ? root.green : root.secondary)
                 font.family: "B612"
                 font.pixelSize: 13
                 font.bold: true
@@ -683,9 +683,9 @@ Item {
                 width: checklistList.width
                 visible: (root.geometryUi.templates || []).length > 0
                 spacing: 4
-                Text { width: parent.width; text: root.geometryUi.status || ""; color: root.geometryUi.complete === true ? root.green : root.amber; font.pixelSize: 11; wrapMode: Text.WordWrap }
+                Text { width: parent.width; text: root.geometryUi.status || ""; color: root.geometryUi.complete === true ? root.green : "#FF00D4"; font.pixelSize: 11; wrapMode: Text.WordWrap }
                 Repeater {
-                    model: [{key:"origin",label:"SET TAKEOFF ORIGIN"},{key:"start",label:"START OBJECT"},{key:"finish",label:"FINISH OBJECT"},{key:"clear",label:"CLEAR"}]
+                    model: [{key:"origin",label:"SAT TAKEOFF POINT"},{key:"start",label:"SAT WORKING AREA"},{key:"finish",label:"FINISH AREA"},{key:"clear",label:"CLEAR"}]
                     delegate: Rectangle {
                         required property var modelData
                         visible: root.geometryUi[modelData.key] === true
