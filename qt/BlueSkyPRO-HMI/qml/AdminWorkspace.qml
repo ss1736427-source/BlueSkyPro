@@ -55,12 +55,12 @@ Item {
                         spacing: 12
                         Item {
                             width: 30; height: parent.height
-                            Text { anchors.centerIn: parent; text: "◢"; color: root.cyan; font.pixelSize: 28; font.bold: true }
+                            Text { anchors.centerIn: parent; text: "◢"; color: root.cyan; font.pixelSize: 28; font.bold: false }
                         }
                         Column {
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 3
-                            Text { text: "BlueSky PRO"; color: root.cyan; font.pixelSize: 20; font.bold: true }
+                            Text { text: "BlueSky PRO"; color: root.cyan; font.pixelSize: 20; font.bold: false }
                             Text { text: "A D M I N I S T R A T O R"; color: root.muted; font.pixelSize: 8 }
                         }
                     }
@@ -176,7 +176,7 @@ Item {
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.titleFor(root.activeSection)
-                        color: root.fg; font.pixelSize: 12; font.bold: true
+                        color: root.fg; font.pixelSize: 12; font.bold: false
                         elide: Text.ElideRight
                     }
                     Item { width: Math.max(0, parent.width - 620); height: 1 }
@@ -185,7 +185,7 @@ Item {
                         width: 150; height: 34; radius: 6
                         anchors.verticalCenter: parent.verticalCenter
                         color: "#17394E"; border.color: root.line
-                        Text { anchors.centerIn: parent; text: "←  Выбор роли"; color: root.fg; font.pixelSize: 11; font.bold: true }
+                        Text { anchors.centerIn: parent; text: "←  Выбор роли"; color: root.fg; font.pixelSize: 11; font.bold: false }
                         MouseArea {
                             anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                             onClicked: root.exitRequested()
@@ -228,7 +228,7 @@ Item {
                     width: Math.max(280, parent.width - 52)
                     spacing: 18
 
-                    Text { text: root.titleFor(root.activeSection); color: root.fg; font.pixelSize: 28; font.bold: true }
+                    Text { text: root.titleFor(root.activeSection); color: root.fg; font.pixelSize: 28; font.bold: false }
                     Text {
                         width: parent.width
                         wrapMode: Text.Wrap
@@ -254,7 +254,7 @@ Item {
                                 height: 126; radius: 9; color: root.card; border.color: root.line
                                 Column {
                                     anchors.fill: parent; anchors.margins: 16; spacing: 10
-                                    Text { text: modelData.title; color: root.fg; font.pixelSize: 15; font.bold: true }
+                                    Text { text: modelData.title; color: root.fg; font.pixelSize: 15; font.bold: false }
                                     Text { width: parent.width; text: modelData.desc; color: root.muted; font.pixelSize: 12; wrapMode: Text.Wrap }
                                     Text { text: "Открыть  →"; color: root.cyan; font.pixelSize: 11 }
                                 }
@@ -269,7 +269,7 @@ Item {
                         Column {
                             id: statusColumn
                             anchors.fill: parent; anchors.margins: 16; spacing: 10
-                            Text { text: "СОСТОЯНИЕ СИСТЕМЫ"; color: root.cyan; font.pixelSize: 10; font.bold: true }
+                            Text { text: "СОСТОЯНИЕ СИСТЕМЫ"; color: root.cyan; font.pixelSize: 10; font.bold: false }
                             Text {
                                 width: parent.width; wrapMode: Text.Wrap; color: root.fg; font.pixelSize: 12
                                 text: "Здесь отображаются подтверждённые статусы служб и интеграций. Непроверенные компоненты не считаются подключёнными."
