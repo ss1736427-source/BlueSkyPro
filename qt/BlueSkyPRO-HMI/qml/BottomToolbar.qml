@@ -433,7 +433,7 @@ signal workspaceContextRequested(string tool)
                 text: "LEFT"
                 color: root.leftOpen ? root.cyan : root.secondary
                 font.family: "Roboto"
-                font.pixelSize: 10
+                font.pixelSize: 16
             }
 
             MouseArea {
@@ -459,7 +459,7 @@ signal workspaceContextRequested(string tool)
                         return 0
                     // Uniform button width guarantees stable, equal gaps
                     // while delegates are dragged and after the order changes.
-                    return 100
+                    return 120
                 }
 
                 function xForTool(i) {
@@ -502,7 +502,7 @@ signal workspaceContextRequested(string tool)
 
                     delegate: Rectangle {
                         id: toolDelegate
-                        width: 100
+                        width: visibleToolRow.widthAt(index)
                         x: visibleToolRow.xForTool(index)
                         y: (visibleToolRow.height - height) / 2
                         height: 38
@@ -527,7 +527,7 @@ signal workspaceContextRequested(string tool)
                             text: model.label
                             color: root.activeTool === model.key ? root.cyan : root.secondary
                             font.family: "Roboto"
-                            font.pixelSize: 10
+                            font.pixelSize: 16
                         }
 
                         MouseArea {
@@ -624,7 +624,7 @@ signal workspaceContextRequested(string tool)
                 text: "RIGHT"
                 color: root.rightOpen ? root.cyan : root.secondary
                 font.family: "Roboto"
-                font.pixelSize: 10
+                font.pixelSize: 16
             }
 
             MouseArea {
@@ -650,7 +650,7 @@ signal workspaceContextRequested(string tool)
                 text: root.formattedClock(root.utcMinute, root.clockTimeZone)
                 color: root.secondary
                 font.family: "Roboto"
-                font.pixelSize: 14
+                font.pixelSize: 16
             }
         }
 
@@ -665,7 +665,7 @@ signal workspaceContextRequested(string tool)
                 text: "☰"
                 color: toolsPopup.visible ? root.text : root.cyan
                 font.family: "Roboto"
-                font.pixelSize: 14
+                font.pixelSize: 16
             }
 
             MouseArea {
