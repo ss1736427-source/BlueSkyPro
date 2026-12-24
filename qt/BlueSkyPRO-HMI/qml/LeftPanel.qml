@@ -6,7 +6,7 @@ Item {
     TextMetrics {
         id: widestTemplateText
         font.family: "Roboto"
-        font.pixelSize: 12
+        font.pixelSize: 15
         font.bold: false
         text: "Обнаружение и наблюдение за БПЛА (C-UAS)"
     }
@@ -113,19 +113,19 @@ Item {
     // Approved baseline: 13 mission templates (2026-10-01).
     ListModel {
         id: templateModel
-        ListElement { title: "Картографирование территории"; subtitle: ""; accent: "#BFBFBF" }
-        ListElement { title: "3D-картография и реконструкция"; subtitle: ""; accent: "#32FFFF" }
-        ListElement { title: "Инспекция объектов и инфраструктуры"; subtitle: ""; accent: "#BFBFBF" }
-        ListElement { title: "Мониторинг строительства"; subtitle: ""; accent: "#BFBFBF" }
-        ListElement { title: "Мониторинг территории и периметра"; subtitle: ""; accent: "#BFBFBF" }
-        ListElement { title: "Поиск и спасение"; subtitle: ""; accent: "#BFBFBF" }
-        ListElement { title: "Пожарный мониторинг и ЧС"; subtitle: ""; accent: "#BFBFBF" }
-        ListElement { title: "Экологический и природный мониторинг"; subtitle: ""; accent: "#BFBFBF" }
-        ListElement { title: "Сельское хозяйство"; subtitle: ""; accent: "#BFBFBF" }
-        ListElement { title: "Доставка грузов"; subtitle: ""; accent: "#BFBFBF" }
-        ListElement { title: "Ретрансляция связи"; subtitle: ""; accent: "#BFBFBF" }
-        ListElement { title: "Аэрофотосъёмка и медиапроизводство"; subtitle: ""; accent: "#BFBFBF" }
-        ListElement { title: "Обнаружение и наблюдение за БПЛА (C-UAS)"; subtitle: ""; accent: "#BFBFBF" }
+        ListElement { title: "Картографирование территории"; shortTitle: "Картографирование"; subtitle: ""; accent: "#BFBFBF" }
+        ListElement { title: "3D-картография и реконструкция"; shortTitle: "3D-картография"; subtitle: ""; accent: "#32FFFF" }
+        ListElement { title: "Инспекция объектов и инфраструктуры"; shortTitle: "Инспекция объектов"; subtitle: ""; accent: "#BFBFBF" }
+        ListElement { title: "Мониторинг строительства"; shortTitle: "Мониторинг строительства"; subtitle: ""; accent: "#BFBFBF" }
+        ListElement { title: "Мониторинг территории и периметра"; shortTitle: "Контроль территории и периметра"; subtitle: ""; accent: "#BFBFBF" }
+        ListElement { title: "Поиск и спасение"; shortTitle: "Поиск и спасение"; subtitle: ""; accent: "#BFBFBF" }
+        ListElement { title: "Пожарный мониторинг и ЧС"; shortTitle: "Пожары и ЧС"; subtitle: ""; accent: "#BFBFBF" }
+        ListElement { title: "Экологический и природный мониторинг"; shortTitle: "Экологический мониторинг"; subtitle: ""; accent: "#BFBFBF" }
+        ListElement { title: "Сельское хозяйство"; shortTitle: "Сельское хозяйство"; subtitle: ""; accent: "#BFBFBF" }
+        ListElement { title: "Доставка грузов"; shortTitle: "Доставка грузов"; subtitle: ""; accent: "#BFBFBF" }
+        ListElement { title: "Ретрансляция связи"; shortTitle: "Ретрансляция связи"; subtitle: ""; accent: "#BFBFBF" }
+        ListElement { title: "Аэрофотосъёмка и медиапроизводство"; shortTitle: "Аэросъёмка и медиа"; subtitle: ""; accent: "#BFBFBF" }
+        ListElement { title: "Обнаружение и наблюдение за БПЛА (C-UAS)"; shortTitle: "Обнаружение БПЛА (C-UAS)"; subtitle: ""; accent: "#BFBFBF" }
     }
     Rectangle {
         anchors.fill: parent
@@ -358,7 +358,7 @@ Item {
                         text: modelData.label
                         color: modelData.enabled ? root.text : root.secondary
                         font.family: "Roboto"
-                        font.pixelSize: 12
+                        font.pixelSize: 15
                         elide: Text.ElideRight
                     }
 
@@ -425,6 +425,7 @@ Item {
                 delegate: Rectangle {
                     required property int index
                     required property string title
+                    required property string shortTitle
                     visible: root.templateIsVisible(index)
                     required property string subtitle
                     required property string accent
@@ -444,17 +445,24 @@ Item {
                         radius: 2
                         color: root.templateIsSelected(index) ? root.cyan : "transparent"
                     }
+                    TextMetrics {
+                        id: fullTitleMetrics
+                        font: templateLabel.font
+                        text: title
+                    }
                     Text {
+                        id: templateLabel
                         anchors.fill: parent
                         anchors.leftMargin: 8
                         anchors.rightMargin: 8
-                        elide: Text.ElideRight
+                        elide: Text.ElideNone
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
-                        text: title
+                        text: fullTitleMetrics.width <= width ? title : shortTitle
+                        wrapMode: Text.WordWrap
                         color: root.text
                         font.family: "Roboto"
-                        font.pixelSize: 12
+                        font.pixelSize: 15
                         font.bold: false
                     }
                     MouseArea {
@@ -494,7 +502,7 @@ Item {
             text: String.fromCharCode(1055, 1056, 1054, 1060, 1048, 1051, 1068, 32, 1052, 1048, 1057, 1057, 1048, 1048)
             color: root.text
             font.family: "Roboto"
-            font.pixelSize: 12
+            font.pixelSize: 15
             font.bold: false
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
@@ -522,7 +530,7 @@ Item {
             text: "СОЗДАТЬ МИССИЮ"
             color: root.automaticMissionAccent
             font.family: "Roboto"
-            font.pixelSize: 12
+            font.pixelSize: 15
             font.bold: false
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
