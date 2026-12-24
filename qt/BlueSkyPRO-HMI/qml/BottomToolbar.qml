@@ -1,5 +1,6 @@
 ﻿import QtQuick
 import QtCore
+import QtQuick.Controls as Controls
 
 Item {
     id: root
@@ -459,7 +460,7 @@ signal workspaceContextRequested(string tool)
                         return 0
                     // Uniform button width guarantees stable, equal gaps
                     // while delegates are dragged and after the order changes.
-                    return 120
+                    return 100
                 }
 
                 function xForTool(i) {
@@ -524,13 +525,18 @@ signal workspaceContextRequested(string tool)
                         Text {
                             id: toolLabel
                             anchors.centerIn: parent
-                            text: model.label
+                            text: model.key === "VIRTUAL FLT" ? "V-FLT" : model.label
                             color: root.activeTool === model.key ? root.cyan : root.secondary
                             font.family: "Roboto"
                             font.pixelSize: 16
                         }
 
+                        Controls.ToolTip.visible: model.key === "VIRTUAL FLT" && toolMouse.containsMouse && !toolDelegate.dragging
+                        Controls.ToolTip.text: "VIRTUAL FLIGHT"
+                        Controls.ToolTip.delay: 500
+
                         MouseArea {
+                            id: toolMouse
                             anchors.fill: parent
                             preventStealing: true
                             hoverEnabled: true
