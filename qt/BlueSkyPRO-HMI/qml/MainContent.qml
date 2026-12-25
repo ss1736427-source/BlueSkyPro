@@ -956,6 +956,8 @@ Item {
 
                 root.manualSetRequested = false
                 root.manualSetBlocked = true
+                if (root.virtualMapping)
+                    missionProfileWindow.seedVirtualMissionWindow()
                 if (root.ensureMissionNotams(true))
                     rightPanel.calculateManualMission()
             }
