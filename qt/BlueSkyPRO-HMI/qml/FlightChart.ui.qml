@@ -389,7 +389,8 @@ Item {
         id: panelSettings
         anchors.top: parent.top
         anchors.right: parent.right
-        anchors.margins: 10
+        anchors.topMargin: 10
+        anchors.rightMargin: root.rightPanelWidth + 10
         z: 400
         onClicked: panelSettingsPopup.open = !panelSettingsPopup.open
     }
@@ -399,8 +400,9 @@ Item {
         anchors.top: parent.top
         anchors.right: parent.right
         anchors.topMargin: 44
-        width: 260
-        height: Math.min(parent.height - 54, 410)
+        anchors.rightMargin: root.rightPanelWidth + 10
+        width: Math.max(0, Math.min(260, parent.width - root.rightPanelWidth - root.leftPanelWidth - 20))
+        height: Math.max(0, Math.min(parent.height - 54, contentHeight))
         title: "MAP SETTINGS"
         enabledTools: tools.filter(function(t) { return t !== "Debug Tools" })
         tools: ["Base Map", "Airspace / Restrictions", "NOTAM", "Weather Layers", "Route / Waypoints", "UAV Display", "Planned / Actual Track", "Map Interaction", "Debug Tools"]
@@ -410,9 +412,10 @@ Item {
     PanelSettingsPopup {
         id: debugSettings
         anchors.top: panelSettingsPopup.bottom
-        anchors.right: parent.right
-        width: 260
-        height: Math.min(290, parent.height - y)
+        anchors.topMargin: 10
+        anchors.right: panelSettingsPopup.right
+        width: panelSettingsPopup.width
+        height: Math.max(0, Math.min(contentHeight, parent.height - y - 10))
         title: "DEBUG TOOLS"
         tools: ["perf-snapshot","viewport-audit","perf-monitor-open","notam-debug-open","map-status","notam-legend","legacy-map","notam-auto"]
         enabledTools: []
