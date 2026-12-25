@@ -5,6 +5,7 @@ Item {
     implicitWidth: 28
     implicitHeight: 28
 
+    property color glyphColor: "#32FFFF"
     signal clicked()
 
     Rectangle {
@@ -18,14 +19,15 @@ Item {
     // Draw the system-tools glyph as geometry so it renders identically
     // regardless of the installed font or Qt Design Studio glyph fallback.
     Column {
-        anchors.centerIn: parent
+        x: Math.round((parent.width - width) / 2)
+        y: Math.round((parent.height - height) / 2)
         spacing: 3
         Repeater {
             model: 3
             delegate: Rectangle {
                 width: 12
-                height: 1.5
-                color: "#32FFFF"
+                height: 1
+                color: root.glyphColor
             }
         }
     }
