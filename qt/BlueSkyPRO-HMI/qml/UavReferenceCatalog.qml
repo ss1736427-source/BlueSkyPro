@@ -168,8 +168,14 @@ Item {
         property int currentIndex: 0
         property var sections: ["mass", "motion", "environment", "energy", "equipment"]
         property var sectionNames: ["Масса", "Динамика", "Допустимые условия", "Энергия", "Оборудование"]
-        readonly property bool thematicAvailable: passport !== null && ["DJI-MAVIC-3E","DJI-MAVIC-3T"].indexOf(passport.modelId) >= 0
-        readonly property var fragments: [
+        readonly property bool thematicAvailable: passport !== null && ["DJI-MAVIC-3E","DJI-MAVIC-3T","DJI-M350-RTK"].indexOf(passport.modelId) >= 0
+        readonly property var fragments: passport && passport.modelId === "DJI-M350-RTK" ? [
+            [{names:["Max Takeoff Weight"]}],
+            [{names:["Max Ascent Speed"]}],
+            [{names:["Max Wind Speed Resistance"]}],
+            [{names:["Max Flight Time"]}],
+            [{names:["Supported DJI Gimbals"]}]
+        ] : [
             [{names:["Weight (with propellers, without accessories)","Вес (с пропеллерами, без принадлежностей) [1]"]},{names:["Max Takeoff Weight","Максимальный взлетный вес"]}],
             [{names:["Max Ascent Speed","Максимальная скорость подъема"]},{names:["Max Descent Speed","Максимальная скорость спуска"]},{names:["Max Horizontal Speed (at sea level, no wind)","Максимальная скорость полета (на уровне моря, без ветра)"]},{names:["Max Pitch Angle","Максимальный угол тангажа"]},{names:["Max Angular Velocity","Максимальная угловая скорость"]}],
             [{names:["Max Wind Speed Resistance","Максимальное сопротивление скорости ветра"]},{names:["Max Takeoff Altitude","Максимальная высота взлета над уровнем моря"]},{names:["Operating Temperature Range"],before:["Wide Camera"]}],
@@ -189,7 +195,7 @@ Item {
         function fieldsFor(index) {
             if (!passport) return []
             var group = passport[sections[index]] || {}
-            var result = Object.keys(group).map(function(key) { return {key:key, field:group[key]} })
+            var result = Object.keys(group).filter(function(key) { return key !== "wingspanM" || passport.motionClass !== "MULTIROTOR" }).map(function(key) { return {key:key, field:group[key]} })
             if (index === 3) {
                 var ref = passport.standardConfigurationReference || {}
                 ;["batteryCapacityMah","batteryVoltageV","energyConsumption"].forEach(function(key) {
@@ -202,15 +208,11 @@ Item {
             return !field || field.value === null || field.value === undefined ? "Не определено" : String(field.value) + (units[key] || "")
         }
         readonly property var activeFields: fieldsFor(currentIndex)
-        readonly property int rowCount: {
-            var count = 1
-            for (var i=0; i<sections.length; ++i) count = Math.max(count, Math.ceil(fieldsFor(i).length/2))
-            return count
-        }
+        readonly property int rowCount: Math.max(1, Math.ceil(activeFields.length / 2))
         parent: root
         anchors.centerIn: parent
         width: Math.min(root.width - 24, 920)
-        height: Math.min(root.height - 24, 640)
+        height: Math.min(root.height - 24, 490)
         modal: true
         padding: 16
         onOpened: currentIndex = 0
@@ -246,6 +248,8 @@ Item {
                         enabled: passportDialog.thematicAvailable
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
+                            sourceDialog.documentUrl = passportDialog.passport.modelId === "DJI-M350-RTK" ? "https://enterprise.dji.com/matrice-350-rtk/specs" : "https://enterprise.dji.com/mavic-3-enterprise/specs"
+                            sourceDialog.documentTitle = passportDialog.passport.model + " — Specs"
                             sourceDialog.terms = passportDialog.fragments[passportDialog.currentIndex].slice()
                             sourceDialog.open()
                         }
@@ -286,7 +290,7 @@ Item {
                             height: Math.max(0,(parent.height - 24)/5)
                             radius: 5
                             color: passportDialog.currentIndex === index ? "#124761" : root.card
-                            Text { anchors.fill: parent; anchors.margins: 8; verticalAlignment: Text.AlignVCenter; wrapMode: Text.Wrap; color: root.fg; text: modelData; font.pixelSize: 13 }
+                            Text { anchors.fill: parent; anchors.margins: 8; verticalAlignment: Text.AlignVCenter; wrapMode: Text.Wrap; color: root.fg; text: ["⚖", "◴", "≋", "ϟ", "▣"][index] + "   " + modelData; font.pixelSize: 13 }
                             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: passportDialog.currentIndex = index }
                         }
                     }
@@ -346,7 +350,9 @@ Item {
         width: Math.min(root.width - 24, 1100)
         height: Math.min(root.height - 24, 800)
         modal: true
-        title: "DJI Mavic 3 Enterprise — Specs"
+        title: documentTitle
+        property string documentTitle: ""
+        property string documentUrl: ""
         standardButtons: Dialog.Close
         property var terms: []
         property int termIndex: 0
@@ -393,7 +399,7 @@ Item {
                             target: sourceDialog
                             function onRequestSearch() { searchTimer.restart() }
                         }
-                        url: "https://enterprise.dji.com/mavic-3-enterprise/specs"
+                        url: sourceDialog.documentUrl
                         onLoadingChanged: function(request) {
                             if (request.status === WebEngineView.LoadSucceededStatus) {
                                 sourceDialog.attempts = 0
