@@ -12,7 +12,17 @@ Item {
 
     readonly property var selectedType: selectedTypeIndex >= 0 && selectedTypeIndex < typeRecords.length
         ? typeRecords[selectedTypeIndex] : null
-    readonly property var visibleModels: selectedType ? UavCatalog.modelsForType(selectedType.id) : modelRecords
+    // Browse-only secondary classifications; canonical typeId and planning contracts remain unchanged.
+    readonly property var secondaryTypes: ({
+        "DJI-M30D":["UAV-TYPE-001"], "DJI-M30TD":["UAV-TYPE-001"],
+        "DJI-M350-RTK":["UAV-TYPE-010"], "DJI-M300-RTK":["UAV-TYPE-010"],
+        "DJI-M4T":["UAV-TYPE-008","UAV-TYPE-009"]
+    })
+    readonly property var visibleModels: selectedType ? modelRecords.filter(function(m) {
+        return m.typeId === selectedType.id || (root.secondaryTypes[m.id] || []).indexOf(selectedType.id) >= 0
+    }).sort(function(a,b) {
+        return a.manufacturer.localeCompare(b.manufacturer) || a.model.localeCompare(b.model)
+    }) : []
 
     readonly property color bg: "#07121D"
     readonly property color card: "#102333"
@@ -62,7 +72,8 @@ Item {
                 delegate: Rectangle {
                     required property var modelData
                     required property int index
-                    width: Math.max(82, (parent.width - (root.typeRecords.length - 1) * 6) / root.typeRecords.length)
+                    width: Math.max(0, (parent.width - (root.typeRecords.length - 1) * 6) / root.typeRecords.length)
+                    clip: true
                     height: 34; radius: 4
                     color: root.selectedTypeIndex === index ? "#07517A" : root.card
                     border.color: root.selectedTypeIndex === index ? root.cyan : root.line
@@ -71,34 +82,17 @@ Item {
                         width: parent.width - 8
                         text: modelData.name
                         color: root.fg
-                        font.pixelSize: 9
+                        height: parent.height - 6
+                        font.pixelSize: 12
+                        minimumPixelSize: 1
+                        fontSizeMode: Text.HorizontalFit
+                        wrapMode: Text.NoWrap
+                        verticalAlignment: Text.AlignVCenter
                         horizontalAlignment: Text.AlignHCenter
-                        elide: Text.ElideRight
                     }
-                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { root.selectedTypeIndex = index; root.selectedModelIndex = -1 } }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { root.selectedModelIndex = -1; root.selectedTypeIndex = index } }
                 }
             }
-        }
-
-        Rectangle {
-            width: parent.width
-            height: Math.min(140, typeInfo.implicitHeight + 24)
-            radius: 7; color: root.card; border.color: root.line
-            Column {
-                id: typeInfo
-                anchors.fill: parent; anchors.margins: 12; spacing: 6
-                Text { text: root.selectedType ? root.selectedType.id + "  /  " + root.selectedType.nameEn : ""; color: root.cyan; font.pixelSize: 10; font.bold: false }
-                Text { width: parent.width; text: root.selectedType ? root.selectedType.description : ""; color: root.fg; font.pixelSize: 12; wrapMode: Text.Wrap }
-                Text { width: parent.width; text: root.selectedType ? "Возможности: " + root.selectedType.capabilities.join(" · ") : ""; color: root.muted; font.pixelSize: 10; wrapMode: Text.Wrap }
-                Text { width: parent.width; text: root.selectedType ? "Условия планирования: " + root.selectedType.planningNotes : ""; color: root.amber; font.pixelSize: 10; wrapMode: Text.Wrap }
-            }
-        }
-
-        Row {
-            width: parent.width
-            Text { text: "МОДЕЛИ В СПРАВОЧНИКЕ"; color: root.cyan; font.pixelSize: 11; font.bold: false }
-            Item { width: Math.max(0, parent.width - 250); height: 1 }
-            Text { text: root.visibleModels.length + " записей"; color: root.muted; font.pixelSize: 10 }
         }
 
         Rectangle {
@@ -153,7 +147,14 @@ Item {
         }
         readonly property var activeFields: fieldsFor(currentIndex)
         readonly property int rowCount: Math.max(1, Math.ceil(activeFields.length / 2))
+        Text {
+            anchors.centerIn: parent
+            visible: !passportDialog.passport
+            text: "Нет моделей в справочнике"
+            color: root.muted
+        }
         Column {
+            visible: passportDialog.passport !== null
             anchors.fill: parent
             anchors.margins: 8
             spacing: 12
@@ -181,7 +182,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.max(100, parent.width - Math.floor(parent.width * 0.29) - originalLink.width - modelIcon.width - 36)
                     model: root.visibleModels.map(function(m) { return m.manufacturer + " " + m.model })
-                    currentIndex: root.visibleModels.length ? Math.max(0, root.selectedModelIndex) : -1
+                    currentIndex: root.visibleModels.length ? Math.max(0, Math.min(root.selectedModelIndex, root.visibleModels.length - 1)) : -1
                     onActivated: function(index) { root.selectedModelIndex = index; passportDialog.currentIndex = 0 }
                     contentItem: Text {
                         leftPadding: 10; rightPadding: 24
@@ -257,7 +258,7 @@ Item {
                             radius: 5
                             color: passportDialog.currentIndex === index ? "#07517A" : root.card
                             border.color: passportDialog.currentIndex === index ? root.cyan : root.line
-                            Text { anchors.fill: parent; anchors.margins: 8; verticalAlignment: Text.AlignVCenter; wrapMode: Text.Wrap; color: root.fg; text: ["⚖", "◴", "≋", "ϟ", "▣"][index] + "   " + modelData; font.pixelSize: 13 }
+                            Text { anchors.fill: parent; anchors.margins: 8; verticalAlignment: Text.AlignVCenter; wrapMode: Text.Wrap; color: root.fg; text: modelData; font.pixelSize: 13 }
                             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: passportDialog.currentIndex = index }
                         }
                     }
