@@ -466,6 +466,58 @@ Item {
         return area.valid ? "MISSION_SNAPSHOT_REQUIRED" : "MAP_VIEWPORT"
     }
 
+    // Display-only conservative spatial screening. Never filter planner or map inputs.
+    function missionListNotams() {
+        var records = root.activeNotamRecords() || []
+        var doc
+        try { doc = JSON.parse(String(root.activeMissionModelJson || "{}")) }
+        catch (e) { return records }
+        var points = []
+        function collect(value, target) {
+            if (!Array.isArray(value)) return
+            if (value.length >= 2 && typeof value[0] === "number" && typeof value[1] === "number") {
+                if (Number.isFinite(value[0]) && Number.isFinite(value[1])
+                        && Math.abs(value[0]) <= 180 && Math.abs(value[1]) <= 90)
+                    target.push(value)
+                return
+            }
+            value.forEach(function(v) { collect(v, target) })
+        }
+        ;(doc.geometryObjects || []).forEach(function(o) { collect(o.coordinates, points) })
+        var route = root.lifecycleCurrentRouteSnapshot
+        if (route && String(route.missionId) === String(root.missionId))
+            (route.waypoints || []).forEach(function(p) {
+                var lon = Number(p.longitudeDeg), lat = Number(p.latitudeDeg)
+                if (Number.isFinite(lon) && Number.isFinite(lat)) points.push([lon, lat])
+            })
+        if (points.length < 3) return records
+        function bounds(p) {
+            var b = [180, 90, -180, -90]
+            p.forEach(function(v) {
+                b[0] = Math.min(b[0], v[0]); b[1] = Math.min(b[1], v[1])
+                b[2] = Math.max(b[2], v[0]); b[3] = Math.max(b[3], v[1])
+            })
+            return b
+        }
+        var b = bounds(points)
+        var margin = Math.max(3704, Number(missionProfileWindow.notamPlanningInputs().notamSafetyBufferM) || 0)
+        var dy = margin / 110000
+        var dx = dy / Math.max(0.01, Math.cos(Math.min(89.9, Math.max(Math.abs(b[1]), Math.abs(b[3])) + dy) * Math.PI / 180))
+        if (b[2] - b[0] > 180 || b[0] - dx < -180 || b[2] + dx > 180) return records
+        return records.filter(function(record) {
+            var g = record.geometry
+            try { if (record.geometryJson) g = JSON.parse(record.geometryJson) }
+            catch (e) { return true }
+            if (!g || (g.type !== "Polygon" && g.type !== "MultiPolygon")) return true
+            var p = []; collect(g.coordinates, p)
+            if (!p.length) return true
+            var n = bounds(p)
+            if (n[2] - n[0] > 180) return true
+            return n[0] <= b[2] + dx && n[2] >= b[0] - dx
+                && n[1] <= b[3] + dy && n[3] >= b[1] - dy
+        })
+    }
+
     function activeNotamRecords() {
         if (typeof faaNmsClient === "undefined" || faaNmsClient === null)
             return []
@@ -905,7 +957,7 @@ Item {
             onGeometryCommand: function(command, value) { flightChart.geometryCommand(command, value) }
             pilotActions: root.pilotChecklistActions
             readinessStatus: root.lifecycleReadinessStatus
-            notamRecords: root.activeNotamRecords()
+            notamRecords: root.missionListNotams()
             notamSnapshotId: root.activeNotamSnapshotId()
             warningActive: root.warningActive
             manualCreationMode: root.missionCreationMode
