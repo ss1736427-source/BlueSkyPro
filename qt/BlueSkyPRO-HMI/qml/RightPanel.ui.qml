@@ -555,7 +555,7 @@ Item {
     // INFORMATION is the fixed right-panel title, not a reorderable card.
     Rectangle {
         id: informationTitleCard
-        visible: root.selectedOperationalTool === ""
+        visible: true
         x: 16
         y: 8
         width: parent.width - 32
@@ -580,9 +580,9 @@ Item {
         id: checklistCard
         visible: root.panelVisible("Checklist")
         x: 16
-        y: root.selectedOperationalTool === "CHECKLIST" ? 0 : (root.draggingPanel === "Checklist" ? root.dragVisualY : root.panelPositionY("Checklist"))
+        y: root.selectedOperationalTool === "CHECKLIST" ? informationTitleCard.y + informationTitleCard.height + 8 : (root.draggingPanel === "Checklist" ? root.dragVisualY : root.panelPositionY("Checklist"))
         width: parent.width - 32
-        height: root.checklistComplete ? 34 : (root.selectedOperationalTool === "CHECKLIST" ? Math.max(34, atcWorkArea.y - 8) : Math.min(48 + checklistList.implicitHeight, Math.max(90, parent.height * 0.34)))
+        height: root.checklistComplete ? 34 : (root.selectedOperationalTool === "CHECKLIST" ? Math.max(34, atcWorkArea.y - informationTitleCard.y - informationTitleCard.height - 16) : Math.min(48 + checklistList.implicitHeight, Math.max(90, parent.height * 0.34)))
         clip: root.selectedOperationalTool !== ""
         radius: 8
         color: "transparent"
@@ -744,9 +744,9 @@ Item {
         id: operationalCard
         visible: root.panelVisible("Flight Conditions")
         x: 16
-        y: root.selectedOperationalTool !== "" ? 0 : (root.draggingPanel === "Flight Conditions" ? root.dragVisualY : root.panelPositionY("Flight Conditions"))
+        y: root.selectedOperationalTool !== "" ? informationTitleCard.y + informationTitleCard.height + 8 : (root.draggingPanel === "Flight Conditions" ? root.dragVisualY : root.panelPositionY("Flight Conditions"))
         width: parent.width - 32
-        height: root.selectedOperationalTool !== "" ? Math.max(34, atcWorkArea.y - 8) : 94
+        height: root.selectedOperationalTool !== "" ? Math.max(34, atcWorkArea.y - informationTitleCard.y - informationTitleCard.height - 16) : 94
         radius: 8
         color: root.selectedOperationalTool !== "" ? root.bg : "transparent"
         // Hide the shared Flight Conditions frame while NOTAM is expanded.
@@ -1002,9 +1002,9 @@ Item {
         id: informationCard
         visible: root.panelVisible("Alerting")
         x: 16
-        y: root.selectedOperationalTool === "ALERTING" ? 0 : (root.draggingPanel === "Alerting" ? root.dragVisualY : root.panelPositionY("Alerting"))
+        y: root.selectedOperationalTool === "ALERTING" ? informationTitleCard.y + informationTitleCard.height + 8 : (root.draggingPanel === "Alerting" ? root.dragVisualY : root.panelPositionY("Alerting"))
         width: parent.width - 32
-        height: root.selectedOperationalTool === "ALERTING" ? Math.max(34, atcWorkArea.y - 8) : Math.max(72, Math.min(root.informationAvailableHeight, (root.selectedInformationMessage ? informationDetailsColumn.implicitHeight : informationList.implicitHeight) + 48))
+        height: root.selectedOperationalTool === "ALERTING" ? Math.max(34, atcWorkArea.y - informationTitleCard.y - informationTitleCard.height - 16) : Math.max(72, Math.min(root.informationAvailableHeight, (root.selectedInformationMessage ? informationDetailsColumn.implicitHeight : informationList.implicitHeight) + 48))
         clip: root.selectedOperationalTool !== ""
         radius: 8
         color: "transparent"
@@ -1499,9 +1499,9 @@ Item {
     PanelSettingsButton {
         id: panelSettings
         active: panelSettingsPopup.open
-        anchors.top: parent.top
-        anchors.right: parent.right
-        anchors.margins: 10
+        anchors.verticalCenter: informationTitleCard.verticalCenter
+        anchors.right: informationTitleCard.right
+        anchors.rightMargin: 0
         z: 400
         onClicked: panelSettingsPopup.open = !panelSettingsPopup.open
     }
