@@ -241,20 +241,12 @@ Item {
                 }
             }
 
-            Text {
-                width: 18
-                horizontalAlignment: Text.AlignHCenter
-                text: "≡"
-                color: root.panelConfigOpen ? root.text : root.cyan
-                font.family: "Roboto"
-                font.pixelSize: 16
-
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: {
-                        root.panelConfigOpen = !root.panelConfigOpen
-                        root.missionTemplateMenuRequested()
-                    }
+            PanelSettingsButton {
+                width: 28
+                height: 28
+                onClicked: {
+                    root.panelConfigOpen = !root.panelConfigOpen
+                    root.missionTemplateMenuRequested()
                 }
             }
         }
