@@ -1401,6 +1401,7 @@ Item {
 
     BottomToolbar {
         id: bottomToolbar
+        virtualExecutionEnabled: root.virtualExecutionEnabled
         visible: root.activeTool !== "ADMIN"
         anchors.left: parent.left
         anchors.right: parent.right
