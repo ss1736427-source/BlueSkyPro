@@ -94,6 +94,13 @@ function virtualMt01Reference(mode, templateIds) {
         vehicle: vehicle, camera: camera,
         cameraParameters: {
             cameraConfigurationId: cameraId, imageWidthPx: 5280, imageHeightPx: 3956,
+            // Nominal optical model and representative sandbox planning assumptions.
+            // Not a measured calibration or operational flight authorization.
+            focalLengthMm: 12.29, pixelPitchUm: 3.28,
+            targetGsdCmPx: 2.5, forwardOverlapPercent: 80, sideOverlapPercent: 70,
+            minimumAltitudeAglM: 30, maximumAltitudeAglM: 120,
+            cruiseSpeedMps: 5, lineAngleDeg: 0,
+            planningParameterOrigin: "REPRESENTATIVE_SIMULATION_ASSUMPTIONS",
             intrinsicCalibrationVerified: false, calibrationSourceReference: model.source
         },
         aircraft: {
