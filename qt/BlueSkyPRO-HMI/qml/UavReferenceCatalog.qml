@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtWebEngine
 import "UavReferenceCatalog.js" as UavCatalog
 
 Item {
@@ -235,9 +236,8 @@ Item {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
-                                    var parts = sourceRow.fragments[sectionTabs.currentIndex]
-                                    var directives = parts.map(function(part) { return "text=" + encodeURIComponent(part) })
-                                    Qt.openUrlExternally("https://enterprise.dji.com/mavic-3-enterprise/specs#:~:" + directives.join("&"))
+                                    sourceDialog.terms = sourceRow.fragments[sectionTabs.currentIndex].slice()
+                                    sourceDialog.open()
                                 }
                             }
                         }
@@ -249,4 +249,97 @@ Item {
         }
         background: Rectangle { color: root.card; radius: 7; border.color: root.line }
     }
+    Dialog {
+        id: sourceDialog
+        parent: root
+        anchors.centerIn: parent
+        width: Math.min(root.width - 24, 1100)
+        height: Math.min(root.height - 24, 800)
+        modal: true
+        title: "DJI Mavic 3 Enterprise — Specs"
+        standardButtons: Dialog.Close
+        property var terms: []
+        property int termIndex: 0
+        property int attempts: 0
+        property string searchStatus: ""
+        property bool searching: false
+        signal requestSearch()
+        onOpened: {
+            termIndex = 0
+            attempts = 0
+            searchStatus = "Загрузка оригинала…"
+        }
+        onClosed: searching = false
+        contentItem: Column {
+            spacing: 6
+            Row {
+                width: parent.width
+                spacing: 8
+                Button {
+                    text: "Следующий фрагмент"
+                    enabled: sourceDialog.terms.length > 1 && !sourceDialog.searching
+                    onClicked: {
+                        sourceDialog.termIndex = (sourceDialog.termIndex + 1) % sourceDialog.terms.length
+                        sourceDialog.attempts = 0
+                        sourceDialog.searchStatus = "Поиск…"
+                        sourceDialog.requestSearch()
+                    }
+                }
+                Text {
+                    width: parent.width - 200
+                    color: root.fg
+                    wrapMode: Text.Wrap
+                    text: sourceDialog.searchStatus
+                }
+            }
+            Loader {
+                width: parent.width
+                height: Math.max(0, parent.height - 55)
+                active: sourceDialog.visible
+                sourceComponent: Component {
+                    WebEngineView {
+                        id: originalDocument
+                        Connections {
+                            target: sourceDialog
+                            function onRequestSearch() { searchTimer.restart() }
+                        }
+                        url: "https://enterprise.dji.com/mavic-3-enterprise/specs"
+                        onLoadingChanged: function(request) {
+                            if (request.status === WebEngineView.LoadSucceededStatus) {
+                                sourceDialog.attempts = 0
+                                searchTimer.restart()
+                            } else if (request.status === WebEngineView.LoadFailedStatus) {
+                                searchTimer.stop()
+                                sourceDialog.searchStatus = "Не удалось загрузить оригинал"
+                            }
+                        }
+                        Timer {
+                            id: searchTimer
+                            interval: 750
+                            repeat: false
+                            onRunningChanged: sourceDialog.searching = running
+                            onTriggered: {
+                                if (!sourceDialog.visible || !sourceDialog.terms.length) return
+                                var term = sourceDialog.terms[sourceDialog.termIndex]
+                                var script = "(function(){var t=" + JSON.stringify(term) + ";var a=Array.from(document.querySelectorAll('body *')).filter(function(e){return e.children.length===0 && e.textContent.trim()===t && e.getClientRects().length>0;});if(a.length!==1)return false;var e=a[0];e.scrollIntoView({block:'center'});e.style.outline='2px solid #08B9F2';return true;})()"
+                                originalDocument.runJavaScript(script, function(found) {
+                                    if (!sourceDialog.visible) return
+                                    if (found === true) {
+                                        sourceDialog.searchStatus = term
+                                    } else if (++sourceDialog.attempts < 12) {
+                                        searchTimer.restart()
+                                    } else {
+                                        sourceDialog.searchStatus = "Точный фрагмент не найден: " + term
+                                    }
+                                })
+                            }
+                        }
+                    }
+                }
+                id: sourceLoader
+            }
+        }
+        background: Rectangle { color: root.card; radius: 7; border.color: root.line }
+    }
+
 }
