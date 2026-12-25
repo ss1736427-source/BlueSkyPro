@@ -56,8 +56,9 @@ Item {
     // The VIRTUAL FLT toolbar button selects the virtual mission workspace.
     // The pinned lifecycle mode/provenance must match that workspace before READY
     // or RELEASED can be displayed; switching workspaces never promotes a status.
+    property bool virtualExecutionEnabled: false
     readonly property string lifecycleExpectedExecutionMode:
-        root.activeTool === "VIRTUAL FLT" ? "VIRTUAL" : "PHYSICAL"
+        root.virtualExecutionEnabled ? "VIRTUAL" : "PHYSICAL"
     readonly property bool lifecycleModeProvenanceMatches:
         root.lifecycleReadinessSnapshot
         && String(root.lifecycleReadinessSnapshot.executionMode || "")
@@ -893,7 +894,7 @@ Item {
             anchors.right: rightPanel.left
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            visible: root.activeTool === "VIRTUAL FLT"
+            visible: root.virtualExecutionEnabled && root.activeTool === "VIRTUAL FLT"
             z: 10
             clip: true
 
@@ -1410,6 +1411,8 @@ Item {
         onLeftPanelToggleRequested: root.leftPanelOpen = !root.leftPanelOpen
         onRightPanelToggleRequested: root.rightPanelOpen = !root.rightPanelOpen
         onToolActivated: {
+            if (tool === "VIRTUAL FLT")
+                root.virtualExecutionEnabled = !root.virtualExecutionEnabled
             root.contextOverlayOpen = false
             if (tool === "MAP") {
                 // MAP toggles both side panels as one workspace control:
