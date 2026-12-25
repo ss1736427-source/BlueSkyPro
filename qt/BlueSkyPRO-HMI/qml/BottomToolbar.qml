@@ -507,8 +507,8 @@ signal workspaceContextRequested(string tool)
                         x: visibleToolRow.xForTool(index)
                         y: (visibleToolRow.height - height) / 2
                         height: 38
-                        color: root.activeTool === model.key ? "#111F30" : "#0C1725"
-                        border.color: root.activeTool === model.key ? root.cyan : root.divider
+                        color: toolMouse.containsMouse ? "#183243" : root.activeTool === model.key ? "#111F30" : "#0C1725"
+                        border.color: toolMouse.pressed || root.activeTool === model.key ? root.cyan : root.divider
                         border.width: 1
 
                         property bool dragging: false
@@ -664,7 +664,9 @@ signal workspaceContextRequested(string tool)
             id: toolsButton
             width: 36
             height: 38
-            color: "transparent"
+            color: toolsMenuMouse.containsMouse ? "#183243" : "transparent"
+            border.width: 1
+            border.color: toolsMenuMouse.pressed || toolsPopup.visible ? root.cyan : "transparent"
 
             PanelSettingsButton {
                 anchors.centerIn: parent
@@ -672,6 +674,8 @@ signal workspaceContextRequested(string tool)
             }
 
             MouseArea {
+                id: toolsMenuMouse
+                hoverEnabled: true
                 anchors.fill: parent
                 onClicked: {
                     // Opening configuration must never expose a stale/incomplete
