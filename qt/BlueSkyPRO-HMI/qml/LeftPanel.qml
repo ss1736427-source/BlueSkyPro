@@ -258,6 +258,7 @@ Item {
             }
 
             PanelSettingsButton {
+                active: root.panelConfigOpen
                 width: 28
                 height: 28
                 onClicked: {
@@ -557,7 +558,7 @@ Item {
         width: parent.width - 32
         height: 44
         radius: 2
-        color: root.selectedSurface
+        color: profileMouse.containsMouse ? "#183243" : root.selectedSurface
         border.color: root.cyan
         border.width: 1
         z: 30
@@ -574,6 +575,9 @@ Item {
         }
 
         MouseArea {
+            id: profileMouse
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
             anchors.fill: parent
             onClicked: root.missionProfileRequested()
         }
@@ -585,8 +589,8 @@ Item {
         width: parent.width - 32
         height: 44
         radius: 2
-        color: root.card
-        border.color: root.divider
+        color: createMouse.containsMouse ? "#183243" : root.card
+        border.color: createMouse.pressed ? root.cyan : root.divider
         border.width: 1
         z: 30
 
@@ -602,6 +606,9 @@ Item {
         }
 
         MouseArea {
+            id: createMouse
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
             anchors.fill: parent
             onClicked: {
                 root.panelConfigOpen = false
