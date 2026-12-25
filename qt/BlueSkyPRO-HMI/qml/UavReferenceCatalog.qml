@@ -165,7 +165,7 @@ Item {
         id: passportDialog
         property var passport: null
         property var sections: ["mass", "motion", "environment", "energy", "equipment"]
-        property var sectionNames: ["Масса", "Динамика", "Среда", "Энергия", "Оборудование"]
+        property var sectionNames: ["Масса", "Динамика", "Допустимые условия", "Энергия", "Оборудование"]
         parent: root
         anchors.centerIn: parent
         width: Math.min(root.width - 32, 760)
@@ -204,7 +204,44 @@ Item {
                             text: modelData + ": " + (field && field.value !== null ? String(field.value) : "UNKNOWN")
                         }
                     }
-                    Text { width: parent.width; wrapMode: Text.Wrap; color: root.muted; text: passportDialog.passport ? "Источник: " + passportDialog.passport.sourceReference : "" }
+                    Row {
+                        width: parent.width
+                        spacing: 10
+                        readonly property bool thematicAvailable: passportDialog.passport
+                            && passportDialog.passport.modelId === "DJI-MAVIC-3E"
+                        readonly property var fragments: [
+                            ["Weight (with propellers, without accessories)", "Max Takeoff Weight"],
+                            ["Max Ascent Speed", "Max Descent Speed", "Max Horizontal Speed"],
+                            ["Max Wind Speed Resistance", "Max Takeoff Altitude", "Operating Temperature"],
+                            ["Max Flight Time (no wind)", "Standard Voltage"],
+                            ["Wide Camera", "RTK Module"]
+                        ]
+                        id: sourceRow
+                        Text {
+                            width: parent.width - originalLink.width - 10
+                            wrapMode: Text.Wrap
+                            color: root.muted
+                            text: !passportDialog.passport ? "" : sourceRow.thematicAvailable
+                                ? "DJI Mavic 3 Enterprise — Specs"
+                                : "Тематическая привязка источника не проверена: " + passportDialog.passport.sourceReference
+                        }
+                        Text {
+                            id: originalLink
+                            visible: sourceRow.thematicAvailable
+                            text: "Оригинал"
+                            color: root.cyan
+                            font.underline: true
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    var parts = sourceRow.fragments[sectionTabs.currentIndex]
+                                    var directives = parts.map(function(part) { return "text=" + encodeURIComponent(part) })
+                                    Qt.openUrlExternally("https://enterprise.dji.com/mavic-3-enterprise/specs#:~:" + directives.join("&"))
+                                }
+                            }
+                        }
+                    }
                     Text { width: parent.width; wrapMode: Text.Wrap; color: root.muted; text: passportDialog.passport ? passportDialog.passport.notes : "" }
                     Text { width: parent.width; wrapMode: Text.Wrap; color: root.amber; text: passportDialog.passport ? "Не подтверждено: " + passportDialog.passport.unresolved.join(", ") : "" }
                 }
