@@ -60,6 +60,7 @@ Item {
     property real dragVisualY: 0
     property real dragGrabOffsetY: 0
     property var panelPositions: ({})
+    property var fixedVisualPositions: ({})
 
     function loadPanelPositions() {
         var result = {}
@@ -106,7 +107,7 @@ Item {
     }
 
     function panelPositionY(key) {
-        var value = panelPositions[key]
+        var value = root.fixedSections && fixedVisualPositions[key] !== undefined ? fixedVisualPositions[key] : panelPositions[key]
         if (value === undefined)
             return panelBaseY(key)
         return value
@@ -165,7 +166,7 @@ Item {
         for (var i = 0; i < keys.length; ++i) {
             var key = keys[i]
             if (panelVisible(key))
-                items.push({ key: key, y: panelPositionY(key), h: panelHeight(key) })
+                items.push({ key: key, y: panelPositions[key] === undefined ? panelBaseY(key) : panelPositions[key], h: panelHeight(key) })
         }
 
         // FIXED means saved panel positions are operator-controlled and must
@@ -197,11 +198,12 @@ Item {
             }
             for (var e = 0; e < items.length; ++e)
                 fixedPositions[items[e].key] = Math.round(items[e].y)
-            panelPositions = fixedPositions
-            savePanelPositions()
+            // Temporary collision offsets must never overwrite locked anchors.
+            fixedVisualPositions = fixedPositions
             return
         }
 
+        fixedVisualPositions = ({})
         // Clamp saved positions first.
         for (var j = 0; j < items.length; ++j)
             items[j].y = Math.max(top, Math.min(bottomLimit - items[j].h, items[j].y))
@@ -1501,6 +1503,8 @@ Item {
             panelOrderSettings.fixedSections = fixed
             panelOrderSettings.sync()
             root.fixedSections = fixed
+            root.fixedVisualPositions = ({})
+            Qt.callLater(root.reflowPanelPositions)
         }
         tools: ["Checklist", "Weather", "NOTAM", "Information", "Readiness", "Validation", "Send Flight Plan", "Start Mission", "Map Alerts"]
         toolGroups: [
