@@ -113,6 +113,7 @@ Item {
     onTemplatesExpandedChanged: if (!templatesExpanded) flyoutOpen = false
     onVisibleChanged: if (!visible) flyoutOpen = false
     property bool analysisVisible: true
+    property bool missionProfileActive: false
 
     signal hideMissionRequested()
     signal restoreMissionRequested()
@@ -558,8 +559,8 @@ Item {
         width: parent.width - 32
         height: 44
         radius: 2
-        color: profileMouse.containsMouse ? "#183243" : root.selectedSurface
-        border.color: root.cyan
+        color: profileMouse.containsMouse ? "#183243" : root.missionProfileActive ? root.selectedSurface : root.card
+        border.color: profileMouse.pressed || root.missionProfileActive ? root.cyan : root.divider
         border.width: 1
         z: 30
 
