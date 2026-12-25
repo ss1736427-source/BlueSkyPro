@@ -168,13 +168,13 @@ Item {
         property int currentIndex: 0
         property var sections: ["mass", "motion", "environment", "energy", "equipment"]
         property var sectionNames: ["Масса", "Динамика", "Допустимые условия", "Энергия", "Оборудование"]
-        readonly property bool thematicAvailable: passport !== null && passport.modelId === "DJI-MAVIC-3E"
+        readonly property bool thematicAvailable: passport !== null && ["DJI-MAVIC-3E","DJI-MAVIC-3T"].indexOf(passport.modelId) >= 0
         readonly property var fragments: [
-            ["Weight (with propellers, without accessories)", "Max Takeoff Weight"],
-            ["Max Ascent Speed", "Max Descent Speed", "Max Horizontal Speed"],
-            ["Max Wind Speed Resistance", "Max Takeoff Altitude", "Operating Temperature"],
-            ["Max Flight Time (no wind)", "Standard Voltage"],
-            ["Wide Camera", "RTK Module"]
+            [{names:["Weight (with propellers, without accessories)","Вес (с пропеллерами, без принадлежностей) [1]"]},{names:["Max Takeoff Weight","Максимальный взлетный вес"]}],
+            [{names:["Max Ascent Speed","Максимальная скорость подъема"]},{names:["Max Descent Speed","Максимальная скорость спуска"]},{names:["Max Horizontal Speed (at sea level, no wind)","Максимальная скорость полета (на уровне моря, без ветра)"]},{names:["Max Pitch Angle","Максимальный угол тангажа"]},{names:["Max Angular Velocity","Максимальная угловая скорость"]}],
+            [{names:["Max Wind Speed Resistance","Максимальное сопротивление скорости ветра"]},{names:["Max Takeoff Altitude","Максимальная высота взлета над уровнем моря"]},{names:["Operating Temperature Range"],before:["Wide Camera"]}],
+            [{names:["Max Flight Time (no wind)","Максимальное время полета (без ветра)"]},{names:["Max Hovering Time (no wind)","Максимальное время зависания (без ветра)"]},{names:["Capacity"],after:["Battery"],before:["Charger"]},{names:["Standard Voltage"],after:["Battery"],before:["Charger"]},{names:["Energy"],after:["Battery"],before:["Charger"]}],
+            [{names:["Wide Camera"]},{names:["Max Image Size"],after:["Wide Camera"],before:["Tele Camera","Телекамера"]},{names:["Shutter Speed"],after:["Wide Camera"],before:["Tele Camera","Телекамера"]},{names:["GNSS"],before:["Wide Camera"]},{names:["RTK Module"]},{names:["Gimbal"]}]
         ]
         readonly property var labels: ({
             massKg:"Масса БПЛА", massWithBatteryKg:"Масса с АКБ", mtowKg:"Макс. взлётная масса", maxPayloadKg:"Полезная нагрузка", wingspanM:"Размах крыла",
@@ -251,7 +251,7 @@ Item {
                         }
                     }
                     ToolTip.visible: sourceHover.hovered
-                    ToolTip.text: passportDialog.thematicAvailable ? "DJI Mavic 3 Enterprise — Specs" : "Тематическая привязка не проверена"
+                    ToolTip.text: passportDialog.thematicAvailable ? "DJI Mavic 3 Enterprise Series — Specs" : "Тематическая привязка не проверена"
                     HoverHandler { id: sourceHover }
                 }
                 Image {
@@ -411,15 +411,15 @@ Item {
                             onTriggered: {
                                 if (!sourceDialog.visible || !sourceDialog.terms.length) return
                                 var term = sourceDialog.terms[sourceDialog.termIndex]
-                                var script = "(function(){var t=" + JSON.stringify(term) + ";var a=Array.from(document.querySelectorAll('body *')).filter(function(e){return e.children.length===0 && e.textContent.trim()===t && e.getClientRects().length>0;});if(a.length!==1)return false;var e=a[0];e.scrollIntoView({block:'center'});e.style.outline='2px solid #08B9F2';return true;})()"
+                                var script = "(function(t){function norm(v){return v.replace(/\\s+/g,' ').trim().replace(/\\s*\\[\\d+\\]$/,'');}var nodes=Array.from(document.querySelectorAll('body *')).filter(function(e){return e.getClientRects().length>0&&getComputedStyle(e).visibility==='visible'&&e.children.length===0;});function matches(e,n){return n.some(function(x){return norm(e.textContent)===norm(x);});}var hits=nodes.filter(function(e,i){if(!matches(e,t.names))return false;if(t.after&&!nodes.slice(0,i).some(function(x){return matches(x,t.after);}))return false;if(t.before&&!nodes.slice(i+1).some(function(x){return matches(x,t.before);}))return false;return true;});if(hits.length!==1)return false;document.querySelectorAll('[data-bluesky-source]').forEach(function(e){e.style.outline=e.getAttribute('data-bluesky-source');e.removeAttribute('data-bluesky-source');});var e=hits[0];e.setAttribute('data-bluesky-source',e.style.outline);e.style.outline='2px solid #08B9F2';e.scrollIntoView({block:'center'});return true;})" + "(" + JSON.stringify(term) + ")"
                                 originalDocument.runJavaScript(script, function(found) {
                                     if (!sourceDialog.visible) return
                                     if (found === true) {
-                                        sourceDialog.searchStatus = term
+                                        sourceDialog.searchStatus = term.names[0]
                                     } else if (++sourceDialog.attempts < 12) {
                                         searchTimer.restart()
                                     } else {
-                                        sourceDialog.searchStatus = "Точный фрагмент не найден: " + term
+                                        sourceDialog.searchStatus = "Точный фрагмент не найден: " + term.names[0]
                                     }
                                 })
                             }
