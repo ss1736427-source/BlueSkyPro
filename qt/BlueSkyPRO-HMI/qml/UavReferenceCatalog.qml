@@ -104,8 +104,8 @@ Item {
         readonly property var passport: root.visibleModels.length ? UavCatalog.passportCard(root.visibleModels[Math.max(0, Math.min(root.selectedModelIndex, root.visibleModels.length - 1))].id) : null
         onPassportChanged: currentIndex = 0
         property int currentIndex: 0
-        property var sections: ["mass", "motion", "environment", "energy", "equipment"]
-        property var sectionNames: ["Масса", "Динамика", "Допустимые условия", "Энергия", "Оборудование"]
+        property var sections: ["mass", "motion", "environment", "energy", "equipment", "documentation"]
+        property var sectionNames: ["Масса", "Динамика", "Допустимые условия", "Энергия", "Оборудование", "Документация"]
         readonly property bool thematicAvailable: passport !== null && ["DJI-MAVIC-3E","DJI-MAVIC-3T","DJI-M350-RTK"].indexOf(passport.modelId) >= 0
         readonly property var fragments: passport && passport.modelId === "DJI-M350-RTK" ? [
             [{names:["Max Takeoff Weight"]}],
@@ -171,16 +171,12 @@ Item {
                         text: passportDialog.passport ? passportDialog.passport.manufacturer + " " + passportDialog.passport.model : ""
                         color: root.fg; font.pixelSize: 20; font.bold: true; elide: Text.ElideRight
                     }
-                    Text {
-                        width: parent.width
-                        text: passportDialog.passport ? "MTOW  " + passportDialog.displayValue("mtowKg",passportDialog.passport.mass.mtowKg) + "    ·    Полёт (тест)  " + passportDialog.displayValue("maxFlightTimeMin",passportDialog.passport.energy.maxFlightTimeMin) + "    ·    Ветер  " + passportDialog.displayValue("maxWindMps",passportDialog.passport.environment.maxWindMps) : ""
-                        color: root.cyan; font.pixelSize: 12; wrapMode: Text.Wrap
-                    }
+
                 }
                 ComboBox {
                     id: modelSelector
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Math.max(100, parent.width - Math.floor(parent.width * 0.29) - originalLink.width - modelIcon.width - 36)
+                    width: Math.max(100, parent.width - Math.floor(parent.width * 0.29) - modelIcon.width - 24)
                     model: root.visibleModels.map(function(m) { return m.manufacturer + " " + m.model })
                     currentIndex: root.visibleModels.length ? Math.max(0, Math.min(root.selectedModelIndex, root.visibleModels.length - 1)) : -1
                     onActivated: function(index) { root.selectedModelIndex = index; passportDialog.currentIndex = 0 }
@@ -211,6 +207,7 @@ Item {
                 }
                 Text {
                     id: originalLink
+                    visible: false
                     anchors.verticalCenter: parent.verticalCenter
                     text: "Оригинал ↗"
                     color: passportDialog.thematicAvailable ? root.cyan : root.muted
@@ -254,7 +251,7 @@ Item {
                             required property string modelData
                             required property int index
                             width: parent.width
-                            height: Math.max(0,(parent.height - 24)/5)
+                            height: Math.max(0,(parent.height - 30)/6)
                             radius: 5
                             color: passportDialog.currentIndex === index ? "#07517A" : root.card
                             border.color: passportDialog.currentIndex === index ? root.cyan : root.line
@@ -267,7 +264,23 @@ Item {
                     color: root.card; border.color: root.line; radius: 5
                     width: parent.width - Math.floor(parent.width * 0.28) - 12
                     height: parent.height
+                    Column {
+                        visible: passportDialog.currentIndex === 5
+                        anchors.fill: parent; anchors.margins: 12
+                        spacing: 8
+                        Repeater {
+                            model: !passportDialog.passport ? [] : ["DJI-MAVIC-3E","DJI-MAVIC-3T"].indexOf(passportDialog.passport.modelId) >= 0 ? [{name:"Техническая спецификация",url:"https://enterprise.dji.com/mavic-3-enterprise/specs"},{name:"Руководства, безопасность и обновления — официальный раздел загрузок",url:"https://enterprise.dji.com/mavic-3-enterprise/downloads"}] : passportDialog.passport.modelId === "DJI-M350-RTK" ? [{name:"Техническая спецификация",url:"https://enterprise.dji.com/matrice-350-rtk/specs"},{name:"Официальный раздел загрузок",url:"https://enterprise.dji.com/matrice-350-rtk/downloads"}] : []
+                            delegate: Text {
+                                required property var modelData
+                                width: parent.width; wrapMode: Text.Wrap
+                                text: modelData.name + " ↗"; color: root.cyan; font.pixelSize: 14
+                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Qt.openUrlExternally(modelData.url) }
+                            }
+                        }
+                        Text { visible: passportDialog.passport && !passportDialog.thematicAvailable; width: parent.width; wrapMode: Text.Wrap; text: "Источник: " + (passportDialog.passport ? passportDialog.passport.sourceReference : ""); color: root.muted }
+                    }
                     Grid {
+                    visible: passportDialog.currentIndex !== 5
                     anchors.fill: parent; anchors.margins: 12
                     columns: 2
                     columnSpacing: 12
