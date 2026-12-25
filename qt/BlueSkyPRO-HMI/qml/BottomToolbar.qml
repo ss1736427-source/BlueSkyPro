@@ -666,12 +666,9 @@ signal workspaceContextRequested(string tool)
             height: 38
             color: "transparent"
 
-            Text {
+            PanelSettingsButton {
                 anchors.centerIn: parent
-                text: "☰"
-                color: toolsPopup.visible ? root.text : root.cyan
-                font.family: "Roboto"
-                font.pixelSize: 16
+                enabled: false
             }
 
             MouseArea {
