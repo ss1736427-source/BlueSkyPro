@@ -135,3 +135,44 @@ function typeForFamily(family) {
     var map = {MULTIROTOR:"UAV-TYPE-001",FIXED_WING:"UAV-TYPE-002",VTOL:"UAV-TYPE-003",HALE:"UAV-TYPE-004",CARGO:"UAV-TYPE-005",DIB:"UAV-TYPE-006",RELAY:"UAV-TYPE-007",INSPECTION:"UAV-TYPE-008",SAR:"UAV-TYPE-009",MULTI_MISSION:"UAV-TYPE-010"};
     return map[family] || "";
 }
+
+
+ // Uniform reference cards for every catalogue model. Missing values remain null.
+ // No card is an approved operational configuration or an executable SIL fixture.
+ function passportCard(modelId) {
+     var m = modelById(modelId);
+     if (!m) return null;
+     var t = typeById(m.typeId);
+     function field(key) {
+         var v = m[key];
+         return { value: v === undefined ? null : v,
+                  evidence: v === undefined || v === null ? "UNKNOWN" : "CATALOG_REFERENCE",
+                  source: v === undefined || v === null ? "" : m.source };
+     }
+     function group(keys) {
+         var out = {};
+         for (var i = 0; i < keys.length; ++i) out[keys[i]] = field(keys[i]);
+         return out;
+     }
+     var card = {
+         schemaVersion: "UAV-PASSPORT-CARD-001", catalogRevision: catalogRevision,
+         modelId: m.id, manufacturer: m.manufacturer, model: m.model,
+         typeId: m.typeId, motionClass: t ? t.family : "UNKNOWN",
+         sourceReference: m.source, evidence: "CATALOG_REFERENCE",
+         physicalFlightApproved: false, simulationReady: false,
+         mass: group(["massKg","massWithBatteryKg","mtowKg","maxPayloadKg","wingspanM"]),
+         motion: group(["maxSpeedMps","cruiseSpeedMps","minimumSpeedMps","maximumAscentSpeedMps","maximumDescentSpeedMps","minimumTurnRadiusM","maximumLateralAccelerationMps2","maximumBankAngleRad","brakingAccelerationMps2"]),
+         environment: group(["maxWindMps","sustainedWindMps","gustWindMps","groundWindLimitMps","maxAltitudeAglM","maxAltitudeMslM","temperature","ip"]),
+         energy: group(["battery","batteryEnergyWh","maxFlightTimeMin","maxHoverTimeMin","maxFlightRangeKm"]),
+         equipment: group(["gnss","rtk","payload","cameraWidthPx","cameraHeightPx","focalLengthMm","pixelPitchUm","minimumCaptureIntervalS"]),
+         unresolved: (m.unknowns || []).slice(), notes: m.note || ""
+     };
+     if (m.id === "DJI-MAVIC-3E") {
+         var ref = virtualMt01Reference("VIRTUAL", ["MT-01"]);
+         if (ref && ref.passport) card.standardConfigurationReference = ref.passport;
+     }
+     return card;
+ }
+ function passportCards() {
+     return models.map(function(m) { return passportCard(m.id); });
+ }
