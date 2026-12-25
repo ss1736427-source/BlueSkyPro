@@ -469,6 +469,17 @@ Item {
     // Display-only conservative spatial screening. Never filter planner or map inputs.
     function missionListNotams() {
         var records = root.activeNotamRecords() || []
+        var timing = missionProfileWindow.notamPlanningInputs()
+        var start = Date.parse(timing.plannedMissionStartUtc)
+        var end = Date.parse(timing.plannedMissionEndUtc)
+        if (Number.isFinite(start) && Number.isFinite(end) && end > start) {
+            records = records.filter(function(record) {
+                var from = Date.parse(String(record.effectiveStart || ""))
+                var until = Date.parse(String(record.effectiveEnd || ""))
+                return !(Number.isFinite(from) && from >= end)
+                    && !(Number.isFinite(until) && until <= start)
+            })
+        }
         var doc
         try { doc = JSON.parse(String(root.activeMissionModelJson || "{}")) }
         catch (e) { return records }
