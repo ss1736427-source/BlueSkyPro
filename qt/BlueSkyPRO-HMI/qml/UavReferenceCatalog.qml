@@ -101,70 +101,14 @@ Item {
             Text { text: root.visibleModels.length + " записей"; color: root.muted; font.pixelSize: 10 }
         }
 
-        Flickable {
-            width: parent.width
-            height: Math.max(120, parent.height - 270)
-            clip: true
-            contentWidth: width
-            contentHeight: modelColumn.implicitHeight
-            Column {
-                id: modelColumn
-                width: parent.width
-                spacing: 7
-                Repeater {
-                    model: root.visibleModels
-                    delegate: Rectangle {
-                        required property var modelData
-                        width: modelColumn.width
-                        height: modelInfo.implicitHeight + 20
-                        radius: 6; color: root.card; border.color: modelClick.containsMouse ? root.cyan : root.line
-                        MouseArea {
-                            id: modelClick
-                            anchors.fill: parent
-                            z: 1
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                passportDialog.passport = UavCatalog.passportCard(modelData.id)
-                                if (passportDialog.passport) passportDialog.open()
-                            }
-                        }
-                        Column {
-                            id: modelInfo
-                            anchors.fill: parent; anchors.margins: 10; spacing: 5
-                            Row {
-                                width: parent.width
-                                Text { text: modelData.manufacturer + (modelData.manufacturerCountry === "RU" ? " · РФ" : "") + "  " + modelData.model; color: root.fg; font.pixelSize: 13; font.bold: false }
-                                Item { width: Math.max(0, parent.width - 300); height: 1 }
-                                Text { text: modelData.qualification; color: root.amber; font.pixelSize: 9 }
-                            }
-                            Text {
-                                width: parent.width
-                                color: root.muted; font.pixelSize: 10; wrapMode: Text.Wrap
-                                text: modelData.category
-                                    + (modelData.mtowKg !== undefined && modelData.mtowKg !== null ? "  ·  MTOW " + modelData.mtowKg + " кг" : "")
-                                    + (modelData.maxSpeedMps !== undefined ? "  ·  Vmax " + modelData.maxSpeedMps + " м/с" : "")
-                                    + (modelData.maxFlightTimeMin !== undefined ? "  ·  до " + modelData.maxFlightTimeMin + " мин (тест)" : "")
-                            }
-                            Text {
-                                width: parent.width
-                                color: root.fg; font.pixelSize: 10; wrapMode: Text.Wrap
-                                text: "Оборудование: " + (modelData.payload || "не определено")
-                                    + (modelData.battery ? "  ·  АКБ: " + modelData.battery : "")
-                            }
-                            Text { width: parent.width; text: "Примечание: " + modelData.note; color: root.amber; font.pixelSize: 10; wrapMode: Text.Wrap }
-                            Text { width: parent.width; text: "Источник: " + modelData.source; color: root.cyan; font.pixelSize: 9; wrapMode: Text.Wrap }
-                            Text { width: parent.width; text: "Неизвестно / не подтверждено: " + modelData.unknowns.join(", "); color: root.muted; font.pixelSize: 9; wrapMode: Text.Wrap }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    Popup {
+        Rectangle {
         id: passportDialog
-        property var passport: null
+        width: parent.width
+        height: Math.max(0, parent.height - y)
+        radius: 6
+        color: root.bg
+        readonly property var passport: root.visibleModels.length ? UavCatalog.passportCard(root.visibleModels[Math.max(0, Math.min(root.selectedModelIndex, root.visibleModels.length - 1))].id) : null
+        onPassportChanged: currentIndex = 0
         property int currentIndex: 0
         property var sections: ["mass", "motion", "environment", "energy", "equipment"]
         property var sectionNames: ["Масса", "Динамика", "Допустимые условия", "Энергия", "Оборудование"]
@@ -209,14 +153,9 @@ Item {
         }
         readonly property var activeFields: fieldsFor(currentIndex)
         readonly property int rowCount: Math.max(1, Math.ceil(activeFields.length / 2))
-        parent: root
-        anchors.centerIn: parent
-        width: Math.min(root.width - 24, 920)
-        height: Math.min(root.height - 24, 490)
-        modal: true
-        padding: 16
-        onOpened: currentIndex = 0
-        contentItem: Column {
+        Column {
+            anchors.fill: parent
+            anchors.margins: 8
             spacing: 12
             Row {
                 id: passportHeader
@@ -224,7 +163,7 @@ Item {
                 height: 76
                 spacing: 12
                 Column {
-                    width: Math.max(0, parent.width - originalLink.width - modelIcon.width - closePassport.width - 36)
+                    width: Math.floor(parent.width * 0.29)
                     spacing: 5
                     Text {
                         width: parent.width
@@ -235,6 +174,38 @@ Item {
                         width: parent.width
                         text: passportDialog.passport ? "MTOW  " + passportDialog.displayValue("mtowKg",passportDialog.passport.mass.mtowKg) + "    ·    Полёт (тест)  " + passportDialog.displayValue("maxFlightTimeMin",passportDialog.passport.energy.maxFlightTimeMin) + "    ·    Ветер  " + passportDialog.displayValue("maxWindMps",passportDialog.passport.environment.maxWindMps) : ""
                         color: root.cyan; font.pixelSize: 12; wrapMode: Text.Wrap
+                    }
+                }
+                ComboBox {
+                    id: modelSelector
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(100, parent.width - Math.floor(parent.width * 0.29) - originalLink.width - modelIcon.width - 36)
+                    model: root.visibleModels.map(function(m) { return m.manufacturer + " " + m.model })
+                    currentIndex: root.visibleModels.length ? Math.max(0, root.selectedModelIndex) : -1
+                    onActivated: function(index) { root.selectedModelIndex = index; passportDialog.currentIndex = 0 }
+                    contentItem: Text {
+                        leftPadding: 10; rightPadding: 24
+                        text: modelSelector.displayText
+                        color: root.fg; font.pixelSize: 13
+                        verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight
+                    }
+                    background: Rectangle { color: root.card; radius: 4; border.color: modelSelector.activeFocus ? root.cyan : root.line }
+                    indicator: Text { x: parent.width - 20; anchors.verticalCenter: parent.verticalCenter; text: "⌄"; color: root.muted }
+                    delegate: ItemDelegate {
+                        required property string modelData
+                        required property int index
+                        width: modelSelector.width
+                        contentItem: Text { text: modelData; color: root.fg; font.pixelSize: 13; elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter }
+                        background: Rectangle { color: highlighted ? "#07517A" : root.card }
+                        highlighted: modelSelector.highlightedIndex === index
+                    }
+                    popup: Popup {
+                        y: modelSelector.height
+                        width: modelSelector.width
+                        height: Math.min(360, contentItem.implicitHeight + 2)
+                        padding: 1
+                        contentItem: ListView { clip: true; implicitHeight: contentHeight; model: modelSelector.delegateModel; currentIndex: modelSelector.highlightedIndex }
+                        background: Rectangle { color: root.card; border.color: root.line; radius: 4 }
                     }
                 }
                 Text {
@@ -255,7 +226,7 @@ Item {
                         }
                     }
                     ToolTip.visible: sourceHover.hovered
-                    ToolTip.text: passportDialog.thematicAvailable ? "DJI Mavic 3 Enterprise Series — Specs" : "Тематическая привязка не проверена"
+                    ToolTip.text: passportDialog.thematicAvailable ? passportDialog.passport.model + " — Specs" : "Тематическая привязка не проверена"
                     HoverHandler { id: sourceHover }
                 }
                 Image {
@@ -265,12 +236,7 @@ Item {
                     fillMode: Image.PreserveAspectFit
                     source: passportDialog.passport && passportDialog.passport.motionClass === "FIXED_WING" ? "assets/uav_fixed_wing.svg" : passportDialog.passport && passportDialog.passport.motionClass === "VTOL" ? "assets/uav_vtol.svg" : "assets/uav_multirotor.svg"
                 }
-                Text {
-                    id: closePassport
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "×"; color: root.muted; font.pixelSize: 24
-                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: passportDialog.close() }
-                }
+
             }
             Rectangle { width: parent.width; height: 1; color: root.line }
             Row {
@@ -289,15 +255,19 @@ Item {
                             width: parent.width
                             height: Math.max(0,(parent.height - 24)/5)
                             radius: 5
-                            color: passportDialog.currentIndex === index ? "#124761" : root.card
+                            color: passportDialog.currentIndex === index ? "#07517A" : root.card
+                            border.color: passportDialog.currentIndex === index ? root.cyan : root.line
                             Text { anchors.fill: parent; anchors.margins: 8; verticalAlignment: Text.AlignVCenter; wrapMode: Text.Wrap; color: root.fg; text: ["⚖", "◴", "≋", "ϟ", "▣"][index] + "   " + modelData; font.pixelSize: 13 }
                             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: passportDialog.currentIndex = index }
                         }
                     }
                 }
-                Grid {
+                Rectangle {
+                    color: root.card; border.color: root.line; radius: 5
                     width: parent.width - Math.floor(parent.width * 0.28) - 12
                     height: parent.height
+                    Grid {
+                    anchors.fill: parent; anchors.margins: 12
                     columns: 2
                     columnSpacing: 12
                     rowSpacing: 6
@@ -328,6 +298,7 @@ Item {
                             Rectangle { id: fieldLine; anchors.bottom: parent.bottom; width: parent.width; height: 1; color: root.line }
                         }
                     }
+                    }
                 }
             }
             Text {
@@ -341,7 +312,7 @@ Item {
                 HoverHandler { id: infoHover }
             }
         }
-        background: Rectangle { color: "#0B1B29"; radius: 7; border.color: root.line }
+        }
     }
     Dialog {
         id: sourceDialog
