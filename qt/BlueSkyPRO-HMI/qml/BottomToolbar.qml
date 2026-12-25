@@ -20,6 +20,8 @@ Item {
     // Bottom-toolbar configuration is presentation state only.
     // It never changes mission data, flight logic, or safety state.
     property string activeTool: "MAP"
+    property bool virtualExecutionEnabled: false
+    function toolHighlighted(key) { return key === "VIRTUAL FLT" ? virtualExecutionEnabled : activeTool === key }
     readonly property var toolDefinitions: [
         { key: "UAV", label: "UAV" },
         { key: "MAP", label: "MAP" },
@@ -507,8 +509,8 @@ signal workspaceContextRequested(string tool)
                         x: visibleToolRow.xForTool(index)
                         y: (visibleToolRow.height - height) / 2
                         height: 38
-                        color: toolMouse.containsMouse ? "#183243" : root.activeTool === model.key ? "#111F30" : "#0C1725"
-                        border.color: toolMouse.pressed || root.activeTool === model.key ? root.cyan : root.divider
+                        color: toolMouse.containsMouse ? "#183243" : root.toolHighlighted(model.key) ? "#111F30" : "#0C1725"
+                        border.color: toolMouse.pressed || root.toolHighlighted(model.key) ? root.cyan : root.divider
                         border.width: 1
 
                         property bool dragging: false
@@ -526,7 +528,7 @@ signal workspaceContextRequested(string tool)
                             id: toolLabel
                             anchors.centerIn: parent
                             text: model.key === "VIRTUAL FLT" ? "V-FLT" : model.label
-                            color: root.activeTool === model.key ? root.cyan : root.secondary
+                            color: root.toolHighlighted(model.key) ? root.cyan : root.secondary
                             font.family: "Roboto"
                             font.pixelSize: 16
                         }
