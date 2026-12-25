@@ -89,8 +89,11 @@ Item {
         var position = next.indexOf(index)
         if (position >= 0)
             next.splice(position, 1)
-        else
+        else {
+            var exclusive = index <= 1 ? [0,1] : [2,3,4,5,6,7,12].indexOf(index) >= 0 ? [2,3,4,5,6,7,12] : []
+            next = next.filter(function(i) { return exclusive.indexOf(i) < 0 })
             next.push(index)
+        }
         manualTemplateSelection = next
         selectedTemplate = index
         templateSelected(index)
@@ -446,7 +449,7 @@ Item {
                     readonly property var shownIndices: modelData.indices.filter(function(i) { return root.templateIsVisible(i) })
                     readonly property bool selected: modelData.indices.some(function(i) { return root.templateIsSelected(i) })
                     readonly property var chosenIndices: shownIndices.filter(function(i) { return root.templateIsSelected(i) })
-                    visible: shownIndices.length > 0
+                    visible: shownIndices.length > 0 && (!root.missionCreationMode || root.manualTemplateSelection.length === 0 || selected)
                     width: templateColumn.width
                     spacing: 3
                     Rectangle {
@@ -514,7 +517,7 @@ Item {
                 radius: 3
                 color: optionMouse.containsMouse ? "#183243" : root.card
                 border.width: 1
-                border.color: optionMouse.pressed || root.templateIsSelected(modelData) ? root.cyan : "transparent"
+                border.color: optionMouse.pressed || root.templateIsSelected(modelData) ? root.cyan : root.divider
                 Text {
                     anchors.centerIn: parent
                     text: root.templateLabel(modelData)
