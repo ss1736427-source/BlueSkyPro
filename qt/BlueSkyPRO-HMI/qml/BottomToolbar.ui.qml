@@ -229,12 +229,10 @@ Item {
         border.color: root.cyan
         border.width: 1
 
-        Text {
-            anchors.centerIn: parent
-            text: "☰"
-            color: root.cyan
-            font.pixelSize: 16
-        }
+        PanelSettingsButton {
+                anchors.centerIn: parent
+                enabled: false
+            }
 
         MouseArea {
             anchors.fill: parent
