@@ -1353,8 +1353,8 @@ Item {
         y: root.atcValidationY
         width: parent.width - 52
         height: root.atcButtonHeight
-        color: root.manualValidationSucceeded ? root.green : "transparent"
-        border.color: root.green
+        color: root.manualValidationSucceeded ? root.green : validationMouse.enabled && validationMouse.containsMouse ? "#183243" : "transparent"
+        border.color: validationMouse.pressed ? "#32FFFF" : root.green
         opacity: root.manualCreationMode && !root.manualCompositionComplete ? 0.55 : 1.0
         border.width: 1
     }
@@ -1378,6 +1378,8 @@ Item {
     }
 
     MouseArea {
+        id: validationMouse
+        hoverEnabled: true
         visible: root.manualCreationMode && !root.manualValidationStarted && !root.manualValidationSucceeded
                  && panelSettingsPopup.enabledTools.indexOf("Validation") >= 0
         x: 26
@@ -1451,8 +1453,8 @@ Item {
         y: root.atcStartY
         width: parent.width - 52
         height: root.atcButtonHeight
-        color: root.missionReleased ? "transparent" : "#050505"
-        border.color: root.missionReleased ? root.green : root.divider
+        color: startMouse.enabled && startMouse.containsMouse ? "#183243" : root.missionReleased ? "transparent" : "#050505"
+        border.color: startMouse.pressed ? "#32FFFF" : root.missionReleased ? root.green : root.divider
         border.width: 1
     }
 
@@ -1472,6 +1474,8 @@ Item {
     }
 
     MouseArea {
+        id: startMouse
+        hoverEnabled: true
         visible: root.atcStartVisible
         x: 26
         y: root.atcStartY
@@ -1483,6 +1487,7 @@ Item {
 
     PanelSettingsButton {
         id: panelSettings
+        active: panelSettingsPopup.open
         anchors.top: parent.top
         anchors.right: parent.right
         anchors.margins: 10
