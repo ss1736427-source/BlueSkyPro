@@ -387,6 +387,7 @@ Item {
 
     PanelSettingsButton {
         id: panelSettings
+        visible: root.rightPanelWidth <= 0
         anchors.top: parent.top
         anchors.right: parent.right
         anchors.topMargin: 10
@@ -397,6 +398,7 @@ Item {
 
     PanelSettingsPopup {
         id: panelSettingsPopup
+        onVisibleChanged: if (root.rightPanelWidth > 0 && open) open = false
         anchors.top: parent.top
         anchors.right: parent.right
         anchors.topMargin: 44
