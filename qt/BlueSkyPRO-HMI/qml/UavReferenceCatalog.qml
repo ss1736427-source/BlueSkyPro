@@ -116,7 +116,18 @@ Item {
                         required property var modelData
                         width: modelColumn.width
                         height: modelInfo.implicitHeight + 20
-                        radius: 6; color: root.card; border.color: root.line
+                        radius: 6; color: root.card; border.color: modelClick.containsMouse ? root.cyan : root.line
+                        MouseArea {
+                            id: modelClick
+                            anchors.fill: parent
+                            z: 1
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                passportDialog.passport = UavCatalog.passportCard(modelData.id)
+                                if (passportDialog.passport) passportDialog.open()
+                            }
+                        }
                         Column {
                             id: modelInfo
                             anchors.fill: parent; anchors.margins: 10; spacing: 5
@@ -148,5 +159,57 @@ Item {
                 }
             }
         }
+    }
+
+    Dialog {
+        id: passportDialog
+        property var passport: null
+        property var sections: ["mass", "motion", "environment", "energy", "equipment"]
+        property var sectionNames: ["Масса", "Динамика", "Среда", "Энергия", "Оборудование"]
+        parent: root
+        anchors.centerIn: parent
+        width: Math.min(root.width - 32, 760)
+        height: Math.min(root.height - 32, 640)
+        modal: true
+        title: passport ? passport.manufacturer + " " + passport.model : ""
+        standardButtons: Dialog.Close
+        onOpened: sectionTabs.currentIndex = 0
+        contentItem: Column {
+            spacing: 10
+            Text { width: parent.width; text: "REFERENCE ONLY — не допуск к полёту"; color: root.amber; wrapMode: Text.Wrap }
+            TabBar {
+                id: sectionTabs
+                width: parent.width
+                Repeater {
+                    model: passportDialog.sectionNames
+                    TabButton { required property string modelData; text: modelData }
+                }
+            }
+            ScrollView {
+                width: parent.width
+                height: Math.max(40, parent.height - sectionTabs.height - 85)
+                contentWidth: availableWidth
+                clip: true
+                Column {
+                    width: parent.width
+                    spacing: 8
+                    Repeater {
+                        model: passportDialog.passport ? Object.keys(passportDialog.passport[passportDialog.sections[sectionTabs.currentIndex]] || {}) : []
+                        delegate: Text {
+                            required property string modelData
+                            readonly property var field: passportDialog.passport[passportDialog.sections[sectionTabs.currentIndex]][modelData]
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                            color: field && field.evidence === "UNKNOWN" ? root.amber : root.fg
+                            text: modelData + ": " + (field && field.value !== null ? String(field.value) : "UNKNOWN")
+                        }
+                    }
+                    Text { width: parent.width; wrapMode: Text.Wrap; color: root.muted; text: passportDialog.passport ? "Источник: " + passportDialog.passport.sourceReference : "" }
+                    Text { width: parent.width; wrapMode: Text.Wrap; color: root.muted; text: passportDialog.passport ? passportDialog.passport.notes : "" }
+                    Text { width: parent.width; wrapMode: Text.Wrap; color: root.amber; text: passportDialog.passport ? "Не подтверждено: " + passportDialog.passport.unresolved.join(", ") : "" }
+                }
+            }
+        }
+        background: Rectangle { color: root.card; radius: 7; border.color: root.line }
     }
 }
