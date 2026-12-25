@@ -692,8 +692,19 @@ Item {
                 visible: (root.geometryUi.templates || []).length > 0
                 spacing: 4
 
+                Text {
+                    width: checklistList.width
+                    visible: root.geometryUi.settingOrigin === true || root.geometryUi.capturing === true
+                    height: visible ? 24 : 0
+                    text: root.geometryUi.settingOrigin ? "Установите точку взлёта" : "Определите рабочую область"
+                    color: root.secondary
+                    font.family: "Roboto"
+                    font.pixelSize: 13
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                }
                 Repeater {
-                    model: [{key:"origin",label:"SAT TAKEOFF POINT"},{key:"start",label:"SAT WORKING AREA"},{key:"finish",label:"FINISH AREA"},{key:"clear",label:"CLEAR"}]
+                    model: [{key:"finish",label:"FINISH AREA"},{key:"clear",label:"CLEAR"}]
                     delegate: Rectangle {
                         required property var modelData
                         visible: root.geometryUi[modelData.key] === true
