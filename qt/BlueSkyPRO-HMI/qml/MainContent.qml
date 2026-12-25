@@ -568,6 +568,7 @@ Item {
             missionReviewState: root.missionReviewState
             missionSummary: root.missionSummary
             missionTemplateIndices: root.missionTemplateIndices
+            missionProfileActive: root.missionProfileOpen && root.activeTool !== "ADMIN"
             onMissionProfileRequested: root.missionProfileOpen = !root.missionProfileOpen
             onHideMissionRequested: root.missionState = "HIDDEN"
             onRestoreMissionRequested: root.missionState = "AUTO"
