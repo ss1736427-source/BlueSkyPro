@@ -83,7 +83,7 @@ Item {
 
     readonly property real contentWidth: Math.max(toolLabelMetrics.width + 64, 260)
     readonly property bool directToolsMode: toolGroups.length === 0 && tools.length > 0
-    readonly property real contentHeight: 104 + (directToolsMode ? tools.length * 34 : 34 + visibleRowCount() * 34)
+    readonly property real contentHeight: 82 + settingsColumn.implicitHeight
 
     visible: root.open
     clip: true
@@ -121,9 +121,9 @@ Item {
 
     Flickable {
         id: settingsScroller
-        x: 10
+        x: 14
         y: 46
-        width: parent.width - 20
+        width: parent.width - 28
         height: Math.max(0, parent.height - 82)
         contentWidth: width
         contentHeight: settingsColumn.implicitHeight
