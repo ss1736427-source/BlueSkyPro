@@ -170,6 +170,11 @@ Item {
     // Seed a stable, conservative one-sortie screening window for the sandbox.
     // This is not the final route-derived duration or an authorization.
     function seedVirtualMissionWindow() {
+        // Representative sandbox assumption only; preserve explicit positive input.
+        // Never use this default as a real-flight separation standard.
+        var buffer = Number(notamSafetyBufferInput.text)
+        if (!Number.isFinite(buffer) || buffer <= 0)
+            notamSafetyBufferInput.text = "100"
         var now = Date.now()
         var start = Date.parse(weatherMissionStartInput.text.trim())
         if (!Number.isFinite(start) || start < now)
