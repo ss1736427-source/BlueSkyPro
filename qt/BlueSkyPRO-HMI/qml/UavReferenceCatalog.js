@@ -92,6 +92,23 @@ function virtualMt01Reference(mode, templateIds) {
     };
     return {
         vehicle: vehicle, camera: camera,
+        // Manufacturer reference, standard battery, Normal mode; not operational approval.
+        passport: {
+            revision: "MAVIC-3E-STANDARD-PASSPORT-002",
+            sourceReference: model.source, evidence: "MANUFACTURER_REFERENCE",
+            motionClass: "MULTIROTOR", flightMode: "NORMAL",
+            massKg: 0.915, maximumTakeoffMassKg: 1.05,
+            maximumHorizontalSpeedMps: 15, maximumAscentSpeedMps: 6,
+            maximumDescentSpeedMps: 6, maximumPitchDeg: 30,
+            maximumAngularVelocityDegS: 200,
+            maximumTakeoffLandingWindMps: 12, maximumTakeoffAltitudeAmslM: 6000,
+            referenceFlightTimeMin: 45, referenceHoverTimeMin: 38,
+            batteryEnergyWh: 77, batteryCapacityMah: 5000, batteryVoltageV: 15.4,
+            minimumTemperatureC: -10, maximumTemperatureC: 40,
+            minimumJpegIntervalS: 0.7, minimumJpegRawIntervalS: 3,
+            cameraWidthPx: 5280, cameraHeightPx: 3956,
+            unknowns: ["sustainedLateralAcceleration", "brakingEnvelope", "validatedEnergyModel", "operationalBankLimit"]
+        },
         cameraParameters: {
             cameraConfigurationId: cameraId, imageWidthPx: 5280, imageHeightPx: 3956,
             // Nominal optical model and representative sandbox planning assumptions.
