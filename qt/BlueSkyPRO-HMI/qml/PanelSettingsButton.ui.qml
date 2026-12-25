@@ -6,13 +6,14 @@ Item {
     implicitHeight: 28
 
     property color glyphColor: "#32FFFF"
+    property bool active: false
     signal clicked()
 
     Rectangle {
         anchors.fill: parent
-        color: "transparent"
-        border.color: "transparent"
-        border.width: 0
+        color: menuMouse.containsMouse && root.enabled ? "#183243" : "transparent"
+        border.color: root.active || menuMouse.pressed ? root.glyphColor : "transparent"
+        border.width: 1
         radius: 3
     }
 
@@ -33,6 +34,9 @@ Item {
     }
 
     MouseArea {
+        id: menuMouse
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
         anchors.fill: parent
         onClicked: root.clicked()
     }
