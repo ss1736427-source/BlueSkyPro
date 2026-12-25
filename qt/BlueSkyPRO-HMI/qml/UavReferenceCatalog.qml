@@ -162,92 +162,182 @@ Item {
         }
     }
 
-    Dialog {
+    Popup {
         id: passportDialog
         property var passport: null
+        property int currentIndex: 0
         property var sections: ["mass", "motion", "environment", "energy", "equipment"]
         property var sectionNames: ["Масса", "Динамика", "Допустимые условия", "Энергия", "Оборудование"]
+        readonly property bool thematicAvailable: passport !== null && passport.modelId === "DJI-MAVIC-3E"
+        readonly property var fragments: [
+            ["Weight (with propellers, without accessories)", "Max Takeoff Weight"],
+            ["Max Ascent Speed", "Max Descent Speed", "Max Horizontal Speed"],
+            ["Max Wind Speed Resistance", "Max Takeoff Altitude", "Operating Temperature"],
+            ["Max Flight Time (no wind)", "Standard Voltage"],
+            ["Wide Camera", "RTK Module"]
+        ]
+        readonly property var labels: ({
+            massKg:"Масса БПЛА", massWithBatteryKg:"Масса с АКБ", mtowKg:"Макс. взлётная масса", maxPayloadKg:"Полезная нагрузка", wingspanM:"Размах крыла",
+            maxSpeedMps:"Макс. скорость", cruiseSpeedMps:"Крейсерская скорость", minimumSpeedMps:"Мин. скорость", maximumAscentSpeedMps:"Скорость набора", maximumDescentSpeedMps:"Скорость снижения", minimumTurnRadiusM:"Радиус разворота", maximumLateralAccelerationMps2:"Боковое ускорение", maximumBankAngleRad:"Угол крена", brakingAccelerationMps2:"Тормозное ускорение",
+            maxWindMps:"Макс. ветер", sustainedWindMps:"Устойчивый ветер", gustWindMps:"Порывы ветра", groundWindLimitMps:"Ветер у поверхности", maxAltitudeAglM:"Высота AGL", maxAltitudeMslM:"Высота AMSL", temperature:"Рабочая температура", ip:"Степень защиты IP",
+            battery:"Тип АКБ", batteryEnergyWh:"Энергозапас АКБ", maxFlightTimeMin:"Время полёта (тест)", maxHoverTimeMin:"Время висения (тест)", maxFlightRangeKm:"Дальность (справ.)", batteryCapacityMah:"Ёмкость АКБ", batteryVoltageV:"Вольтаж АКБ", energyConsumption:"Расход энергии",
+            gnss:"Навигация", rtk:"RTK", payload:"Оборудование", cameraWidthPx:"Ширина кадра", cameraHeightPx:"Высота кадра", focalLengthMm:"Фокусное расстояние", pixelPitchUm:"Размер пикселя", minimumCaptureIntervalS:"Интервал съёмки"
+        })
+        readonly property var units: ({
+            massKg:" кг",massWithBatteryKg:" кг",mtowKg:" кг",maxPayloadKg:" кг",wingspanM:" м",maxSpeedMps:" м/с",cruiseSpeedMps:" м/с",minimumSpeedMps:" м/с",maximumAscentSpeedMps:" м/с",maximumDescentSpeedMps:" м/с",minimumTurnRadiusM:" м",maximumLateralAccelerationMps2:" м/с²",maximumBankAngleRad:" рад",brakingAccelerationMps2:" м/с²",maxWindMps:" м/с",sustainedWindMps:" м/с",gustWindMps:" м/с",groundWindLimitMps:" м/с",maxAltitudeAglM:" м",maxAltitudeMslM:" м",batteryEnergyWh:" Вт·ч",maxFlightTimeMin:" мин",maxHoverTimeMin:" мин",maxFlightRangeKm:" км",batteryCapacityMah:" мА·ч",batteryVoltageV:" В",cameraWidthPx:" px",cameraHeightPx:" px",focalLengthMm:" мм",pixelPitchUm:" мкм",minimumCaptureIntervalS:" с"
+        })
+        function fieldsFor(index) {
+            if (!passport) return []
+            var group = passport[sections[index]] || {}
+            var result = Object.keys(group).map(function(key) { return {key:key, field:group[key]} })
+            if (index === 3) {
+                var ref = passport.standardConfigurationReference || {}
+                ;["batteryCapacityMah","batteryVoltageV","energyConsumption"].forEach(function(key) {
+                    result.push({key:key,field:{value:ref[key] === undefined ? null : ref[key]}})
+                })
+            }
+            return result
+        }
+        function displayValue(key, field) {
+            return !field || field.value === null || field.value === undefined ? "Не определено" : String(field.value) + (units[key] || "")
+        }
+        readonly property var activeFields: fieldsFor(currentIndex)
+        readonly property int rowCount: {
+            var count = 1
+            for (var i=0; i<sections.length; ++i) count = Math.max(count, Math.ceil(fieldsFor(i).length/2))
+            return count
+        }
         parent: root
         anchors.centerIn: parent
-        width: Math.min(root.width - 32, 760)
-        height: Math.min(root.height - 32, 640)
+        width: Math.min(root.width - 24, 920)
+        height: Math.min(root.height - 24, 640)
         modal: true
-        title: passport ? passport.manufacturer + " " + passport.model : ""
-        standardButtons: Dialog.Close
-        onOpened: sectionTabs.currentIndex = 0
+        padding: 16
+        onOpened: currentIndex = 0
         contentItem: Column {
-            spacing: 10
-            Text { width: parent.width; text: "REFERENCE ONLY — не допуск к полёту"; color: root.amber; wrapMode: Text.Wrap }
-            TabBar {
-                id: sectionTabs
+            spacing: 12
+            Row {
+                id: passportHeader
                 width: parent.width
-                Repeater {
-                    model: passportDialog.sectionNames
-                    TabButton { required property string modelData; text: modelData }
+                height: 76
+                spacing: 12
+                Column {
+                    width: Math.max(0, parent.width - originalLink.width - modelIcon.width - closePassport.width - 36)
+                    spacing: 5
+                    Text {
+                        width: parent.width
+                        text: passportDialog.passport ? passportDialog.passport.manufacturer + " " + passportDialog.passport.model : ""
+                        color: root.fg; font.pixelSize: 20; font.bold: true; elide: Text.ElideRight
+                    }
+                    Text {
+                        width: parent.width
+                        text: passportDialog.passport ? "MTOW  " + passportDialog.displayValue("mtowKg",passportDialog.passport.mass.mtowKg) + "    ·    Полёт (тест)  " + passportDialog.displayValue("maxFlightTimeMin",passportDialog.passport.energy.maxFlightTimeMin) + "    ·    Ветер  " + passportDialog.displayValue("maxWindMps",passportDialog.passport.environment.maxWindMps) : ""
+                        color: root.cyan; font.pixelSize: 12; wrapMode: Text.Wrap
+                    }
+                }
+                Text {
+                    id: originalLink
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Оригинал ↗"
+                    color: passportDialog.thematicAvailable ? root.cyan : root.muted
+                    font.pixelSize: 13
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: passportDialog.thematicAvailable
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            sourceDialog.terms = passportDialog.fragments[passportDialog.currentIndex].slice()
+                            sourceDialog.open()
+                        }
+                    }
+                    ToolTip.visible: sourceHover.hovered
+                    ToolTip.text: passportDialog.thematicAvailable ? "DJI Mavic 3 Enterprise — Specs" : "Тематическая привязка не проверена"
+                    HoverHandler { id: sourceHover }
+                }
+                Image {
+                    id: modelIcon
+                    width: 60; height: 48
+                    anchors.verticalCenter: parent.verticalCenter
+                    fillMode: Image.PreserveAspectFit
+                    source: passportDialog.passport && passportDialog.passport.motionClass === "FIXED_WING" ? "assets/uav_fixed_wing.svg" : passportDialog.passport && passportDialog.passport.motionClass === "VTOL" ? "assets/uav_vtol.svg" : "assets/uav_multirotor.svg"
+                }
+                Text {
+                    id: closePassport
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "×"; color: root.muted; font.pixelSize: 24
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: passportDialog.close() }
                 }
             }
-            ScrollView {
+            Rectangle { width: parent.width; height: 1; color: root.line }
+            Row {
                 width: parent.width
-                height: Math.max(40, parent.height - sectionTabs.height - 85)
-                contentWidth: availableWidth
-                clip: true
+                height: Math.max(0, parent.height - passportHeader.height - passportInfo.height - 37)
+                spacing: 12
                 Column {
-                    width: parent.width
-                    spacing: 8
+                    width: Math.floor(parent.width * 0.28)
+                    height: parent.height
+                    spacing: 6
                     Repeater {
-                        model: passportDialog.passport ? Object.keys(passportDialog.passport[passportDialog.sections[sectionTabs.currentIndex]] || {}) : []
-                        delegate: Text {
+                        model: passportDialog.sectionNames
+                        delegate: Rectangle {
                             required property string modelData
-                            readonly property var field: passportDialog.passport[passportDialog.sections[sectionTabs.currentIndex]][modelData]
+                            required property int index
                             width: parent.width
-                            wrapMode: Text.Wrap
-                            color: field && field.evidence === "UNKNOWN" ? root.amber : root.fg
-                            text: modelData + ": " + (field && field.value !== null ? String(field.value) : "UNKNOWN")
+                            height: Math.max(0,(parent.height - 24)/5)
+                            radius: 5
+                            color: passportDialog.currentIndex === index ? "#124761" : root.card
+                            Text { anchors.fill: parent; anchors.margins: 8; verticalAlignment: Text.AlignVCenter; wrapMode: Text.Wrap; color: root.fg; text: modelData; font.pixelSize: 13 }
+                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: passportDialog.currentIndex = index }
                         }
                     }
-                    Row {
-                        width: parent.width
-                        spacing: 10
-                        readonly property bool thematicAvailable: passportDialog.passport
-                            && passportDialog.passport.modelId === "DJI-MAVIC-3E"
-                        readonly property var fragments: [
-                            ["Weight (with propellers, without accessories)", "Max Takeoff Weight"],
-                            ["Max Ascent Speed", "Max Descent Speed", "Max Horizontal Speed"],
-                            ["Max Wind Speed Resistance", "Max Takeoff Altitude", "Operating Temperature"],
-                            ["Max Flight Time (no wind)", "Standard Voltage"],
-                            ["Wide Camera", "RTK Module"]
-                        ]
-                        id: sourceRow
-                        Text {
-                            width: parent.width - originalLink.width - 10
-                            wrapMode: Text.Wrap
-                            color: root.muted
-                            text: !passportDialog.passport ? "" : sourceRow.thematicAvailable
-                                ? "DJI Mavic 3 Enterprise — Specs"
-                                : "Тематическая привязка источника не проверена: " + passportDialog.passport.sourceReference
-                        }
-                        Text {
-                            id: originalLink
-                            visible: sourceRow.thematicAvailable
-                            text: "Оригинал"
-                            color: root.cyan
-                            font.underline: true
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    sourceDialog.terms = sourceRow.fragments[sectionTabs.currentIndex].slice()
-                                    sourceDialog.open()
-                                }
-                            }
-                        }
-                    }
-                    Text { width: parent.width; wrapMode: Text.Wrap; color: root.muted; text: passportDialog.passport ? passportDialog.passport.notes : "" }
-                    Text { width: parent.width; wrapMode: Text.Wrap; color: root.amber; text: passportDialog.passport ? "Не подтверждено: " + passportDialog.passport.unresolved.join(", ") : "" }
                 }
+                Grid {
+                    width: parent.width - Math.floor(parent.width * 0.28) - 12
+                    height: parent.height
+                    columns: 2
+                    columnSpacing: 12
+                    rowSpacing: 6
+                    Repeater {
+                        model: passportDialog.activeFields
+                        delegate: Item {
+                            required property var modelData
+                            width: (parent.width - parent.columnSpacing)/2
+                            height: Math.max(0,(parent.height - (passportDialog.rowCount-1)*parent.rowSpacing)/passportDialog.rowCount)
+                            Text {
+                                id: fieldLabel
+                                width: parent.width
+                                height: parent.height * 0.43
+                                text: passportDialog.labels[modelData.key] || modelData.key
+                                color: root.muted; font.pixelSize: 12; wrapMode: Text.Wrap
+                                fontSizeMode: Text.Fit; minimumPixelSize: 9
+                            }
+                            Text {
+                                anchors.top: fieldLabel.bottom
+                                anchors.bottom: fieldLine.top
+                                width: parent.width
+                                text: passportDialog.displayValue(modelData.key,modelData.field)
+                                color: text === "Не определено" ? root.amber : root.fg
+                                font.pixelSize: 16; font.bold: true; wrapMode: Text.Wrap
+                                fontSizeMode: Text.Fit; minimumPixelSize: 9
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            Rectangle { id: fieldLine; anchors.bottom: parent.bottom; width: parent.width; height: 1; color: root.line }
+                        }
+                    }
+                }
+            }
+            Text {
+                id: passportInfo
+                width: parent.width
+                text: "ⓘ"
+                color: root.muted
+                font.pixelSize: 14
+                ToolTip.visible: infoHover.hovered
+                ToolTip.text: passportDialog.passport ? "Справочные данные — не допуск к полёту.\n" + passportDialog.passport.notes + "\nНе подтверждено: " + passportDialog.passport.unresolved.join(", ") + "\nИсточник: " + passportDialog.passport.sourceReference : ""
+                HoverHandler { id: infoHover }
             }
         }
-        background: Rectangle { color: root.card; radius: 7; border.color: root.line }
+        background: Rectangle { color: "#0B1B29"; radius: 7; border.color: root.line }
     }
     Dialog {
         id: sourceDialog
