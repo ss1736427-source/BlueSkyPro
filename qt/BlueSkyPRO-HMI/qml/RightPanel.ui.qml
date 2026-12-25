@@ -940,27 +940,37 @@ Item {
                             Text { width: parent.width; text: String(modelData.number || modelData.id || "NOTAM"); color: root.amber; font.family: "Roboto"; font.pixelSize: 10; font.bold: false; wrapMode: Text.WrapAnywhere }
                             Text { width: parent.width; text: "Высота: " + String(modelData.lowerLimitRaw || "не указана") + " — " + String(modelData.upperLimitRaw || "не указана"); color: root.text; font.family: "Roboto"; font.pixelSize: 10; wrapMode: Text.WordWrap }
                             Text { width: parent.width; text: "Действует: " + String(modelData.effectiveStart || "время не указано") + " — " + String(modelData.effectiveEnd || "время не указано"); color: root.secondary; font.family: "Roboto"; font.pixelSize: 9; wrapMode: Text.WordWrap }
-                            Text { width: parent.width; text: String(modelData.originalText || modelData.text || "Текст NOTAM недоступен"); color: root.text; font.family: "Roboto"; font.pixelSize: 10; wrapMode: Text.WordWrap; maximumLineCount: String(modelData.id || "UNKNOWN") === root.selectedNotamId ? 0 : 6; elide: String(modelData.id || "UNKNOWN") === root.selectedNotamId ? Text.ElideNone : Text.ElideRight }
                             TextEdit {
-                                id: notamClipboard
-                                visible: false
+                                id: notamSelectableText
+                                width: parent.width
+                                height: String(modelData.id || "UNKNOWN") === root.selectedNotamId
+                                        ? contentHeight : Math.min(contentHeight, 72)
+                                clip: true
                                 readOnly: true
-                                text: String(modelData.originalText || modelData.text || "")
+                                selectByMouse: true
+                                activeFocusOnPress: true
+                                persistentSelection: true
+                                textFormat: TextEdit.PlainText
+                                text: String(modelData.originalText || modelData.text || "Текст NOTAM недоступен")
+                                color: root.text
+                                selectionColor: "#236078"
+                                selectedTextColor: "#FFFFFF"
+                                font.family: "Roboto"
+                                font.pixelSize: 10
+                                wrapMode: TextEdit.Wrap
                             }
                             Text {
                                 width: parent.width
-                                text: "Копировать NOTAM"
+                                visible: notamSelectableText.selectedText.length > 0
+                                height: visible ? implicitHeight : 0
+                                text: "Копировать выделенное"
                                 color: root.cyan
                                 font.family: "Roboto"
                                 font.pixelSize: 10
                                 MouseArea {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        notamClipboard.selectAll()
-                                        notamClipboard.copy()
-                                        notamClipboard.deselect()
-                                    }
+                                    onClicked: notamSelectableText.copy()
                                 }
                             }
                         }
