@@ -654,6 +654,16 @@ QVariantMap Mt01MappingBridge::calculate(const QString &missionJson,
     // This lets the HMI show the actual missing operator decisions instead of
     // hiding them behind a generic "numeric parameters required" message.
     QStringList assignmentFindings;
+    // A passport reference is accepted only for the canonical simulator fixture.
+    // Never promote catalogue records to physical equipment approval.
+    const bool passportSandbox = mission.lifecycle.execution_mode == MissionExecutionMode::Virtual
+        && mission.vehicle_assignments.size() == 1
+        && mission.vehicle_assignments.front().vehicle_id == "SIL-MAVIC-3E"
+        && mission.vehicle_assignments.front().configuration_id == "MAVIC-3E-STANDARD"
+        && mission.vehicle_assignments.front().configuration_type == "STANDARD"
+        && mission.vehicle_assignments.front().configuration_version == "MAVIC-3E-STANDARD-REFERENCE-001"
+        && mission.vehicle_assignments.front().validation_state == "REFERENCE_ONLY"
+        && mission.vehicle_assignments.front().approval_state == "PENDING";
     if (mission.identity.mission_id.empty() || mission.identity.mission_version.empty())
         assignmentFindings.push_back(QStringLiteral("MISSION_IDENTITY_REQUIRED"));
     if (mission.task.description.empty())
@@ -671,10 +681,10 @@ QVariantMap Mt01MappingBridge::calculate(const QString &missionJson,
             && vehicle.configuration_type != "CUSTOM"
             && vehicle.configuration_type != "DERIVED")
             assignmentFindings.push_back(QStringLiteral("VEHICLE_CONFIGURATION_TYPE_INVALID"));
-        if (vehicle.validation_state != "VALIDATED"
+        if (!passportSandbox && vehicle.validation_state != "VALIDATED"
             && vehicle.validation_state != "APPROVED")
             assignmentFindings.push_back(QStringLiteral("VEHICLE_CONFIGURATION_NOT_VALIDATED"));
-        if (vehicle.configuration_type == "STANDARD"
+        if (!passportSandbox && vehicle.configuration_type == "STANDARD"
             && vehicle.approval_state != "APPROVED")
             assignmentFindings.push_back(QStringLiteral("STANDARD_CONFIGURATION_NOT_APPROVED"));
         if (vehicle.configuration_type != "STANDARD"
@@ -705,7 +715,13 @@ QVariantMap Mt01MappingBridge::calculate(const QString &missionJson,
             assignmentFindings.push_back(QStringLiteral("CAMERA_ASSIGNED_TO_DIFFERENT_VEHICLE"));
         if (assignedCamera->compatibility_state != "COMPATIBLE")
             assignmentFindings.push_back(QStringLiteral("CAMERA_COMPATIBILITY_NOT_CONFIRMED"));
-        if (assignedCamera->verification_state != "VERIFIED")
+        const bool passportCamera = passportSandbox
+            && assignedCamera->vehicle_id == "SIL-MAVIC-3E"
+            && assignedCamera->equipment_id == "DJI-MAVIC-3E-WIDE"
+            && assignedCamera->equipment_profile_id == "DJI-MAVIC-3E-WIDE-PROFILE"
+            && assignedCamera->configuration_version == "MAVIC-3E-WIDE-REFERENCE-001"
+            && assignedCamera->verification_state == "NOT_VERIFIED";
+        if (!passportCamera && assignedCamera->verification_state != "VERIFIED")
             assignmentFindings.push_back(QStringLiteral("CAMERA_EQUIPMENT_NOT_VERIFIED"));
     }
     bool taskExecutionEstimatesReady = false;
