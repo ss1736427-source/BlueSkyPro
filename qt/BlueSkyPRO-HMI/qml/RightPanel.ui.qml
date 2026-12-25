@@ -941,6 +941,28 @@ Item {
                             Text { width: parent.width; text: "Высота: " + String(modelData.lowerLimitRaw || "не указана") + " — " + String(modelData.upperLimitRaw || "не указана"); color: root.text; font.family: "Roboto"; font.pixelSize: 10; wrapMode: Text.WordWrap }
                             Text { width: parent.width; text: "Действует: " + String(modelData.effectiveStart || "время не указано") + " — " + String(modelData.effectiveEnd || "время не указано"); color: root.secondary; font.family: "Roboto"; font.pixelSize: 9; wrapMode: Text.WordWrap }
                             Text { width: parent.width; text: String(modelData.originalText || modelData.text || "Текст NOTAM недоступен"); color: root.text; font.family: "Roboto"; font.pixelSize: 10; wrapMode: Text.WordWrap; maximumLineCount: String(modelData.id || "UNKNOWN") === root.selectedNotamId ? 0 : 6; elide: String(modelData.id || "UNKNOWN") === root.selectedNotamId ? Text.ElideNone : Text.ElideRight }
+                            TextEdit {
+                                id: notamClipboard
+                                visible: false
+                                readOnly: true
+                                text: String(modelData.originalText || modelData.text || "")
+                            }
+                            Text {
+                                width: parent.width
+                                text: "Копировать NOTAM"
+                                color: root.cyan
+                                font.family: "Roboto"
+                                font.pixelSize: 10
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        notamClipboard.selectAll()
+                                        notamClipboard.copy()
+                                        notamClipboard.deselect()
+                                    }
+                                }
+                            }
                         }
                     }
                 }
