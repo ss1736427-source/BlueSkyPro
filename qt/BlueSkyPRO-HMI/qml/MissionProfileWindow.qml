@@ -167,6 +167,23 @@ Item {
         root.maybeRequestWeatherAutomatically()
     }
 
+    // Seed a stable, conservative one-sortie screening window for the sandbox.
+    // This is not the final route-derived duration or an authorization.
+    function seedVirtualMissionWindow() {
+        var now = Date.now()
+        var start = Date.parse(weatherMissionStartInput.text.trim())
+        if (!Number.isFinite(start) || start < now)
+            start = now
+        var end = Date.parse(notamMissionEndInput.text.trim())
+        var minimumEnd = start + 45 * 60 * 1000
+        if (!Number.isFinite(end) || end < minimumEnd)
+            end = minimumEnd
+        weatherMissionStartInput.text = new Date(start).toISOString().replace(/\.\d{3}Z$/, "Z")
+        notamMissionEndInput.text = new Date(end).toISOString().replace(/\.\d{3}Z$/, "Z")
+        root.invalidateWeatherIfInputsChanged()
+        root.invalidateNotamRanking()
+    }
+
     function notamPlanningInputs() {
         return {
             plannedMissionStartUtc: weatherMissionStartInput.text.trim(),
