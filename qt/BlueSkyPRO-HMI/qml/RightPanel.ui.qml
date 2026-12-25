@@ -1495,8 +1495,9 @@ Item {
         anchors.top: parent.top
         anchors.right: parent.right
         anchors.topMargin: 44
-        width: Math.min(parent.width - 16, Math.max(260, panelSettingsPopup.contentWidth))
-        height: Math.min(parent.height - 52, panelSettingsPopup.contentHeight + 30)
+        anchors.rightMargin: 10
+        width: Math.max(0, Math.min(parent.width - 20, panelSettingsPopup.contentWidth))
+        height: Math.max(0, Math.min(parent.height - 54, panelSettingsPopup.contentHeight))
         title: "PANEL CONTROL"
         fixedSections: root.fixedSections
         onFixedSectionsRequested: function(fixed) {
