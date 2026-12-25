@@ -96,6 +96,22 @@ Item {
         templateSelected(index)
         manualTemplateSelectionCommitted(manualTemplateSelection)
     }
+    property bool flyoutOpen: false
+    property Item flyoutOwner: null
+    property var flyoutIndices: []
+    function templateLabel(i) {
+        return i === 0 ? "2D картографирование" : i === 1 ? "3D картографирование" : templateModel.get(i).shortTitle
+    }
+    function chooseTemplate(i) {
+        if (root.missionCreationMode) root.toggleManualTemplate(i)
+        else if (root.templateIsSelected(i)) {
+            root.selectedTemplate = i
+            root.templateSelected(i)
+        }
+    }
+    onPanelConfigOpenChanged: if (panelConfigOpen) flyoutOpen = false
+    onTemplatesExpandedChanged: if (!templatesExpanded) flyoutOpen = false
+    onVisibleChanged: if (!visible) flyoutOpen = false
     property bool analysisVisible: true
 
     signal hideMissionRequested()
@@ -427,80 +443,91 @@ Item {
                     readonly property bool grouped: modelData.indices.length > 1
                     readonly property var shownIndices: modelData.indices.filter(function(i) { return root.templateIsVisible(i) })
                     readonly property bool selected: modelData.indices.some(function(i) { return root.templateIsSelected(i) })
-                    property bool expanded: false
-                    onSelectedChanged: if (selected && grouped) expanded = true
-                    Component.onCompleted: if (selected && grouped) expanded = true
+                    readonly property var chosenIndices: shownIndices.filter(function(i) { return root.templateIsSelected(i) })
                     visible: shownIndices.length > 0
                     width: templateColumn.width
                     spacing: 3
                     Rectangle {
+                        id: groupButton
                         width: parent.width
                         height: 44
                         radius: 3
-                        color: group.selected ? root.selectedSurface : root.card
-                        border.color: group.selected ? root.cyan : root.divider
+                        color: groupMouse.containsMouse ? "#183243" : group.selected ? root.selectedSurface : root.card
+                        border.color: groupMouse.pressed || group.selected || root.flyoutOwner === groupButton ? root.cyan : root.divider
                         border.width: 1
                         Text {
-                            anchors.centerIn: parent
-                            text: group.modelData.label
+                            anchors.fill: parent
+                            anchors.margins: 8
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            elide: Text.ElideRight
+                            text: group.grouped && group.chosenIndices.length === 1 ? root.templateLabel(group.chosenIndices[0]) : group.modelData.label
                             color: root.text
                             font.family: "Roboto"
                             font.pixelSize: 15
                         }
-                        Text {
-                            visible: group.grouped
-                            anchors.right: parent.right
-                            anchors.rightMargin: 8
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: group.expanded ? "⌃" : "⌄"
-                            color: root.cyan
-                            font.pixelSize: 15
-                        }
                         MouseArea {
+                            id: groupMouse
                             anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                if (group.grouped) group.expanded = !group.expanded
-                                else {
-                                    var i = group.modelData.indices[0]
-                                    if (root.missionCreationMode) root.toggleManualTemplate(i)
-                                    else if (root.templateIsSelected(i)) {
-                                        root.selectedTemplate = i
-                                        root.templateSelected(i)
+                                if (group.grouped) {
+                                    if (root.flyoutOpen && root.flyoutOwner === groupButton) root.flyoutOpen = false
+                                    else {
+                                        root.flyoutOwner = groupButton
+                                        root.flyoutIndices = group.shownIndices.slice()
+                                        root.flyoutOpen = true
                                     }
+                                } else {
+                                    root.flyoutOpen = false
+                                    root.chooseTemplate(group.modelData.indices[0])
                                 }
                             }
                         }
                     }
-                    Repeater {
-                        model: group.grouped && group.expanded ? group.shownIndices : []
-                        delegate: Rectangle {
-                            required property int modelData
-                            width: group.width - 12
-                            x: 12
-                            height: 30
-                            radius: 3
-                            color: root.templateIsSelected(modelData) ? root.selectedSurface : root.card
-                            border.color: root.templateIsSelected(modelData) ? root.cyan : root.divider
-                            border.width: 1
-                            Text {
-                                anchors.centerIn: parent
-                                text: modelData === 0 ? "2D-картографирование" : modelData === 1 ? "3D-картографирование" : templateModel.get(modelData).shortTitle
-                                font.family: "Roboto"
-                                font.pixelSize: 15
-                                color: root.text
-                            }
-                            MouseArea {
-                                anchors.fill: parent
-                                enabled: root.missionCreationMode || root.templateIsSelected(modelData)
-                                onClicked: {
-                                    if (root.missionCreationMode) root.toggleManualTemplate(modelData)
-                                    else {
-                                        root.selectedTemplate = modelData
-                                        root.templateSelected(modelData)
-                                    }
-                                }
-                            }
-                        }
+                }
+            }
+        }
+    }
+
+    Column {
+        id: templateFlyout
+        z: 100
+        x: root.width + (root.flyoutOpen ? 10 : 0)
+        y: root.flyoutOwner ? Math.max(0, Math.min(root.height - height - 10, root.flyoutOwner.mapToItem(root, 0, 0).y)) : 0
+        width: Math.max(220, widestTemplateText.width + 24)
+        spacing: 6
+        opacity: root.flyoutOpen ? 1 : 0
+        visible: opacity > 0
+        enabled: root.flyoutOpen
+        Behavior on opacity { NumberAnimation { duration: root.flyoutOpen ? 180 : 150; easing.type: Easing.OutCubic } }
+        Behavior on x { NumberAnimation { duration: root.flyoutOpen ? 180 : 150; easing.type: Easing.OutCubic } }
+        Repeater {
+            model: root.flyoutIndices
+            delegate: Rectangle {
+                required property int modelData
+                width: templateFlyout.width
+                height: 44
+                radius: 3
+                color: optionMouse.containsMouse ? "#183243" : root.card
+                border.width: 1
+                border.color: optionMouse.pressed || root.templateIsSelected(modelData) ? root.cyan : "transparent"
+                Text {
+                    anchors.centerIn: parent
+                    text: root.templateLabel(modelData)
+                    color: root.text
+                    font.family: "Roboto"
+                    font.pixelSize: 15
+                }
+                MouseArea {
+                    id: optionMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        root.chooseTemplate(modelData)
+                        root.flyoutOpen = false
                     }
                 }
             }
