@@ -863,6 +863,38 @@ Item {
     property string terrainProfileSourceLabel: ""
 
     property var simulationPreview: null
+    property string selectedWaypointId: ""
+    property string routeEditStatus: ""
+    signal waypointSelected(string version, string waypointId, bool preview)
+    signal previewEditRequested(string version, var operation)
+    function selectProfilePoint(index) {
+        if (index < 0 || index >= routeModel.count) return
+        var version = root.simulationPreview ? root.simulationPreview.routeVersion
+                    : root.routeController ? root.routeController.routeVersion : ""
+        root.waypointSelected(String(version), String(routeModel.get(index).pointName), !!root.simulationPreview)
+    }
+    function editProfileAltitude(index, altitude) {
+        if (index < 0 || index >= routeModel.count || !Number.isFinite(altitude)) return
+        var id = String(routeModel.get(index).pointName)
+        if (root.simulationPreview) {
+            root.previewEditRequested(String(root.simulationPreview.routeVersion),
+                                      {kind:"altitude",id:id,altitude:altitude})
+        } else if (root.hasCanonicalRoute) {
+            root.routeController.editWaypointAltitude(id, altitude)
+        }
+    }
+    function syncWaypointSelection() {
+        if (!routeTable || !profileCanvas) return
+        for (var i = 0; i < root.tableRows.length; ++i) {
+            if (String(root.tableRows[i].pointName) === root.selectedWaypointId) {
+                routeTable.currentIndex = i
+                routeTable.positionViewAtIndex(i, ListView.Contain)
+                break
+            }
+        }
+        profileCanvas.requestPaint()
+    }
+    onSelectedWaypointIdChanged: root.syncWaypointSelection()
     onSimulationPreviewChanged: {
         if (root.terrainDataService && root.visualTerrainProfileMissionId)
             root.terrainDataService.cancelMission(root.visualTerrainProfileMissionId)
@@ -945,7 +977,8 @@ Item {
                    + (plan.durationS / 60).toFixed(1) + " мин · ПРЕДВАРИТЕЛЬНО"
         var reason = plan.status === "SPEED_CONFLICT" ? "ВЕРТИКАЛЬНАЯ ДИНАМИКА"
                    : plan.status === "DURATION_CONFLICT" ? "ЛИМИТ ВРЕМЕНИ"
-                   : plan.status === "ALTITUDE_CONFLICT" ? "ЛИМИТ ВЫСОТЫ" : "НЕТ ДОСТАТОЧНЫХ ДАННЫХ"
+                   : plan.status === "ALTITUDE_CONFLICT" ? "ЛИМИТ ВЫСОТЫ"
+                   : plan.status === "MAPPING_ALTITUDE_CONFLICT" ? "ТРЕБУЕТСЯ ПЕРЕРАСЧЁТ GSD/ПОКРЫТИЯ" : "НЕТ ДОСТАТОЧНЫХ ДАННЫХ"
         return "ОГИБАНИЕ ЗАБЛОКИРОВАНО · " + reason
     }
 
@@ -1388,13 +1421,10 @@ Item {
     function setTableAltitude(rowIndex, value) {
         var row = root.tableRows[rowIndex], altitude = Number(value)
         if (!row || !isFinite(altitude) || altitude < 0 || altitude > 5000) return
-        if (row.isMandatory) {
-            return
-        }
-        if (row.routeIndex >= 0 && root.hasCanonicalRoute) {
-            var points = root.routeController.waypoints
-            if (row.routeIndex < points.length)
-                root.routeController.editWaypointAltitude(String(points[row.routeIndex].waypointId), altitude)
+        if (row.routeIndex >= 0) {
+            root.selectProfilePoint(row.routeIndex)
+            if (Math.abs(Number(root.tableRows[rowIndex].altitude)-altitude) > 1e-6)
+                root.editProfileAltitude(row.routeIndex, altitude)
         }
     }
     function parameterKey(i) {
@@ -1460,8 +1490,8 @@ Item {
             : i / Math.max(1,routeModel.count-1)
     }
     function syncFromCanonicalRoute() {
-        root.previewDistances = root.simulationPreview ? root.previewAxis(root.simulationPreview.waypoints) : []
         routeModel.clear()
+        root.previewDistances = []
         if (!root.hasCanonicalRoute && !root.simulationPreview) {
             root.mandatoryPoints = []
             root.tableRows = []
@@ -1469,6 +1499,7 @@ Item {
             return
         }
         var points = root.simulationPreview ? root.simulationPreview.waypoints : root.routeController.waypoints
+        root.previewDistances = root.previewAxis(points)
         for (var i = 0; i < points.length; ++i) {
             var p = points[i]
             var pointType = i === 0 ? "Старт" : (i === points.length - 1 ? "Финиш" : "Участок")
@@ -1477,7 +1508,7 @@ Item {
                 pointName: String(p.waypointId),
                 mandatory: Boolean(p.mandatory),
                 coordinates: Number(p.latitudeDeg).toFixed(6) + ", " + Number(p.longitudeDeg).toFixed(6),
-                course: "—", distance: root.simulationPreview ? root.previewDistances[i].toFixed(1) : "—", altitude: String(p.altitudeM),
+                course: "—", distance: root.previewDistances[i].toFixed(1), altitude: String(p.altitudeM),
                 airspeed: "—", groundspeed: "—", time: "—", deltaHeight: "—",
                 energy: "—", note: p.mandatory ? "Обязательная точка" : "Не рассчитано"
             })
@@ -1494,7 +1525,7 @@ Item {
         }
         root.mandatoryPoints = canonicalMandatoryPoints
         root.rebuildTableRows()
-        profileCanvas.requestPaint()
+        root.syncWaypointSelection()
     }
 
     function saveCurrentAircraftData() {
@@ -1577,7 +1608,8 @@ Item {
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
                 text: root.simulationPreview
-                      ? "V-FLT · " + root.terrainFollowingStatusText() + " · НЕ ДОПУСК"
+                      ? "V-FLT · " + root.terrainFollowingStatusText()
+                        + (root.routeEditStatus ? " · " + root.routeEditStatus : root.simulationPreview.manualDraft ? " · РУЧНАЯ ГЕОМЕТРИЯ НЕ ПРОВЕРЕНА" : "") + " · НЕ ДОПУСК"
                       : "ПРОФИЛЬ НЕ РАССЧИТАН · ОЖИДАЕТСЯ КАНОНИЧЕСКИЙ МАРШРУТ"
             }
 
@@ -2180,6 +2212,11 @@ Item {
                                                 wrapMode: Text.Wrap
                                                 elide: Text.ElideRight
                                             }
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                visible: modelData.key !== "altitude"
+                                                onClicked: root.selectProfilePoint(root.tableRows[routeRowDelegate.rowIndex].routeIndex)
+                                            }
                                             // Altitude cells are editable and retain a visible selection state.
                                             Rectangle {
                                                 visible: modelData.key === "altitude"
@@ -2204,7 +2241,10 @@ Item {
                                                         if (activeFocus)
                                                             root.selectedAltitudeRowIndex = routeRowDelegate.rowIndex
                                                     }
-                                                    onEditingFinished: root.setTableAltitude(routeRowDelegate.rowIndex, text)
+                                                    onEditingFinished: {
+                                                        root.setTableAltitude(routeRowDelegate.rowIndex, text)
+                                                        text = Qt.binding(function() { return root.columnValue(routeRowDelegate.rowIndex, "altitude") })
+                                                    }
                                                 }
                                             }
                                         }
@@ -2523,7 +2563,9 @@ Item {
                                         var labelX = left + plotW * routeNode.progress
                                         var labelY = bottom - (routeNode.altitude / root.profileAltitudeScaleMax()) * plotH - 17
                                         ctx.beginPath(); ctx.arc(labelX, labelY, 8, 0, Math.PI * 2)
-                                        ctx.fillStyle = routeNode.mandatory ? "#155BFF" : "#071321"
+                                        ctx.fillStyle = routeNode.waypoint !== undefined
+                                                && String(routeModel.get(routeNode.waypoint).pointName) === root.selectedWaypointId
+                                                ? "#176C79" : routeNode.mandatory ? "#155BFF" : "#071321"
                                         ctx.fill()
                                         ctx.strokeStyle = routeNode.mandatory ? "#8DB7FF" : root.cyan
                                         ctx.lineWidth = 1.5; ctx.stroke()
@@ -2533,7 +2575,7 @@ Item {
                                     }
                                     ctx.textAlign = "start"; ctx.textBaseline = "alphabetic"
                                     for (var m = 0; m < alts.length; m++) {
-                                        var nodeProgress = m / Math.max(1, alts.length - 1)
+                                        var nodeProgress = root.routeProgressAt(m)
                                         var nodeAltitude = alts[m]
                                         for (var bm2 = 0; bm2 < root.mandatoryPoints.length; bm2++) {
                                             if (Number(root.mandatoryPoints[bm2].routeIndex) === m
@@ -2671,13 +2713,10 @@ Item {
                                     hoverEnabled: true
                                     preventStealing: true
                                     cursorShape: pressed ? Qt.ClosedHandCursor : Qt.CrossCursor
-                                    property int dragMandatoryIndex: -1
                                     property real plotLeft: 42
                                     property real plotRight: width - 12
                                     property real plotTop: 18
                                     property real plotBottom: height - 28
-                                    property real dragOffsetX: 0
-                                    property real dragOffsetY: 0
 
                                     function mandatoryPointAt(x, y) {
                                         var best = -1, bestD = 18 * 18
@@ -2720,90 +2759,58 @@ Item {
                                         }
                                         return bestProgress
                                     }
-                                    function addMandatoryPoint(progress, altitude, routeIndex) {
-                                        // Until the canonical route model exposes an insertion API,
-                                        // reject UI-only mandatory points rather than creating constraints
-                                        // that the planner and map do not know about.
-                                        return -1
-                                    }
-
-                                    function updateMandatoryPoint(index, mouseX, mouseY) {
-                                        if (index < 0 || index >= root.mandatoryPoints.length) return
-                                        var selected = root.mandatoryPoints[index]
-                                        var routeIndex = Number(selected.routeIndex)
-                                        if (!root.hasCanonicalRoute || routeIndex < 0
-                                                || routeIndex >= root.routeController.waypoints.length) return
-
-                                        // A mandatory route waypoint is edited only by stable identity.
-                                        // Moving an unbound UI marker is not a route geometry edit.
-                                        var points = root.routeController.waypoints
-                                        var waypoint = points[routeIndex]
-                                        if (!waypoint.mandatory) return
-                                        var nextAltitude = Math.round(Math.max(0, Math.min(5000,
-                                            (plotBottom - mouseY) / Math.max(1, plotBottom - plotTop)
-                                            * root.profileAltitudeScaleMax())))
-                                        root.routeController.editWaypointAltitude(
-                                            String(waypoint.waypointId), nextAltitude)
-                                    }
-
-                                    function removeMandatoryPoint(index) {
-                                        if (!root.hasCanonicalRoute || index < 0
-                                                || index >= root.mandatoryPoints.length) return
-                                        var selected = root.mandatoryPoints[index]
-                                        root.routeController.removeMandatoryWaypoint(String(selected.id))
-                                    }
-
+                                    property int dragRouteIndex: -1
+                                    property string dragRouteVersion: ""
+                                    property real startMouseY: 0
                                     acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                    function requestMandatory(kind, index, progress) {
+                                        if (!root.simulationPreview) return
+                                        var op = kind === "insert" ? {kind:"insert",progress:progress}
+                                               : {kind:"mandatory", id:String(routeModel.get(index).pointName),value:kind === "mark"}
+                                        root.previewEditRequested(String(root.simulationPreview.routeVersion), op)
+                                    }
                                     onPressed: {
                                         if (mouse.x < plotLeft || mouse.x > plotRight || mouse.y < plotTop || mouse.y > plotBottom) {
                                             mouse.accepted = false
                                             return
                                         }
-                                        var hit = mandatoryPointAt(mouse.x, mouse.y)
+                                        var mandatory = mandatoryPointAt(mouse.x, mouse.y)
+                                        var hit = mandatory >= 0 ? Number(root.mandatoryPoints[mandatory].routeIndex)
+                                                  : routePointAt(mouse.x, mouse.y)
+                                        if (hit < 0) return
+                                        root.selectProfilePoint(hit)
                                         if (mouse.button === Qt.RightButton) {
-                                            if (hit >= 0) removeMandatoryPoint(hit)
-                                            else mouse.accepted = false
+                                            if (root.simulationPreview && mandatory >= 0)
+                                                requestMandatory("unmark",hit,0)
+                                            else if (root.hasCanonicalRoute && !root.simulationPreview && mandatory >= 0)
+                                                root.routeController.removeMandatoryWaypoint(String(root.mandatoryPoints[mandatory].id))
                                             return
                                         }
-                                        if (hit >= 0) {
-                                            dragMandatoryIndex = hit
-                                            dragOffsetX = mouse.x - (plotLeft + Number(root.mandatoryPoints[hit].progress) * (plotRight - plotLeft))
-                                            dragOffsetY = mouse.y - (plotBottom - Number(root.mandatoryPoints[hit].altitude) / root.profileAltitudeScaleMax() * (plotBottom - plotTop))
-                                            return
-                                        }
-
-                                        var routeHit = routePointAt(mouse.x, mouse.y)
-                                        if (routeHit >= 0) {
-                                            var routeProgress = root.routeProgressAt(routeHit)
-                                            var routeAltitude = Number(routeModel.get(routeHit).altitude)
-                                            var exists = false
-                                            for (var r = 0; r < root.mandatoryPoints.length; r++)
-                                                if (Math.abs(Number(root.mandatoryPoints[r].progress) - routeProgress) < 0.012) exists = true
-                                            if (!exists) {
-                                                dragMandatoryIndex = addMandatoryPoint(routeProgress, routeAltitude, routeHit)
-                                                dragOffsetX = mouse.x - (plotLeft + routeProgress * (plotRight - plotLeft))
-                                                dragOffsetY = mouse.y - (plotBottom - routeAltitude / root.profileAltitudeScaleMax() * (plotBottom - plotTop))
-                                            }
-                                            return
-                                        }
-                                        var progress = nearestRouteProgress(mouse.x, mouse.y)
-                                        if (progress < 0) {
-                                            mouse.accepted = false
-                                            return
-                                        }
-                                        dragMandatoryIndex = addMandatoryPoint(progress,
-                                            (plotBottom - mouse.y) / Math.max(1, plotBottom - plotTop) * root.profileAltitudeScaleMax())
-                                        dragOffsetX = 0
-                                        dragOffsetY = 0
+                                        dragRouteIndex = hit
+                                        dragRouteVersion = String(root.simulationPreview ? root.simulationPreview.routeVersion
+                                                                  : root.routeController ? root.routeController.routeVersion : "")
+                                        startMouseY = mouse.y
                                     }
-                                    onPositionChanged: {
-                                        if (dragMandatoryIndex >= 0)
-                                            updateMandatoryPoint(dragMandatoryIndex, mouse.x - dragOffsetX, mouse.y - dragOffsetY)
+                                    onReleased: {
+                                        var currentVersion = String(root.simulationPreview ? root.simulationPreview.routeVersion
+                                                                    : root.routeController ? root.routeController.routeVersion : "")
+                                        if (dragRouteIndex >= 0 && dragRouteVersion === currentVersion && Math.abs(mouse.y-startMouseY) > 3) {
+                                            var altitude = Number(routeModel.get(dragRouteIndex).altitude)
+                                                + (startMouseY-mouse.y)/Math.max(1,plotBottom-plotTop)*root.profileAltitudeScaleMax()
+                                            root.editProfileAltitude(dragRouteIndex,Math.round(Math.max(0,Math.min(5000,altitude))))
+                                        }
+                                        dragRouteIndex = -1
                                     }
-                                    onReleased: dragMandatoryIndex = -1
+                                    onCanceled: dragRouteIndex = -1
                                     onDoubleClicked: {
-                                        var hit = mandatoryPointAt(mouse.x, mouse.y)
-                                        if (hit >= 0) removeMandatoryPoint(hit)
+                                        dragRouteIndex = -1
+                                        if (!root.simulationPreview || mouse.button !== Qt.LeftButton) return
+                                        var hit = routePointAt(mouse.x,mouse.y)
+                                        if (hit >= 0) requestMandatory("mark",hit,0)
+                                        else {
+                                            var progress = nearestRouteProgress(mouse.x,mouse.y)
+                                            if (progress > 0) requestMandatory("insert",-1,progress)
+                                        }
                                     }
                                 }
 

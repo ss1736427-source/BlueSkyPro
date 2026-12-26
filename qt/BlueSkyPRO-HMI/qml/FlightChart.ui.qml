@@ -19,6 +19,7 @@ Item {
     property bool manualCompositionComplete: false
     // Geographic route geometry must be supplied by the mission/planning layer.
     property var routeCoordinates: []
+    property var routeElevationCoordinates: ({version:"",points:[]})
     // Pass the normalized source snapshot explicitly through the map composition.
     property var notamRecords: []
     property string notamSnapshotId: ""
@@ -107,6 +108,7 @@ Item {
         compassEnabled: true
         apiKey: typeof mapTilerApiKey !== "undefined" ? mapTilerApiKey : ""
         routeCoordinates: root.routeCoordinates
+        routeElevationCoordinates: root.routeElevationCoordinates
         manualTemplateIds: root.manualTemplateIds
         notamRecords: root.notamRecords
         notamSnapshotId: root.notamSnapshotId

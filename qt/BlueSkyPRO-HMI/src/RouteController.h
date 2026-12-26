@@ -550,6 +550,25 @@ public:
         return reject(QStringLiteral("CANDIDATE_NOT_FOUND"));
     }
 
+    // WebChannel transport for the isolated SIL editor. These requests never
+    // load, edit, validate or release the canonical route.
+    Q_INVOKABLE void requestPreviewPosition(const QString &version, const QString &waypointId,
+                                            double latitudeDeg, double longitudeDeg)
+    {
+        if (version.isEmpty() || waypointId.isEmpty() || !std::isfinite(latitudeDeg)
+            || !std::isfinite(longitudeDeg) || std::abs(latitudeDeg) > 90.0
+            || std::abs(longitudeDeg) > 180.0)
+            return;
+        emit previewPositionRequested(version, waypointId, latitudeDeg, longitudeDeg);
+    }
+
+    Q_INVOKABLE void requestWaypointSelection(const QString &version, const QString &waypointId,
+                                              bool preview)
+    {
+        if (!version.isEmpty() && !waypointId.isEmpty())
+            emit waypointSelectionRequested(version, waypointId, preview);
+    }
+
     Q_INVOKABLE bool editWaypointAltitude(const QString &waypointId, double altitudeM)
     {
         if (m_route.waypoints.empty())
@@ -726,6 +745,9 @@ public:
     }
 
 signals:
+    void previewPositionRequested(const QString &version, const QString &waypointId,
+                                  double latitudeDeg, double longitudeDeg);
+    void waypointSelectionRequested(const QString &version, const QString &waypointId, bool preview);
     void routeChanged();
     void validationChanged();
     void candidateSetChanged();

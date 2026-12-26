@@ -1,6 +1,7 @@
 import QtQuick
 import QtCore
 import "UavReferenceCatalog.js" as UavCatalog
+import "SilRouteEditor.js" as SilEditor
 
 Item {
     id: root
@@ -201,7 +202,7 @@ Item {
     property var manualEquipmentAssignments: []
     property var mt01CameraParameters: ({})
     property var manualMt01Result: ({})
-    readonly property var silPreview: {
+    readonly property var silBasePreview: {
         var p = root.manualMt01Result.simulationPreview
         return root.virtualMapping && root.manualMissionModelJson && p
             && String(p.missionId) === String(root.missionId)
@@ -209,6 +210,57 @@ Item {
             && root.manualMt01Result.releaseTarget === "SIMULATOR_ONLY"
             && root.manualMt01Result.esorvdSubmissionAllowed === false ? p : null
     }
+    property var silDraft: null
+    property var silDraftBase: null
+    property int silEditSequence: 0
+    property string selectedRouteWaypointId: ""
+    property string silEditStatus: ""
+    readonly property var silPreview: SilEditor.sameRevision(root.silDraftBase, root.silBasePreview)
+                                              && root.silDraft ? root.silDraft : root.silBasePreview
+    onSilBasePreviewChanged: {
+        if (!SilEditor.sameRevision(root.silDraftBase, root.silBasePreview)) {
+            root.silDraft = null
+            root.silDraftBase = null
+            root.selectedRouteWaypointId = ""
+            root.silEditStatus = ""
+        }
+    }
+
+    function editSilRoute(version, operation) {
+        var current = root.silPreview
+        if (!current || String(current.routeVersion) !== String(version))
+            return false
+        var result = SilEditor.edit(current, operation, ++root.silEditSequence)
+        if (!result) {
+            root.silEditStatus = "ИЗМЕНЕНИЕ НЕ ПРИНЯТО"
+            return false
+        }
+        root.silEditStatus = ""
+        root.silDraftBase = root.silBasePreview
+        root.silDraft = result.route
+        root.selectedRouteWaypointId = result.selected
+        return true
+    }
+
+    function selectRoutePoint(version, waypointId, preview) {
+        var current = preview ? root.silPreview
+                    : (!root.silPreview && typeof routeController !== "undefined" && routeController
+                       ? routeController.routeSnapshot() : null)
+        if (current && String(current.routeVersion) === String(version)
+                && current.waypoints.some(function(p) { return String(p.waypointId) === String(waypointId) }))
+            root.selectedRouteWaypointId = String(waypointId)
+    }
+
+    Connections {
+        target: typeof routeController !== "undefined" ? routeController : null
+        function onPreviewPositionRequested(version, waypointId, latitudeDeg, longitudeDeg) {
+            root.editSilRoute(version, {kind:"position", id:waypointId, latitude:latitudeDeg, longitude:longitudeDeg})
+        }
+        function onWaypointSelectionRequested(version, waypointId, preview) {
+            root.selectRoutePoint(version, waypointId, preview)
+        }
+    }
+
     property string manualSetBaselineResultId: ""
     // Manual input version advances whenever templates or operator geometry changes.
     property int manualMissionVersion: 1
@@ -708,12 +760,26 @@ Item {
             routeCoordinates: root.silPreview
                     ? root.silPreview.waypoints.map(function(p, i) {
                         var screen = missionProfileWindow.visualTerrainScreen
-                        return {longitudeDeg:p.longitudeDeg, latitudeDeg:p.latitudeDeg, preview:true,
+                        return {waypointId:String(p.waypointId), longitudeDeg:p.longitudeDeg, latitudeDeg:p.latitudeDeg,
+                                preview:true, routeVersion:String(root.silPreview.routeVersion),
+                                selected:String(p.waypointId) === root.selectedRouteWaypointId,
+                                editable:i > 0 && i < root.silPreview.waypoints.length-1,
                                 terrainConflict: screen ? (screen.conflictSegments[i - 1] || "") : ""}
                     }) : typeof routeController !== "undefined" && routeController !== null
                 && routeController.waypoints !== undefined && routeController.waypoints !== null
-                ? routeController.waypoints.map(function(p) { return { waypointId: String(p.waypointId), longitudeDeg: Number(p.longitudeDeg), latitudeDeg: Number(p.latitudeDeg) } })
+                ? routeController.waypoints.map(function(p) { return { waypointId: String(p.waypointId), longitudeDeg: Number(p.longitudeDeg), latitudeDeg: Number(p.latitudeDeg),
+                    routeVersion:String(routeController.routeVersion), selected:String(p.waypointId) === root.selectedRouteWaypointId, editable:true } })
                 : []
+            routeElevationCoordinates: {
+                var preview = root.silPreview
+                var plan = missionProfileWindow.terrainFollowingProfile
+                if (!preview || !plan || plan.status !== "CANDIDATE"
+                        || String(preview.routeVersion) !== missionProfileWindow.visualTerrainProfileRouteVersion)
+                    return {version:"",points:[]}
+                return {version:String(preview.routeVersion),points:missionProfileWindow.visualTerrainProfileSamples.map(function(p) {
+                    return [Number(p.longitudeDeg), Number(p.latitudeDeg), Number(p.followingElevationM)]
+                })}
+            }
             manualTemplateIds: root.manualSelectedTemplateIds
             selectedNotamId: rightPanel.selectedNotamId
             // ADMIN is a dedicated workspace. Keep map state in memory but suspend map rendering.
@@ -741,6 +807,10 @@ Item {
             visible: root.missionProfileOpen && root.activeTool !== "ADMIN"
             routeController: canonicalRouteController
             simulationPreview: root.silPreview
+            selectedWaypointId: root.selectedRouteWaypointId
+            routeEditStatus: root.silEditStatus
+            onWaypointSelected: function(version, waypointId, preview) { root.selectRoutePoint(version, waypointId, preview) }
+            onPreviewEditRequested: function(version, operation) { root.editSilRoute(version, operation) }
             terrainDataService: typeof terrainDataServiceContext !== "undefined" ? terrainDataServiceContext : null
             terrainApiKey: typeof mapTilerApiKey !== "undefined" ? mapTilerApiKey : ""
             missionId: root.missionId

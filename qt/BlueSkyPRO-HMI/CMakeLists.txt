@@ -124,6 +124,7 @@ qt_add_qml_module(appBlueSkyPRO
         qml/UAVFleetPanel.qml
         qml/UavReferenceCatalog.qml
         qml/UavReferenceCatalog.js
+        qml/SilRouteEditor.js
         qml/UAVFleetPanelForm.ui.qml
         qml/BottomToolbar.qml
         qml/ContextOverlay.ui.qml
@@ -145,11 +146,13 @@ qt_add_qml_module(appBlueSkyPRO
 )
 
 set_source_files_properties(qml/FixedVolumes.mjs PROPERTIES QT_RESOURCE_ALIAS "FixedVolumes.mjs")
+set_source_files_properties(qml/RouteElevation.mjs PROPERTIES QT_RESOURCE_ALIAS "RouteElevation.mjs")
 set_source_files_properties(vendor/earcut.mjs PROPERTIES QT_RESOURCE_ALIAS "earcut.mjs")
 qt_add_resources(appBlueSkyPRO maplibre_vendor
     PREFIX "/"
     FILES
         qml/FixedVolumes.mjs
+        qml/RouteElevation.mjs
         vendor/earcut.mjs
         "${MAPLIBRE_JS}"
         "${MAPLIBRE_WORKER}"
@@ -356,6 +359,13 @@ target_compile_options(manual_mission_model_adapter_test PRIVATE
     "$<$<CXX_COMPILER_ID:MSVC>:/UNDEBUG>"
 )
 add_test(NAME manual_mission_model_adapter_contract COMMAND manual_mission_model_adapter_test)
+
+add_executable(sil_route_editor_test tests/SilRouteEditorTest.cpp)
+target_link_libraries(sil_route_editor_test PRIVATE Qt6::Core Qt6::Qml)
+target_compile_features(sil_route_editor_test PRIVATE cxx_std_20)
+qt_add_resources(sil_route_editor_test "sil_route_editor_js" PREFIX "/" FILES qml/SilRouteEditor.js)
+add_test(NAME sil_route_editor_contract COMMAND sil_route_editor_test)
+
 
 add_executable(mission_template_resolver_test
     tests/MissionTemplateResolverTest.cpp

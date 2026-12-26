@@ -460,8 +460,10 @@ bool TerrainRgbRouteSampler::sampleRouteFromDecodedTiles(
         // Exact target AGL at every original waypoint (including mandatory
         // points) preserves the mapping design footprint at the sample nodes.
         // Do not change any original position, target height or identity.
+        bool mappingAltitudeConflict = false;
         for (double altitude : waypointAgl)
-            validPolicy = validPolicy && std::abs(altitude - limits.target_agl_m) < 1e-6;
+            mappingAltitudeConflict = mappingAltitudeConflict
+                || std::abs(altitude - limits.target_agl_m) >= 1e-6;
         for (const QVariant &entry : routeSegments) {
             const double speed = numeric(entry.toMap(), QStringLiteral("nominalSpeedMps"));
             validPolicy = validPolicy && speed > 0.0;
@@ -473,7 +475,7 @@ bool TerrainRgbRouteSampler::sampleRouteFromDecodedTiles(
             && limits.maximum_descent_mps <= 3.0
             && limits.maximum_vertical_acceleration_mps2 <= 1.0
             && limits.maximum_duration_s <= 2700.0;
-        if (validPolicy) {
+        if (validPolicy && !mappingAltitudeConflict) {
             std::vector<TerrainFollowingNode> nodes;
             nodes.reserve(static_cast<std::size_t>(samples->size()));
             for (const QVariant &entry : *samples) {
@@ -491,6 +493,8 @@ bool TerrainRgbRouteSampler::sampleRouteFromDecodedTiles(
         case TerrainFollowingStatus::DurationConflict: status = QStringLiteral("DURATION_CONFLICT"); break;
         case TerrainFollowingStatus::Candidate: status = QStringLiteral("CANDIDATE"); break;
         }
+        if (validPolicy && mappingAltitudeConflict)
+            status = QStringLiteral("MAPPING_ALTITUDE_CONFLICT");
         for (int i = 0; i < samples->size(); ++i) {
             QVariantMap p = samples->at(i).toMap();
             p.insert(QStringLiteral("terrainFollowingStatus"), status);

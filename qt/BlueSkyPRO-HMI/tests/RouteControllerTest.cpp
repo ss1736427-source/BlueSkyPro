@@ -429,6 +429,19 @@ int main(int argc, char *argv[])
     assert(controller.validationReason()
            == QStringLiteral("CANDIDATE_SET_MISSION_INPUT_OR_SAFETY_ENVELOPE_MISMATCH"));
 
+    const QVariantMap beforePreviewRequest = controller.routeSnapshot();
+    int previewRequests = 0;
+    QObject::connect(&controller, &RouteController::previewPositionRequested, &controller,
+        [&](const QString &version, const QString &id, double lat, double lon) {
+            assert(version == QStringLiteral("sil-v1") && id == QStringLiteral("sil-wp"));
+            assert(lat == 46.0 && lon == 7.0);
+            ++previewRequests;
+        });
+    controller.requestPreviewPosition(QStringLiteral("sil-v1"), QStringLiteral("sil-wp"), 46.0, 7.0);
+    controller.requestPreviewPosition(QStringLiteral("sil-v1"), QStringLiteral("sil-wp"), 91.0, 7.0);
+    assert(previewRequests == 1);
+    assert(controller.routeSnapshot() == beforePreviewRequest);
+
     controller.clear();
     assert(controller.validationState() == QStringLiteral("EMPTY"));
     assert(controller.waypoints().isEmpty());
