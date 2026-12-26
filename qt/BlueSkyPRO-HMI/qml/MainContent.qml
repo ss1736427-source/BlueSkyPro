@@ -202,7 +202,7 @@ Item {
     property var manualEquipmentAssignments: []
     property var mt01CameraParameters: ({})
     property var manualMt01Result: ({})
-    readonly property var silBasePreview: {
+    readonly property var silInitialPreview: {
         var p = root.manualMt01Result.simulationPreview
         return root.virtualMapping && root.manualMissionModelJson && p
             && String(p.missionId) === String(root.missionId)
@@ -210,6 +210,34 @@ Item {
             && root.manualMt01Result.releaseTarget === "SIMULATOR_ONLY"
             && root.manualMt01Result.esorvdSubmissionAllowed === false ? p : null
     }
+    property var silAutomaticAlternative: null
+    property string silAutomaticSourceVersion: ""
+    readonly property var silBasePreview: root.silInitialPreview && root.silAutomaticAlternative
+            && String(root.silInitialPreview.routeVersion) === root.silAutomaticSourceVersion
+            ? root.silAutomaticAlternative : root.silInitialPreview
+    onSilInitialPreviewChanged: {
+        if (!root.silInitialPreview || String(root.silInitialPreview.routeVersion) !== root.silAutomaticSourceVersion) {
+            root.silAutomaticAlternative = null
+            root.silAutomaticSourceVersion = ""
+        }
+    }
+
+    function acceptSilAlternative(baseVersion, alternative) {
+        var current = root.silPreview
+        if (!current || current.manualDraft || root.silAutomaticAlternative
+                || String(current.routeVersion) !== String(baseVersion)
+                || !root.silInitialPreview)
+            return
+        var options = root.manualMt01Result.simulationLateralAlternatives || []
+        for (var i = 0; i < options.length; ++i) {
+            if (SilEditor.sameRevision(options[i], alternative)) {
+                root.silAutomaticSourceVersion = String(root.silInitialPreview.routeVersion)
+                root.silAutomaticAlternative = options[i]
+                return
+            }
+        }
+    }
+
     property var silDraft: null
     property var silDraftBase: null
     property int silEditSequence: 0
@@ -807,6 +835,9 @@ Item {
             visible: root.missionProfileOpen && root.activeTool !== "ADMIN"
             routeController: canonicalRouteController
             simulationPreview: root.silPreview
+            simulationLateralAlternatives: root.silPreview && !root.silPreview.manualDraft
+                    && !root.silAutomaticAlternative ? (root.manualMt01Result.simulationLateralAlternatives || []) : []
+            onLateralAlternativeAccepted: function(baseVersion, alternative) { root.acceptSilAlternative(baseVersion, alternative) }
             selectedWaypointId: root.selectedRouteWaypointId
             routeEditStatus: root.silEditStatus
             onWaypointSelected: function(version, waypointId, preview) { root.selectRoutePoint(version, waypointId, preview) }

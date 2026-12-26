@@ -863,6 +863,82 @@ Item {
     property string terrainProfileSourceLabel: ""
 
     property var simulationPreview: null
+    property var simulationLateralAlternatives: []
+    property string lateralStatus: ""
+    property string lateralAttemptedVersion: ""
+    property var pendingLateralAlternative: null
+    property var lateralHandoff: null
+    signal lateralAlternativeAccepted(string baseVersion, var alternative)
+
+    function tryLateralAlternative(version, status) {
+        var base = root.simulationPreview
+        if (!base || base.manualDraft || String(base.routeVersion) !== String(version)
+                || root.pendingLateralAlternative || root.lateralAttemptedVersion === String(version)
+                || (status !== "SPEED_CONFLICT" && status !== "DURATION_CONFLICT"))
+            return
+        root.lateralAttemptedVersion = String(version)
+        var choices = root.simulationLateralAlternatives || []
+        if (!choices.length) {
+            root.lateralStatus = "ОБХОД НЕ НАЙДЕН"
+            return
+        }
+        // Only a fully regenerated coverage candidate produced by the bridge,
+        // never an arbitrary waypoint displacement or an edited/accepted route.
+        var alt = choices[0]
+        if (!alt || alt.manualDraft || String(alt.routeId) !== String(base.routeId)
+                || String(alt.missionId) !== String(base.missionId)
+                || String(alt.missionVersion) !== String(base.missionVersion)
+                || String(alt.routeVersion) === String(base.routeVersion)
+                || String(alt.generatorId) !== "MT01-SIL-PREVIEW"
+                || !alt.terrainFollowing || !base.terrainFollowing
+                || Number(alt.terrainFollowing.targetAglM) !== Number(base.terrainFollowing.targetAglM)
+                || !alt.environmentSnapshotRefs || !base.environmentSnapshotRefs
+                || String(alt.environmentSnapshotRefs.airspaceSnapshotId || "")
+                    !== String(base.environmentSnapshotRefs.airspaceSnapshotId || "")
+                || !root.terrainDataService || !root.terrainApiKey) {
+            root.lateralStatus = "ОБХОД НЕ НАЙДЕН"
+            return
+        }
+        root.pendingLateralAlternative = {baseVersion:String(version), route:alt}
+        root.lateralStatus = "ПРОВЕРКА ПОПЕРЕЧНОГО МАРШРУТА"
+        if (!root.terrainDataService.requestVisualProfileForRoute(alt, 14, root.terrainApiKey)) {
+            root.pendingLateralAlternative = null
+            root.lateralStatus = "ОБХОД НЕ НАЙДЕН"
+        }
+    }
+
+    function validVisualSamples(samples) {
+        if (!Array.isArray(samples) || samples.length < 2)
+            return false
+        var snapshotId = String(samples[0].snapshotId || "")
+        if (!snapshotId.startsWith("MAPTILER-VISUAL-SHA256:"))
+            return false
+        for (var i = 0; i < samples.length; ++i) {
+            if (!Number.isFinite(Number(samples[i].elevationM))
+                    || !Number.isFinite(Number(samples[i].progress))
+                    || String(samples[i].snapshotId || "") !== snapshotId
+                    || String(samples[i].evidenceClass || "") !== "VISUAL_ONLY")
+                return false
+        }
+        return true
+    }
+
+    function acceptLateralSamples(samples) {
+        if (!root.validVisualSamples(samples))
+            return false
+        var speed = Number(samples[0].followingSpeedMps), duration = Number(samples[0].followingDurationS)
+        if (!Number.isFinite(speed) || speed <= 0 || !Number.isFinite(duration) || duration <= 0)
+            return false
+        for (var i = 0; i < samples.length; ++i) {
+            if (samples[i].terrainFollowingStatus !== "CANDIDATE"
+                    || !Number.isFinite(samples[i].followingElevationM)
+                    || !Number.isFinite(samples[i].followingSlope)
+                    || !Number.isFinite(samples[i].distanceM))
+                return false
+        }
+        return true
+    }
+
     property string selectedWaypointId: ""
     property string routeEditStatus: ""
     signal waypointSelected(string version, string waypointId, bool preview)
@@ -896,6 +972,27 @@ Item {
     }
     onSelectedWaypointIdChanged: root.syncWaypointSelection()
     onSimulationPreviewChanged: {
+        var next = root.simulationPreview
+        var handoff = root.lateralHandoff
+        root.lateralHandoff = null
+        root.pendingLateralAlternative = null
+        if (handoff && next && String(next.routeId) === String(handoff.route.routeId)
+                && String(next.routeVersion) === String(handoff.route.routeVersion)
+                && String(next.calculationInputVersion) === String(handoff.route.calculationInputVersion)
+                && String(next.missionId) === String(handoff.route.missionId)) {
+            root.visualTerrainProfileRouteId = String(next.routeId)
+            root.visualTerrainProfileRouteVersion = String(next.routeVersion)
+            root.visualTerrainProfileInputVersion = String(next.calculationInputVersion)
+            root.visualTerrainProfileMissionId = String(next.missionId)
+            root.visualTerrainProfileSamples = handoff.samples
+            root.visualTerrainProfileSnapshotId = String(handoff.samples[0].snapshotId)
+            root.visualTerrainProfileStatus = "READY_VISUAL_ONLY"
+            root.lateralStatus = "ПОПЕРЕЧНЫЙ МАРШРУТ ВЫБРАН"
+            Qt.callLater(function() { root.syncFromCanonicalRoute() })
+            return
+        }
+        root.lateralStatus = ""
+        root.lateralAttemptedVersion = ""
         if (root.terrainDataService && root.visualTerrainProfileMissionId)
             root.terrainDataService.cancelMission(root.visualTerrainProfileMissionId)
         root.visualTerrainProfileSamples = []
@@ -975,11 +1072,13 @@ Item {
         if (plan.status === "CANDIDATE")
             return "ОГИБАНИЕ · " + plan.speedMps.toFixed(1) + " м/с · "
                    + (plan.durationS / 60).toFixed(1) + " мин · ПРЕДВАРИТЕЛЬНО"
+                   + (root.lateralStatus ? " · " + root.lateralStatus : "")
         var reason = plan.status === "SPEED_CONFLICT" ? "ВЕРТИКАЛЬНАЯ ДИНАМИКА"
                    : plan.status === "DURATION_CONFLICT" ? "ЛИМИТ ВРЕМЕНИ"
                    : plan.status === "ALTITUDE_CONFLICT" ? "ЛИМИТ ВЫСОТЫ"
                    : plan.status === "MAPPING_ALTITUDE_CONFLICT" ? "ТРЕБУЕТСЯ ПЕРЕРАСЧЁТ GSD/ПОКРЫТИЯ" : "НЕТ ДОСТАТОЧНЫХ ДАННЫХ"
         return "ОГИБАНИЕ ЗАБЛОКИРОВАНО · " + reason
+               + (root.lateralStatus ? " · " + root.lateralStatus : "")
     }
 
     function requestVisualTerrainProfile() {
@@ -1031,6 +1130,29 @@ Item {
         enabled: target !== null
         function onMissionVisualProfileReady(missionId, routeId, routeVersion,
                                              calculationInputVersion, samples) {
+            var pending = root.pendingLateralAlternative
+            if (pending && String(missionId) === String(pending.route.missionId)
+                    && String(routeId) === String(pending.route.routeId)
+                    && String(routeVersion) === String(pending.route.routeVersion)
+                    && String(calculationInputVersion) === String(pending.route.calculationInputVersion)) {
+                root.pendingLateralAlternative = null
+                if (root.simulationPreview && !root.simulationPreview.manualDraft
+                        && String(root.simulationPreview.routeVersion) === pending.baseVersion
+                        && root.acceptLateralSamples(samples)) {
+                    root.lateralHandoff = {route:pending.route, samples:samples}
+                    root.lateralAlternativeAccepted(pending.baseVersion,pending.route)
+                    // Allow QML's binding update to consume the result on the new revision.
+                    Qt.callLater(function() {
+                        if (root.lateralHandoff && root.lateralHandoff.route === pending.route) {
+                            root.lateralHandoff = null
+                            root.lateralStatus = "ОБХОД НЕ НАЙДЕН"
+                        }
+                    })
+                } else {
+                    root.lateralStatus = "ОБХОД НЕ НАЙДЕН"
+                }
+                return
+            }
             if (String(missionId) !== root.visualTerrainProfileMissionId
                     || String(routeId) !== root.visualTerrainProfileRouteId
                     || String(routeVersion) !== root.visualTerrainProfileRouteVersion)
@@ -1067,8 +1189,20 @@ Item {
             root.visualTerrainProfileSamples = samples
             root.visualTerrainProfileSnapshotId = snapshotId
             root.visualTerrainProfileStatus = "READY_VISUAL_ONLY"
+            if (root.simulationPreview) {
+                var version = String(routeVersion), status = String(samples[0].terrainFollowingStatus || "")
+                Qt.callLater(function() { root.tryLateralAlternative(version,status) })
+            }
         }
         function onMissionVisualProfileFailed(missionId, routeId, routeVersion, reason) {
+            var pending = root.pendingLateralAlternative
+            if (pending && String(missionId) === String(pending.route.missionId)
+                    && String(routeId) === String(pending.route.routeId)
+                    && String(routeVersion) === String(pending.route.routeVersion)) {
+                root.pendingLateralAlternative = null
+                root.lateralStatus = "ОБХОД НЕ НАЙДЕН"
+                return
+            }
             if (String(missionId) !== root.visualTerrainProfileMissionId
                     || String(routeId) !== root.visualTerrainProfileRouteId
                     || String(routeVersion) !== root.visualTerrainProfileRouteVersion)

@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cstdint>
 #include <string>
+#include <optional>
 #include <utility>
 
 using namespace bluesky::planning;
@@ -991,6 +992,8 @@ QVariantMap Mt01MappingBridge::calculate(const QString &missionJson,
             total += leg.distance_m;
         return total;
     };
+    std::optional<Mt01MappingPipelineResult> lateralAlternative;
+    double lateralAlternativeAngle = 0.0;
     if (passportSandbox && parameters.value(QStringLiteral("compareVirtualSwaths")).toBool()) {
         auto cross = request;
         cross.line_angle_deg = std::fmod(request.line_angle_deg + 90., 180.);
@@ -1001,8 +1004,15 @@ QVariantMap Mt01MappingBridge::calculate(const QString &missionJson,
         if (alternate.simulation_preview_available
             && (!calculated.simulation_preview_available
                 || lengthM(alternate) + 1e-6 < lengthM(calculated))) {
+            if (calculated.simulation_preview_available) {
+                lateralAlternativeAngle = request.line_angle_deg;
+                lateralAlternative = std::move(calculated);
+            }
             request.line_angle_deg = cross.line_angle_deg;
             calculated = std::move(alternate);
+        } else if (alternate.simulation_preview_available) {
+            lateralAlternativeAngle = cross.line_angle_deg;
+            lateralAlternative = std::move(alternate);
         }
     }
     QStringList findings = profileErrors;
@@ -1071,9 +1081,10 @@ QVariantMap Mt01MappingBridge::calculate(const QString &missionJson,
          QString::fromLatin1(toString(request.mission.lifecycle.execution_mode))}
     };
 
-    QVariantMap previewRoute;
-    if (passportSandbox && calculated.simulation_preview_available) {
-        previewRoute = serializeRouteCandidate(calculated.route_candidate.route);
+    const auto serializePreview = [&](const Mt01MappingPipelineResult &plan, double angle) {
+        QVariantMap previewRoute = serializeRouteCandidate(plan.route_candidate.route);
+        previewRoute.insert(QStringLiteral("lineAngleDeg"), angle);
+        previewRoute.insert(QStringLiteral("previewDistanceM"), lengthM(plan));
         // DJI Normal maxima: climb/descent 6 m/s, horizontal 15 m/s.
         // Deliberately reduced SIL scenario limits; acceleration is an explicit
         // assumption, not a manufacturer-validated dynamic model.
@@ -1081,7 +1092,7 @@ QVariantMap Mt01MappingBridge::calculate(const QString &missionJson,
             - static_cast<double>(request.planned_mission_start_epoch_s);
         previewRoute.insert(QStringLiteral("terrainFollowing"), QVariantMap{
             {QStringLiteral("policyId"), QStringLiteral("MAVIC-3E-SIL-TERRAIN-1")},
-            {QStringLiteral("targetAglM"), calculated.coverage.metrics.calculated_altitude_agl_m},
+            {QStringLiteral("targetAglM"), plan.coverage.metrics.calculated_altitude_agl_m},
             {QStringLiteral("minSpeedMps"), 1.0},
             {QStringLiteral("maxSpeedMps"), 15.0},
             {QStringLiteral("maxClimbMps"), 3.0},
@@ -1091,6 +1102,14 @@ QVariantMap Mt01MappingBridge::calculate(const QString &missionJson,
             {QStringLiteral("source"), QStringLiteral("https://enterprise.dji.com/mavic-3-enterprise/specs")},
             {QStringLiteral("evidenceClass"), QStringLiteral("DERIVED_SCENARIO")}
         });
+        return previewRoute;
+    };
+    QVariantMap previewRoute;
+    QVariantList alternatives;
+    if (passportSandbox && calculated.simulation_preview_available) {
+        previewRoute = serializePreview(calculated, request.line_angle_deg);
+        if (lateralAlternative)
+            alternatives.push_back(serializePreview(*lateralAlternative, lateralAlternativeAngle));
     }
 
     return {
@@ -1112,6 +1131,7 @@ QVariantMap Mt01MappingBridge::calculate(const QString &missionJson,
         {QStringLiteral("segmentDynamicsValidated"), calculated.segment_dynamics_validated},
         {QStringLiteral("simulationPreview"), passportSandbox && calculated.simulation_preview_available
             ? QVariant(previewRoute) : QVariant()},
+        {QStringLiteral("simulationLateralAlternatives"), alternatives},
         {QStringLiteral("routeCandidateAvailable"), routeCandidateExportable},
         {QStringLiteral("routeCandidate"), routeCandidateExportable
              ? QVariant(serializeRouteCandidate(calculated.route_candidate.route)) : QVariant()},

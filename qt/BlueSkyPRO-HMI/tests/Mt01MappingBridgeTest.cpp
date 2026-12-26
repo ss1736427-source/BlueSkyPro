@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 
 static QString validMissionJson(const QString &executionMode = QStringLiteral("PHYSICAL"))
 {
@@ -169,10 +170,29 @@ int main(int argc, char **argv)
         params["compareVirtualSwaths"] = true;
         const auto best = evaluate();
         assert(!best.value("simulationPreview").toMap().isEmpty());
+        const auto alternatives = best.value("simulationLateralAlternatives").toList();
+        assert(alternatives.size() == 1);
+        const auto alternative = alternatives.first().toMap();
+        const auto selected = best.value("simulationPreview").toMap();
+        assert(alternative.value("routeId") == selected.value("routeId"));
+        assert(alternative.value("missionId") == selected.value("missionId"));
+        assert(alternative.value("missionVersion") == selected.value("missionVersion"));
+        assert(alternative.value("routeVersion") != selected.value("routeVersion"));
+        assert(alternative.value("calculationInputVersion") != selected.value("calculationInputVersion"));
+        assert(std::abs(alternative.value("lineAngleDeg").toDouble()
+                      - selected.value("lineAngleDeg").toDouble()) == 90.0);
+        assert(alternative.value("environmentSnapshotRefs") == selected.value("environmentSnapshotRefs"));
+        assert(alternative.value("terrainFollowing").toMap().value("targetAglM")
+               == selected.value("terrainFollowing").toMap().value("targetAglM"));
+        assert(alternative.value("waypoints").toList().size() > 1);
+        assert(!best.value("flightReleaseEligible").toBool());
+        assert(!best.value("routeCandidateAvailable").toBool());
         const auto distance = best.value("metrics").toMap().value("previewDistanceM").toDouble();
         assert(distance > 0 && distance <= sil.value("metrics").toMap().value("previewDistanceM").toDouble()+1e-5);
         draft["executionContext"] = QJsonDocument::fromJson(validMissionJson().toUtf8()).object().value("executionContext");
-        assert(evaluate().value("simulationPreview").toMap().isEmpty());
+        const auto rejectedPhysical = evaluate();
+        assert(rejectedPhysical.value("simulationPreview").toMap().isEmpty());
+        assert(rejectedPhysical.value("simulationLateralAlternatives").toList().isEmpty());
     }
 
     const QVariantMap virtualResult =
