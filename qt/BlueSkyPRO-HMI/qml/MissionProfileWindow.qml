@@ -864,6 +864,9 @@ Item {
 
     property var simulationPreview: null
     onSimulationPreviewChanged: Qt.callLater(function() {
+        if (root.terrainDataService && root.visualTerrainProfileMissionId)
+            root.terrainDataService.cancelMission(root.visualTerrainProfileMissionId)
+        root.visualTerrainProfileStatus = ""
         root.syncFromCanonicalRoute()
         root.requestVisualTerrainProfile()
     })
@@ -941,7 +944,8 @@ Item {
                 return
             }
             for (var i = 0; i < samples.length; ++i) {
-                if (String(samples[i].snapshotId || "") !== snapshotId
+                if (!Number.isFinite(Number(samples[i].elevationM)) || !Number.isFinite(Number(samples[i].progress))
+                        || String(samples[i].snapshotId || "") !== snapshotId
                         || String(samples[i].evidenceClass || "") !== "VISUAL_ONLY") {
                     root.visualTerrainProfileSamples = []
                     root.visualTerrainProfileSnapshotId = ""
@@ -1179,7 +1183,7 @@ Item {
         // into the same ordered list below.
         for (var i = 0; i < routeModel.count; i++) {
             var source = routeModel.get(i)
-            var progress = i / denominator
+            var progress = root.routeProgressAt(i)
             var bound = null
             for (var m = 0; m < mandatory.length; m++) {
                 if (Number(mandatory[m].routeIndex) === i && Number(mandatory[m].routeIndex) >= 0) {
@@ -1258,6 +1262,7 @@ Item {
     function distanceAtProgress(progress) {
         if (routeModel.count < 2) return 0
         var p = Math.max(0, Math.min(1, Number(progress)))
+        if (root.previewDistances.length) return p * root.previewDistances[root.previewDistances.length-1]
         var scaled = p * (routeModel.count - 1)
         var index = Math.min(routeModel.count - 2, Math.floor(scaled))
         var fraction = scaled - index
@@ -1357,7 +1362,27 @@ Item {
 
     // Compatibility projection for current drawing delegates. Operational edits
     // are forwarded to RouteController; this ListModel is never authoritative.
+    // Use the same great-circle distance axis as TerrainRgbRouteSampler.
+    // Index spacing would stretch short turn segments and compress long swaths.
+    property var previewDistances: []
+    function previewAxis(points) {
+        var axis = [0], rad = Math.PI / 180
+        for (var i = 1; i < points.length; ++i) {
+            var a = points[i-1], b = points[i]
+            var x = Math.sin((b.latitudeDeg-a.latitudeDeg)*rad/2)
+            var y = Math.sin((b.longitudeDeg-a.longitudeDeg)*rad/2)
+            var h = x*x + Math.cos(a.latitudeDeg*rad)*Math.cos(b.latitudeDeg*rad)*y*y
+            axis.push(axis[i-1] + 12742017.6*Math.asin(Math.sqrt(Math.min(1,Math.max(0,h)))))
+        }
+        return axis
+    }
+    function routeProgressAt(i) {
+        var d = root.previewDistances
+        return d.length > i && d[d.length-1] > 0 ? d[i]/d[d.length-1]
+            : i / Math.max(1,routeModel.count-1)
+    }
     function syncFromCanonicalRoute() {
+        root.previewDistances = root.simulationPreview ? root.previewAxis(root.simulationPreview.waypoints) : []
         routeModel.clear()
         if (!root.hasCanonicalRoute && !root.simulationPreview) {
             root.mandatoryPoints = []
@@ -1374,7 +1399,7 @@ Item {
                 pointName: String(p.waypointId),
                 mandatory: Boolean(p.mandatory),
                 coordinates: Number(p.latitudeDeg).toFixed(6) + ", " + Number(p.longitudeDeg).toFixed(6),
-                course: "—", distance: "—", altitude: String(p.altitudeM),
+                course: "—", distance: root.simulationPreview ? root.previewDistances[i].toFixed(1) : "—", altitude: String(p.altitudeM),
                 airspeed: "—", groundspeed: "—", time: "—", deltaHeight: "—",
                 energy: "—", note: p.mandatory ? "Обязательная точка" : "Не рассчитано"
             })
@@ -1385,7 +1410,7 @@ Item {
             canonicalMandatoryPoints.push({
                 id: String(points[j].waypointId),
                 routeIndex: j,
-                progress: j / Math.max(1, points.length - 1),
+                progress: root.routeProgressAt(j),
                 altitude: Number(points[j].altitudeM)
             })
         }
@@ -1507,7 +1532,8 @@ Item {
                     anchors.leftMargin: 12
                     anchors.verticalCenter: parent.verticalCenter
                     width: 142
-                    text: root.routeValidationState === "VALIDATED" ? "МАРШРУТ ПРОВЕРЕН"
+                    text: root.simulationPreview ? "V-FLT · ПРЕДПРОСМОТР"
+                            : root.routeValidationState === "VALIDATED" ? "МАРШРУТ ПРОВЕРЕН"
                           : root.routeValidationState === "RECALCULATION_REQUIRED" ? "ТРЕБУЕТСЯ ПЕРЕСЧЁТ"
                           : root.routeValidationState === "BLOCKED" ? "МАРШРУТ ЗАБЛОКИРОВАН"
                           : root.routeValidationState === "CANDIDATE_UNVALIDATED" ? "КАНДИДАТ · НЕ ПРОВЕРЕН"
@@ -2335,7 +2361,7 @@ Item {
                                             }
                                         }
                                         profileNodes.push({
-                                            progress: boundMandatory ? Number(boundMandatory.progress) : wi / Math.max(1, alts.length - 1),
+                                            progress: boundMandatory ? Number(boundMandatory.progress) : root.routeProgressAt(wi),
                                             altitude: boundMandatory ? Number(boundMandatory.altitude) : alts[wi],
                                             waypoint: wi,
                                             mandatory: boundMandatory !== null,
@@ -2526,7 +2552,7 @@ Item {
                                         // Match the visible route nodes with a forgiving touch/mouse hit area.
                                         var best = -1, bestD = 28 * 28
                                         for (var i = 0; i < routeModel.count; i++) {
-                                            var px = plotLeft + i / Math.max(1, routeModel.count - 1) * (plotRight - plotLeft)
+                                            var px = plotLeft + root.routeProgressAt(i) * (plotRight - plotLeft)
                                             var py = plotBottom - Number(routeModel.get(i).altitude) / root.profileAltitudeScaleMax() * (plotBottom - plotTop)
                                             var dx = x - px, dy = y - py, d = dx * dx + dy * dy
                                             if (d <= bestD) { best = i; bestD = d }
@@ -2538,8 +2564,8 @@ Item {
                                         // Project the pointer onto every visible profile segment.
                                         var bestProgress = -1, bestDistance = 28 * 28
                                         for (var i = 0; i < routeModel.count - 1; i++) {
-                                            var x1 = plotLeft + i / Math.max(1, routeModel.count - 1) * (plotRight - plotLeft)
-                                            var x2 = plotLeft + (i + 1) / Math.max(1, routeModel.count - 1) * (plotRight - plotLeft)
+                                            var x1 = plotLeft + root.routeProgressAt(i) * (plotRight - plotLeft)
+                                            var x2 = plotLeft + root.routeProgressAt(i+1) * (plotRight - plotLeft)
                                             var y1 = plotBottom - Number(routeModel.get(i).altitude) / root.profileAltitudeScaleMax() * (plotBottom - plotTop)
                                             var y2 = plotBottom - Number(routeModel.get(i + 1).altitude) / root.profileAltitudeScaleMax() * (plotBottom - plotTop)
                                             var dx = x2 - x1, dy = y2 - y1
@@ -2548,7 +2574,7 @@ Item {
                                             var ex = x-qx, ey = y-qy, d = ex*ex + ey*ey
                                             if (d < bestDistance) {
                                                 bestDistance = d
-                                                bestProgress = (i+t) / Math.max(1, routeModel.count - 1)
+                                                bestProgress = root.routeProgressAt(i) + t * (root.routeProgressAt(i+1) - root.routeProgressAt(i))
                                             }
                                         }
                                         return bestProgress
@@ -2607,7 +2633,7 @@ Item {
 
                                         var routeHit = routePointAt(mouse.x, mouse.y)
                                         if (routeHit >= 0) {
-                                            var routeProgress = routeHit / Math.max(1, routeModel.count - 1)
+                                            var routeProgress = root.routeProgressAt(routeHit)
                                             var routeAltitude = Number(routeModel.get(routeHit).altitude)
                                             var exists = false
                                             for (var r = 0; r < root.mandatoryPoints.length; r++)

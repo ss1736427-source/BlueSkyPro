@@ -705,7 +705,10 @@ Item {
             mapPanY: root.mapPanY
             mapZoom: root.mapZoom
             // Preview route is visible only while its non-authoritative editor is open.
-            routeCoordinates: root.silPreview ? root.silPreview.waypoints : typeof routeController !== "undefined" && routeController !== null
+            routeCoordinates: root.silPreview
+                    ? root.silPreview.waypoints.map(function(p) {
+                        return {longitudeDeg:p.longitudeDeg, latitudeDeg:p.latitudeDeg, preview:true}
+                    }) : typeof routeController !== "undefined" && routeController !== null
                 && routeController.waypoints !== undefined && routeController.waypoints !== null
                 ? routeController.waypoints.map(function(p) { return { waypointId: String(p.waypointId), longitudeDeg: Number(p.longitudeDeg), latitudeDeg: Number(p.latitudeDeg) } })
                 : []

@@ -982,11 +982,33 @@ QVariantMap Mt01MappingBridge::calculate(const QString &missionJson,
             profileErrors.push_back(QStringLiteral("MT01_MINIMUM_TERRAIN_CLEARANCE_REQUIRED"));
     }
 
-    const Mt01MappingPipelineResult calculated = Mt01MappingPipeline::calculate(request);
+    auto calculated = Mt01MappingPipeline::calculate(request);
+    // Compare only advisory geometries that survived the same NOTAM, camera,
+    // polygon and scenario checks. Never rank them as dispatch candidates.
+    const auto lengthM = [](const Mt01MappingPipelineResult &plan) {
+        double total = 0;
+        for (const auto &leg : plan.kinematic_geometry.segments)
+            total += leg.distance_m;
+        return total;
+    };
+    if (passportSandbox && parameters.value(QStringLiteral("compareVirtualSwaths")).toBool()) {
+        auto cross = request;
+        cross.line_angle_deg = std::fmod(request.line_angle_deg + 90., 180.);
+        auto &crossMeta = cross.route_candidate_metadata;
+        crossMeta.route_version += "-cross";
+        crossMeta.calculation_input_version += "-cross";
+        auto alternate = Mt01MappingPipeline::calculate(cross);
+        if (alternate.simulation_preview_available
+            && (!calculated.simulation_preview_available
+                || lengthM(alternate) + 1e-6 < lengthM(calculated))) {
+            request.line_angle_deg = cross.line_angle_deg;
+            calculated = std::move(alternate);
+        }
+    }
     QStringList findings = profileErrors;
     for (const std::string &finding : calculated.findings)
         findings.push_back(QString::fromStdString(finding));
-    const bool routeCandidateExportable = calculated.route_candidate_available
+    const bool routeCandidateExportable = !passportSandbox && calculated.route_candidate_available
         && profileErrors.isEmpty()
         && !metadata.environment.terrain_snapshot_id.empty()
         && !metadata.environment.airspace_snapshot_id.empty();
@@ -1000,6 +1022,7 @@ QVariantMap Mt01MappingBridge::calculate(const QString &missionJson,
     }
 
     QVariantMap metrics{
+        {QStringLiteral("lineAngleDeg"), request.line_angle_deg},
         {QStringLiteral("targetGsdCmPx"), calculated.coverage.metrics.target_gsd_cm_px},
         {QStringLiteral("calculatedAltitudeAglM"), calculated.coverage.metrics.calculated_altitude_agl_m},
         {QStringLiteral("footprintWidthM"), calculated.coverage.metrics.footprint_width_m},
@@ -1033,6 +1056,8 @@ QVariantMap Mt01MappingBridge::calculate(const QString &missionJson,
     // Mission has already been moved into the mapping request. Read identity
     // from the request-owned canonical mission, not the moved-from local object.
     // The lifecycle record remains a derived projection of this identity.
+    if (calculated.simulation_preview_available)
+        metrics.insert(QStringLiteral("previewDistanceM"), lengthM(calculated));
     QVariantList lifecycleTemplateIds;
     for (const auto &templateId : request.mission.selected_template_ids)
         lifecycleTemplateIds.push_back(QString::fromStdString(templateId));

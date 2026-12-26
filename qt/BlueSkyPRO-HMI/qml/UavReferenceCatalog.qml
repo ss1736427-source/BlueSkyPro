@@ -36,32 +36,23 @@ Item {
     Rectangle { anchors.fill: parent; color: root.bg }
     Column {
         anchors.fill: parent
-        anchors.margins: 24
-        spacing: 14
+        anchors.margins: 12
+        spacing: 8
 
         Row {
             width: parent.width
             spacing: 12
             Column {
                 width: parent.width - statusBadge.width - 12
-                spacing: 4
-                Text { text: "СПРАВОЧНИК БЕСПИЛОТНЫХ ВОЗДУШНЫХ СУДОВ"; color: root.fg; font.pixelSize: 21; font.bold: false }
-                Text { text: "Типы платформ и справочные модели для планирования"; color: root.muted; font.pixelSize: 12 }
+                Text { width: parent.width; height: 30; text: "Справочник БПЛА"; color: root.fg; font.pixelSize: 19; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
+
             }
             Rectangle {
                 id: statusBadge
                 width: 142; height: 30; radius: 5
                 color: "#4A3B16"; border.color: "#8B7025"
-                Text { anchors.centerIn: parent; text: "REFERENCE ONLY"; color: root.amber; font.pixelSize: 10; font.bold: false }
+                Text { anchors.centerIn: parent; text: "Справочные данные"; color: root.amber; font.pixelSize: 10; font.bold: false }
             }
-        }
-
-        Text {
-            width: parent.width
-            wrapMode: Text.Wrap
-            color: root.muted
-            font.pixelSize: 11
-            text: "Справочные значения производителя. Не являются утверждённой конфигурацией конкретного борта или эксплуатационными ограничениями. Неизвестные параметры не подменяются расчётными догадками."
         }
 
         Row {
@@ -81,11 +72,12 @@ Item {
                     Text {
                         anchors.centerIn: parent
                         width: parent.width - 8
-                        text: modelData.name
+                        text: ["Мультикоптер","Самолёт","VTOL","HALE","Грузовой","Drone-in-a-Box","Ретранслятор","Инспекция","Поиск и спасение","Многоцелевой"][index] || modelData.name
                         color: root.fg
                         height: parent.height - 6
                         font.pixelSize: 12
-                        minimumPixelSize: 1
+                        minimumPixelSize: 8
+                        elide: Text.ElideRight
                         fontSizeMode: Text.HorizontalFit
                         wrapMode: Text.NoWrap
                         verticalAlignment: Text.AlignVCenter
@@ -197,22 +189,24 @@ Item {
             Row {
                 id: passportHeader
                 width: parent.width
-                height: 76
+                height: 42
                 spacing: 12
                 Column {
                     width: Math.floor(parent.width * 0.29)
+                    anchors.verticalCenter: parent.verticalCenter
                     spacing: 5
                     Text {
                         width: parent.width
-                        text: passportDialog.passport ? passportDialog.passport.manufacturer + " " + passportDialog.passport.model : ""
-                        color: root.fg; font.pixelSize: 20; font.bold: true; elide: Text.ElideRight
+                        text: "Паспорт БПЛА"
+                        color: root.fg; font.pixelSize: 17; font.bold: false; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 11; elide: Text.ElideRight
                     }
 
                 }
                 ComboBox {
                     id: modelSelector
+                    height: 34
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Math.max(100, parent.width - Math.floor(parent.width * 0.29) - modelIcon.width - 24)
+                    width: Math.max(100, parent.width - Math.floor(parent.width * 0.29) - 12)
                     model: root.visibleModels.map(function(m) { return m.manufacturer + " " + m.model })
                     currentIndex: root.visibleModels.length ? Math.max(0, Math.min(root.selectedModelIndex, root.visibleModels.length - 1)) : -1
                     onActivated: function(index) { root.selectedModelIndex = index; passportDialog.currentIndex = 0 }
@@ -242,13 +236,7 @@ Item {
                     }
                 }
 
-                Image {
-                    id: modelIcon
-                    width: 60; height: 48
-                    anchors.verticalCenter: parent.verticalCenter
-                    fillMode: Image.PreserveAspectFit
-                    source: passportDialog.passport && passportDialog.passport.motionClass === "FIXED_WING" ? "assets/uav_fixed_wing.svg" : passportDialog.passport && passportDialog.passport.motionClass === "VTOL" ? "assets/uav_vtol.svg" : "assets/uav_multirotor.svg"
-                }
+
 
             }
             Rectangle { width: parent.width; height: 1; color: root.line }
@@ -406,9 +394,9 @@ Item {
                                         delegate: Column {
                                             required property var modelData
                                             width: (parent.width - (parent.columns-1)*8)/parent.columns
-                                            height: 49
+                                            height: 44
                                             Text { width: parent.width; text: modelData[0]; color: root.muted; font.pixelSize: 11; elide: Text.ElideRight }
-                                            Text { width: parent.width; height: 33; text: modelData[1]; color: root.fg; font.pixelSize: 13; fontSizeMode: Text.Fit; minimumPixelSize: 9; wrapMode: Text.Wrap; elide: Text.ElideRight }
+                                            Text { width: parent.width; height: 29; text: modelData[1]; color: root.fg; font.pixelSize: 13; fontSizeMode: Text.Fit; minimumPixelSize: 9; wrapMode: Text.Wrap; elide: Text.ElideRight }
                                         }
                                     }
                                 }

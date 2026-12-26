@@ -9,7 +9,7 @@ var dataStatus = "REFERENCE_ONLY";
 var manufacturers = [
     { id:"MANUFACTURER-GEOSCAN", name:"ГК «Геоскан»", country:"RU", source:"https://www.geoscan.ru/ru/products" },
     { id:"MANUFACTURER-SUPERCAM", name:"ГК «Беспилотные системы» (Supercam)", country:"RU", source:"https://supercam.aero/catalog/" },
-    { id:"MANUFACTURER-ALBATROS", name:"ООО «Альбатрос»", country:"RU", source:"https://www.alb.aero/catalog/bpla-samoletnogo-tipa/albatros-m5/" }
+    { id:"MANUFACTURER-ALBATROS", name:"ООО «Альбатрос»", country:"RU", source:"https://alb-aero.ru/catalog/bpla-samoletnogo-tipa/albatros-m5/" }
 ];
 var catalogRevision = "2026-11-15-RU-001";
 
@@ -116,7 +116,7 @@ function virtualMt01Reference(mode, templateIds) {
             focalLengthMm: 12.29, pixelPitchUm: 3.28,
             targetGsdCmPx: 2.5, forwardOverlapPercent: 80, sideOverlapPercent: 70,
             minimumAltitudeAglM: 30, maximumAltitudeAglM: 120,
-            cruiseSpeedMps: 5, lineAngleDeg: 0,
+            cruiseSpeedMps: 5, lineAngleDeg: 0, compareVirtualSwaths: true,
             planningParameterOrigin: "REPRESENTATIVE_SIMULATION_ASSUMPTIONS",
             intrinsicCalibrationVerified: false, calibrationSourceReference: model.source
         },
@@ -202,12 +202,12 @@ var moduleIndex = {
     "GEOSCAN-801": ["Камера видимого спектра|Тепловизор 640×512|Трёхосевой подвес","Камера видимого спектра",""],
     "GEOSCAN-GEMINI": ["Фотокамера 24 Мп","Фотокамера",""],
     "SUPERCAM-S150": ["Фотокамера 20 / 24 / 42 Мп|Видеокамера|Тепловизор","Фотокамера",""],
-    "SUPERCAM-S350": ["Фотокамера 20 / 24 / 42 / 60 Мп|Видеокамера|Тепловизор","Payload options","https://en.supercam.aero/catalog/supercam-s350"],
+    "SUPERCAM-S350": ["Фотокамера 20 / 24 / 42 / 60 Мп|Видеокамера|Тепловизор|Мультиспектральная камера","Payload options","https://en.supercam.aero/catalog/supercam-s350"],
     "SUPERCAM-SX350": ["Фотокамера 20 / 24 / 42 / 60 Мп|Видеокамера|Тепловизор","Payload options","https://en.supercam.aero/catalog/supercam-sx350"],
-    "ALBATROS-M5": ["Фотокамера|Видеокамера|Тепловизор","Альбатрос М5",""]
+    "ALBATROS-M5": ["Фотокамера|Видеокамера|Тепловизор","Максимальная масса полезной нагрузки",""]
 };
 var manufacturerPdfs = [
-    "https://terra-1-g.djicdn.com/6189933d30024fc1b331bffe4fe41837/mavic-3-enterprise/UM/DJI_Mavic_3_Enterprise_Series_User_Manual_EN.pdf",
+    "https://dl.djicdn.com/downloads/DJI_Mavic_3_Enterprise/20250916/DJI_Mavic_3_Enterprise_Series_User_Manual_EN.pdf",
     "https://dl.djicdn.com/downloads/DJI_Mavic_3_Enterprise/20250916/DJI_Mavic_3_Enterprise_Series_Disclaimer_%26_Safety_Guidelines.pdf",
     "https://dl.djicdn.com/downloads/matrice_350_rtk/Matrice_350_RTK_Safety_Guidelines_Multi.pdf",
     "https://terra-1-g.djicdn.com/6189933d30024fc1b331bffe4fe41837/matrice-350-rtk/UM/20261203/Matrice_350_RTK_User_Manual_v1.2_en.pdf",
@@ -227,6 +227,10 @@ function documentsFor(id) {
     var list = [{ name:id==="TRINITY-PRO" ? "Каталог оборудования" : "Характеристики модели", url:row[2] || m.source }];
     var titles = ["Руководство по эксплуатации", "Ограничения безопасности", "Руководство AS1 и AL1"];
     for (var i=3;i<row.length;i++) list.push({name:titles[i-3],url:manufacturerPdfs[row[i]]});
+    if (id==="DJI-MAVIC-3E" || id==="DJI-MAVIC-3T")
+        list.push({name:"Модули RTK и громкоговоритель · стр. 46",url:manufacturerPdfs[0]+"#page=46"});
+    var consumer={"DJI-AIR-3S":"air-3s","DJI-MINI-4-PRO":"mini-4-pro","DJI-MAVIC-4-PRO":"mavic-4-pro"};
+    if (consumer[id]) list.push({name:"Руководства и обновления",url:"https://www.dji.com/"+consumer[id]+"/downloads"});
     if (id==="TRINITY-PRO") list.push({name:"Техническая спецификация",url:"https://lp.quantum-systems.com/hubfs/Downloadables/QS_INT_Trinity_Pro_Techsheet_241015_Screen.pdf#page=2"});
     if (id==="AUTEL-EVO-MAX-4T") list.push({name:"Руководство по эксплуатации",url:"https://www.autelrobotics.com/wp-content/uploads/2025/08/EVO-Max-Series-Multi-rotor-Drone-User-Manual_V1.3.0.pdf"});
     if (id==="GEOSCAN-701") list.push({name:"Руководство по эксплуатации",url:"https://download.geoscan.ru/site-files/701/Geoscan_701_Manual.pdf"});
@@ -258,17 +262,19 @@ function modulesFor(id) {
             heading="Tele Camera";
             facts=[["Матрица","1/2 CMOS · 12 Мп"],["Разрешение","4000 × 3000"],["Экв. фокусное","162 мм"],["Диафрагма","f/4,4"]];
         } else if (name==="RTK") {
-            heading="GNSS"; facts=[["Исполнение","Дополнительный модуль"],["GLONASS","При включённом RTK"]];
+            heading="GNSS"; facts=[["Интерфейс","PSDK"],["GLONASS","При включённом RTK"]];
         } else if (name==="Громкоговоритель") {
-            heading="Speaker"; facts=[["Исполнение","Дополнительный модуль"]];
+            heading="Speaker"; facts=[["Интерфейс","PSDK"],["Назначение","Трансляция звука"]];
+            options=["Не задано","Прямой эфир","Воспроизведение"];
+            label="Режим";
         } else if (name==="AL1" || name==="AS1") {
             facts=[["Назначение",name==="AL1"?"Прожектор":"Громкоговоритель"]];
             heading=name;
         } else if (name==="Тепловизор" && id.indexOf("DJI-")===0) {
             heading=id==="DJI-M30TD"?"Aircraft - Infrared Camera":id==="DJI-M4T"?"Infrared Thermal Camera":"Thermal Camera";
-            facts=[["Диапазон","Инфракрасный"],["Исполнение","Встроенный"]];
+            facts=[["Диапазон","Инфракрасный"],["Базовое разрешение","640 × 512"]];
         } else if (name==="Лазерный дальномер") {
-            heading=id.indexOf("DJI-M4")===0?"Laser Module":"Laser Rangefinder";
+            heading="Laser Module";
             facts=[["Назначение","Измерение расстояния"]];
         } else if (name.indexOf("Zenmuse")===0) {
             facts=[["Крепление","Сменный подвес"]];
@@ -276,11 +282,54 @@ function modulesFor(id) {
             label="Модификация";
         } else if (name==="Зум-камера") heading="Zoom Camera";
         else if (name==="Телекамера" && id.indexOf("DJI-M30")===0) heading="Aircraft - Tele Camera";
+        var sensors = {
+            "DJI-M30":["1/2 · 12","1/2 · 48"],
+            "DJI-M30T":["1/2 · 12","1/2 · 48"],
+            "DJI-M4E":["4/3 · 20","1/1,3 · 48","1/1,5 · 48"],
+            "DJI-M4T":["1/1,3 · 48","1/1,3 · 48","1/1,5 · 48"],
+            "DJI-MAVIC-4-PRO":["4/3 · 100","1/1,3 · 48","1/1,5 · 50"],
+            "DJI-AIR-3S":["1 · 50","1/1,3 · 48"],
+            "DJI-MINI-4-PRO":["1/1,3 · 48"],
+            "DJI-M30D":["4/3 · 20","1/2 · 12"],
+            "DJI-M30TD":["1/1,32 · 48","1/2 · 12"]
+        };
+        var camera=sensors[id] && sensors[id][names.indexOf(name)];
+        if (camera) {
+            var spec=camera.split(" · ");
+            facts=[["Матрица",spec[0]+"″ CMOS"],["Разрешение",spec[1]+" Мп"]];
+        }
+        if (id.indexOf("SUPERCAM-")===0 && name==="Видеокамера") {
+            facts=[["Сигнал","PAL / HD"],["Оптическое увеличение",id==="SUPERCAM-S150"?"10×":"10× / 33×"]];
+        }
+        if (id==="GEOSCAN-GEMINI" && name.indexOf("Фотокамера")===0)
+            facts=[["Объектив","20 мм"],["Затвор","Механический"]];
+        if (id==="GEOSCAN-801" && name.indexOf("Тепловизор")===0)
+            facts=[["Спектр","8–14 мкм"],["Разрешение","640 × 512"]];
+        if (id==="TRINITY-PRO") {
+            heading=name;
+            facts=[["Тип",name==="Qube 640"?"LiDAR":name==="Oblique D2M"?"Наклонная камера":"RGB"],["Установка","Сменный модуль"]];
+        }
+        if (id==="WINGTRAONE-GEN2") heading=name==="RGB"?"RGB":name==="LiDAR"?"LIDAR":"Multispectral";
         if (!facts.length) facts=[["Платформа",m.model],["Категория",m.category]];
         put(name,heading,facts,options,label);
+        if (mavic && (name==="RTK" || name==="Громкоговоритель"))
+            result[result.length-1].source=manufacturerPdfs[0]+"#page=46";
         if (name==="AS1" || name==="AL1") result[result.length-1].source=manufacturerPdfs[9];
     });
     if (m.gnss || m.rtk) put("Навигация", "GNSS", [["Системы",m.gnss || "Не указаны"],["RTK",mavic?"Опция":m.rtk || "Не указано"]]);
+    var dock=id==="DJI-M30D" || id==="DJI-M30TD";
+    var m30=id==="DJI-M30" || id==="DJI-M30T";
+    var small=id==="DJI-AIR-3S" || id==="DJI-MINI-4-PRO";
+    if (dock || small || id==="DJI-M4E" || id==="DJI-M4T")
+        put("Стабилизация",dock?"Aircraft - Gimbal":"Gimbal",[["Подвес","Трёхосевой"],["Оси","Наклон, крен, поворот"]]);
+    if (dock || small || m30 || id==="DJI-M350-RTK" || id==="DJI-M300-RTK") {
+        var systems=small || dock ? "Sensing" : m30 ? "Vision Systems":"Vision System";
+        put("Обнаружение препятствий",dock?"Aircraft - Sensing":systems,
+            dock ? [["Обзор","Шесть направлений"],["Слепая зона","10° сверху сзади"]] : [["Датчики","Оптические"],["Дополнительно",id==="DJI-AIR-3S"?"Передний LiDAR":"ИК-датчики"]]);
+        var radio=small?"O4":id==="DJI-M300-RTK"?"OcuSync Enterprise":"O3 Enterprise";
+        put("Управление и связь",dock?"Aircraft - Video Transmission":small?"Video Transmission":radio,
+            [["Передача видео",radio],["Производитель","DJI"]]);
+    }
     if (mavic) {
         put("Обнаружение препятствий","Sensing",[["Обзор","Всенаправленный"],["Нижний датчик","Инфракрасный"],["Измерение спереди","0,5–20 м"],["Обнаружение спереди","0,5–200 м"]]);
         put("Управление и связь","Video Transmission",[["Передача видео","DJI O3 Enterprise"]]);

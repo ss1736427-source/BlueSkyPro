@@ -166,6 +166,11 @@ int main(int argc, char **argv)
         assert(!sil.value("segmentDynamicsValidated").toBool());
         params["lineAngleDeg"] = 90.0;
         assert(evaluate().value("simulationPreview").toMap().value("routeVersion") != preview.value("routeVersion"));
+        params["compareVirtualSwaths"] = true;
+        const auto best = evaluate();
+        assert(!best.value("simulationPreview").toMap().isEmpty());
+        const auto distance = best.value("metrics").toMap().value("previewDistanceM").toDouble();
+        assert(distance > 0 && distance <= sil.value("metrics").toMap().value("previewDistanceM").toDouble()+1e-5);
         draft["executionContext"] = QJsonDocument::fromJson(validMissionJson().toUtf8()).object().value("executionContext");
         assert(evaluate().value("simulationPreview").toMap().isEmpty());
     }
