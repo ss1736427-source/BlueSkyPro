@@ -1,6 +1,9 @@
 #include "TerrainRgbRouteSampler.h"
 
 #include "MapTilerTerrainRgbDecoder.h"
+#include "../../../04_SOFTWARE/PLANNING/terrain_following_profile.hpp"
+#include <QJsonDocument>
+#include <QJsonObject>
 
 #include <QFile>
 #include <QCryptographicHash>
@@ -304,9 +307,15 @@ bool TerrainRgbRouteSampler::sampleRouteFromDecodedTiles(
             point.value(QStringLiteral("longitudeDeg")).toDouble(), 'g', 17));
         addSnapshotField(point.value(QStringLiteral("altitudeM")).toString());
         addSnapshotField(point.value(QStringLiteral("altitudeReference")).toString());
+        addSnapshotField(point.value(QStringLiteral("mandatory")).toString());
     }
     const QVariantMap constraints = routeSnapshot.value(QStringLiteral("constraints")).toMap();
-    addSnapshotField(constraints.value(QStringLiteral("minimumClearanceM")).toString());
+    addSnapshotField(QString::fromUtf8(QJsonDocument(QJsonObject::fromVariantMap(constraints)).toJson(QJsonDocument::Compact)));
+    const QVariantMap followPolicy = routeSnapshot.value(QStringLiteral("terrainFollowing")).toMap();
+    addSnapshotField(QString::fromUtf8(QJsonDocument(QJsonObject::fromVariantMap(followPolicy)).toJson(QJsonDocument::Compact)));
+    const QVariantList routeSegments = routeSnapshot.value(QStringLiteral("segments")).toList();
+    for (const QVariant &entry : routeSegments)
+        addSnapshotField(entry.toMap().value(QStringLiteral("nominalSpeedMps")).toString());
     QStringList tileKeys = tiles.keys();
     std::sort(tileKeys.begin(), tileKeys.end());
     for (const QString &key : tileKeys) {
@@ -378,6 +387,7 @@ bool TerrainRgbRouteSampler::sampleRouteFromDecodedTiles(
             const double progress = (cumulativeDistance + distance * fraction) / totalDistance;
             QVariantMap sample{
                 {QStringLiteral("progress"), progress},
+                {QStringLiteral("distanceM"), cumulativeDistance + distance * fraction},
                 {QStringLiteral("latitudeDeg"), coordinate.latitude},
                 {QStringLiteral("longitudeDeg"), coordinate.longitude},
                 {QStringLiteral("segmentIndex"), originalIndices[segment + 1] - 1},
@@ -417,6 +427,84 @@ bool TerrainRgbRouteSampler::sampleRouteFromDecodedTiles(
         samples->clear();
         setError(error, QStringLiteral("ROUTE_PROFILE_INCOMPLETE"));
         return false;
+    }
+    // Terrain following is a separate, automatic SIL design profile. Never
+    // mutate a canonical route, mark evidence qualified, or grant READY.
+    if (routeSnapshot.value(QStringLiteral("generatorId")).toString()
+            == QStringLiteral("MT01-SIL-PREVIEW")) {
+        using namespace bluesky::planning;
+        TerrainFollowingPlan plan;
+        bool validPolicy = comparableAgl && clearanceOk
+            && coordinates.size() == waypoints.size()
+            && followPolicy.value(QStringLiteral("policyId")).toString() == QStringLiteral("MAVIC-3E-SIL-TERRAIN-1")
+            && followPolicy.value(QStringLiteral("evidenceClass")).toString() == QStringLiteral("DERIVED_SCENARIO")
+            && routeSegments.size() + 1 == waypoints.size();
+        const auto numeric = [&validPolicy](const QVariantMap &map, const QString &key) {
+            bool ok = false;
+            const double value = map.value(key).toDouble(&ok);
+            validPolicy = validPolicy && ok && std::isfinite(value);
+            return value;
+        };
+        TerrainFollowingLimits limits{
+            numeric(followPolicy, QStringLiteral("targetAglM")),
+            numeric(constraints, QStringLiteral("minimumAltitudeM")),
+            numeric(constraints, QStringLiteral("maximumAltitudeM")),
+            requestedClearance,
+            numeric(followPolicy, QStringLiteral("minSpeedMps")),
+            numeric(followPolicy, QStringLiteral("maxSpeedMps")),
+            numeric(followPolicy, QStringLiteral("maxClimbMps")),
+            numeric(followPolicy, QStringLiteral("maxDescentMps")),
+            numeric(followPolicy, QStringLiteral("maxVerticalAccelerationMps2")),
+            numeric(followPolicy, QStringLiteral("maxDurationS"))
+        };
+        // Exact target AGL at every original waypoint (including mandatory
+        // points) preserves the mapping design footprint at the sample nodes.
+        // Do not change any original position, target height or identity.
+        for (double altitude : waypointAgl)
+            validPolicy = validPolicy && std::abs(altitude - limits.target_agl_m) < 1e-6;
+        for (const QVariant &entry : routeSegments) {
+            const double speed = numeric(entry.toMap(), QStringLiteral("nominalSpeedMps"));
+            validPolicy = validPolicy && speed > 0.0;
+            limits.maximum_speed_mps = std::min(limits.maximum_speed_mps, speed);
+        }
+        // Reject values outside the exact scenario envelope.
+        validPolicy = validPolicy && limits.minimum_speed_mps >= 1.0
+            && limits.maximum_speed_mps <= 15.0 && limits.maximum_climb_mps <= 3.0
+            && limits.maximum_descent_mps <= 3.0
+            && limits.maximum_vertical_acceleration_mps2 <= 1.0
+            && limits.maximum_duration_s <= 2700.0;
+        if (validPolicy) {
+            std::vector<TerrainFollowingNode> nodes;
+            nodes.reserve(static_cast<std::size_t>(samples->size()));
+            for (const QVariant &entry : *samples) {
+                const QVariantMap p = entry.toMap();
+                nodes.push_back({p.value(QStringLiteral("distanceM")).toDouble(),
+                                 p.value(QStringLiteral("elevationM")).toDouble()});
+            }
+            plan = planTerrainFollowing(nodes, limits);
+        }
+        QString status = QStringLiteral("INVALID_INPUT");
+        switch (plan.status) {
+        case TerrainFollowingStatus::InvalidInput: break;
+        case TerrainFollowingStatus::AltitudeConflict: status = QStringLiteral("ALTITUDE_CONFLICT"); break;
+        case TerrainFollowingStatus::SpeedConflict: status = QStringLiteral("SPEED_CONFLICT"); break;
+        case TerrainFollowingStatus::DurationConflict: status = QStringLiteral("DURATION_CONFLICT"); break;
+        case TerrainFollowingStatus::Candidate: status = QStringLiteral("CANDIDATE"); break;
+        }
+        for (int i = 0; i < samples->size(); ++i) {
+            QVariantMap p = samples->at(i).toMap();
+            p.insert(QStringLiteral("terrainFollowingStatus"), status);
+            if (plan.status == TerrainFollowingStatus::Candidate) {
+                p.insert(QStringLiteral("followingElevationM"), plan.elevation_m[static_cast<std::size_t>(i)]);
+                p.insert(QStringLiteral("followingSlope"), plan.slope[static_cast<std::size_t>(i)]);
+                p.insert(QStringLiteral("followingAglM"), limits.target_agl_m);
+                p.insert(QStringLiteral("followingSpeedMps"), plan.speed_mps);
+                p.insert(QStringLiteral("followingElapsedS"),
+                         p.value(QStringLiteral("distanceM")).toDouble() / plan.speed_mps);
+                p.insert(QStringLiteral("followingDurationS"), plan.duration_s);
+            }
+            (*samples)[i] = p;
+        }
     }
     if (error)
         error->clear();

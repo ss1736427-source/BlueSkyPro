@@ -906,6 +906,49 @@ Item {
                 conflictSegments: conflictSegments}
     }
 
+    readonly property var terrainFollowingProfile: {
+        var samples = root.visualTerrainProfileSamples
+        if (!root.simulationPreview || samples.length < 2)
+            return null
+        var status = String(samples[0].terrainFollowingStatus || "")
+        if (!status)
+            return null
+        if (status !== "CANDIDATE")
+            return {status: status}
+        var speed = Number(samples[0].followingSpeedMps)
+        var duration = Number(samples[0].followingDurationS)
+        if (!Number.isFinite(speed) || speed <= 0 || !Number.isFinite(duration) || duration <= 0)
+            return {status: "INVALID_INPUT"}
+        for (var i = 0; i < samples.length; ++i) {
+            var p = samples[i]
+            if (p.terrainFollowingStatus !== "CANDIDATE"
+                    || !Number.isFinite(p.followingElevationM)
+                    || !Number.isFinite(p.followingSlope)
+                    || !Number.isFinite(p.distanceM))
+                return {status: "INVALID_INPUT"}
+        }
+        return {status: status, speedMps: speed, durationS: duration}
+    }
+
+    function terrainFollowingStatusText() {
+        var plan = root.terrainFollowingProfile
+        if (!plan) {
+            var state = root.visualTerrainProfileStatus
+            if (state.startsWith("FAILED") || state.startsWith("REQUEST_REJECTED")
+                    || state === "MAPTILER_CREDENTIAL_NOT_CONFIGURED"
+                    || state === "SERVICE_OR_ROUTE_UNAVAILABLE")
+                return "ОГИБАНИЕ ЗАБЛОКИРОВАНО · НЕТ ДАННЫХ РЕЛЬЕФА"
+            return "ОГИБАНИЕ · ОЖИДАНИЕ ДАННЫХ РЕЛЬЕФА"
+        }
+        if (plan.status === "CANDIDATE")
+            return "ОГИБАНИЕ · " + plan.speedMps.toFixed(1) + " м/с · "
+                   + (plan.durationS / 60).toFixed(1) + " мин · ПРЕДВАРИТЕЛЬНО"
+        var reason = plan.status === "SPEED_CONFLICT" ? "ВЕРТИКАЛЬНАЯ ДИНАМИКА"
+                   : plan.status === "DURATION_CONFLICT" ? "ЛИМИТ ВРЕМЕНИ"
+                   : plan.status === "ALTITUDE_CONFLICT" ? "ЛИМИТ ВЫСОТЫ" : "НЕТ ДОСТАТОЧНЫХ ДАННЫХ"
+        return "ОГИБАНИЕ ЗАБЛОКИРОВАНО · " + reason
+    }
+
     function requestVisualTerrainProfile() {
         if (!root.terrainDataService || !root.routeController
                 || typeof root.routeController.routeSnapshot !== "function") {
@@ -1527,20 +1570,14 @@ Item {
                 LayoutMirroring.enabled: false
                 width: parent.width
                 height: 28
-                color: root.visualTerrainScreen && root.visualTerrainScreen.intersection ? "#FF625A"
-                       : root.visualTerrainScreen && root.visualTerrainScreen.belowMinimum ? "#FFD339" : root.muted
+                color: root.terrainFollowingProfile && root.terrainFollowingProfile.status !== "CANDIDATE" ? "#FF625A"
+                       : root.terrainFollowingProfile ? "#FFD339" : root.muted
                 font.pixelSize: 12
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
                 text: root.simulationPreview
-                      ? (root.visualTerrainScreen
-                         ? "V-FLT · " + (root.visualTerrainScreen.intersection
-                            ? "ПЕРЕСЕЧЕНИЕ РЕЛЬЕФА"
-                            : root.visualTerrainScreen.belowMinimum ? "НЕДОСТАТОЧНЫЙ ЗАПАС"
-                            : "ВЫБОРОЧНАЯ ПРОВЕРКА РЕЛЬЕФА")
-                           + " · MIN " + root.visualTerrainScreen.minimumM.toFixed(1) + " м · НЕ ДОПУСК"
-                         : "V-FLT · ПРЕДПРОСМОТР · ЗАПАС НАД РЕЛЬЕФОМ НЕ ПРОВЕРЕН")
+                      ? "V-FLT · " + root.terrainFollowingStatusText() + " · НЕ ДОПУСК"
                       : "ПРОФИЛЬ НЕ РАССЧИТАН · ОЖИДАЕТСЯ КАНОНИЧЕСКИЙ МАРШРУТ"
             }
 
@@ -2246,7 +2283,7 @@ Item {
                                 Item { width: 18; height: 1 }
                                 Text {
                                     text: root.visualTerrainScreen
-                                          ? "━ Маршрут AGL     ▰ Рельеф     ━ Траектория (правая шкала)     ━ Конфликт"
+                                          ? "━ AGL     ▰ Рельеф     ┄ Исходный профиль     ━ Огибание     ━ Исходный конфликт"
                                           : "━ Маршрут AGL     ▰ " + (root.validatedTerrainProfileSamples.length >= 2 ? "Рельеф AMSL" : "Рельеф · VISUAL ONLY") + " (правая шкала)     ┄ Ограничение высоты     ○ Точки маршрута"
                                     color: root.muted
                                     font.family: "Roboto"
@@ -2357,10 +2394,16 @@ Item {
                                         }
                                         var compareVisual = root.visualTerrainScreen !== null
                                                 && root.validatedTerrainProfileSamples.length < 2
+                                        var following = compareVisual && root.terrainFollowingProfile
+                                                && root.terrainFollowingProfile.status === "CANDIDATE"
                                         if (compareVisual) {
                                             for (var tv = 0; tv < terrain.length; ++tv) {
                                                 terrainMin = Math.min(terrainMin, terrain[tv].visualTrajectoryElevationM)
                                                 terrainMax = Math.max(terrainMax, terrain[tv].visualTrajectoryElevationM)
+                                                if (following) {
+                                                    terrainMin = Math.min(terrainMin, terrain[tv].followingElevationM)
+                                                    terrainMax = Math.max(terrainMax, terrain[tv].followingElevationM)
+                                                }
                                             }
                                         }
                                         var terrainSpan = Math.max(1, terrainMax - terrainMin)
@@ -2392,6 +2435,7 @@ Item {
                                         if (compareVisual) {
                                             // Same vertical scale and source as the terrain; unlike the
                                             // editable AGL plot, this shows the sampled geometric conflict.
+                                            if (following) ctx.setLineDash([5, 4])
                                             for (var vi = 1; vi < terrain.length; ++vi) {
                                                 var a = terrain[vi - 1], b = terrain[vi]
                                                 ctx.beginPath()
@@ -2400,6 +2444,24 @@ Item {
                                                 ctx.strokeStyle = a.visualIntersection || b.visualIntersection
                                                         ? "#FF3548"
                                                         : a.visualBelowMinimum || b.visualBelowMinimum ? "#FFD339" : "#B5E5FF"
+                                                ctx.lineWidth = 3
+                                                ctx.stroke()
+                                            }
+                                            ctx.setLineDash([])
+                                            if (following) {
+                                                ctx.beginPath()
+                                                ctx.moveTo(left + plotW * terrain[0].progress,
+                                                           terrainY(terrain[0].followingElevationM))
+                                                for (var fi = 1; fi < terrain.length; ++fi) {
+                                                    var f0 = terrain[fi - 1], f1 = terrain[fi]
+                                                    var dx = plotW * (f1.progress - f0.progress)
+                                                    var ds = f1.distanceM - f0.distanceM
+                                                    var x0 = left + plotW * f0.progress
+                                                    ctx.bezierCurveTo(x0 + dx/3, terrainY(f0.followingElevationM + f0.followingSlope*ds/3),
+                                                                      x0 + 2*dx/3, terrainY(f1.followingElevationM - f1.followingSlope*ds/3),
+                                                                      x0 + dx, terrainY(f1.followingElevationM))
+                                                }
+                                                ctx.strokeStyle = root.cyan
                                                 ctx.lineWidth = 3
                                                 ctx.stroke()
                                             }
@@ -2507,9 +2569,18 @@ Item {
                                     ctx.fillText("Время полёта", Math.max(45, width / 2 - 35), height - 4)
                                     ctx.fillText("00:00", left - 18, bottom + 14)
                                     ctx.fillText(String(root.profileAltitudeScaleMax()), left - 32, top + 4)
-                                    ctx.fillText("01:18", right - 24, bottom + 14)
-                                    for (var ti = 1; ti < 8; ti++) {
-                                        var totalMinutes = Math.floor(78 * ti / 8)
+                                    var durationMinutes = root.terrainFollowingProfile
+                                            && root.terrainFollowingProfile.status === "CANDIDATE"
+                                            ? root.terrainFollowingProfile.durationS / 60 : 0
+                                    var timeLabel = function(total) {
+                                        var minute = Math.floor(total)
+                                        var hours = Math.floor(minute / 60)
+                                        var minutes = minute % 60
+                                        return (hours < 10 ? "0" : "") + hours + ":" + (minutes < 10 ? "0" : "") + minutes
+                                    }
+                                    ctx.fillText(durationMinutes > 0 ? timeLabel(durationMinutes) : "—", right - 24, bottom + 14)
+                                    for (var ti = 1; ti < 8 && durationMinutes > 0; ti++) {
+                                        var totalMinutes = Math.floor(durationMinutes * ti / 8)
                                         var hours = Math.floor(totalMinutes / 60)
                                         var minutes = totalMinutes % 60
                                         var label = (hours < 10 ? "0" : "") + hours + ":" +

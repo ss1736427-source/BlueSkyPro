@@ -5,6 +5,7 @@
 #undef NDEBUG
 #endif
 #include <cassert>
+#include <algorithm>
 #include <cmath>
 #include <QHash>
 #include <QImage>
@@ -181,5 +182,68 @@ int main(int argc, char *argv[])
         ridgeRoute(200.0, QStringLiteral("AMSL")), 1, tiles, &samples, &error, 10000.0));
     for (const auto &sample : samples)
         assert(!sample.toMap().contains(QStringLiteral("visualClearanceM")));
+    // The SIL path applies the corrected profile to the same sampled route,
+    // preserving the endpoint AGL and recording a distinct visual-only result.
+    QImage silWest(256, 256, QImage::Format_ARGB32);
+    QImage silEast(256, 256, QImage::Format_ARGB32);
+    for (int x = 0; x < 256; ++x) {
+        const int westHeight = 100 + qRound(80.0 * std::clamp(x-156, 0, 100)/100.0);
+        const int eastHeight = 180 - qRound(80.0 * std::clamp(x, 0, 100)/100.0);
+        for (int y = 0; y < 256; ++y) {
+            silWest.setPixel(x,y,encodedTerrainPixel(westHeight));
+            silEast.setPixel(x,y,encodedTerrainPixel(eastHeight));
+        }
+    }
+    const QHash<QString,QImage> silTiles{
+        {QStringLiteral("14/8191/8192"), silWest},
+        {QStringLiteral("14/8192/8192"), silEast}
+    };
+    QVariantMap silRoute = ridgeRoute(50.0, QStringLiteral("AGL"));
+    QVariantList silPoints = silRoute.value(QStringLiteral("waypoints")).toList();
+    const double lon = 100.0 * 360.0 / (16384.0 * 256.0);
+    for (int i = 0; i < silPoints.size(); ++i) {
+        auto p = silPoints[i].toMap();
+        p.insert(QStringLiteral("longitudeDeg"), i == 0 ? -lon : lon);
+        p.insert(QStringLiteral("mandatory"), true);
+        silPoints[i] = p;
+    }
+    silRoute.insert(QStringLiteral("waypoints"), silPoints);
+    silRoute.insert(QStringLiteral("generatorId"), QStringLiteral("MT01-SIL-PREVIEW"));
+    silRoute.insert(QStringLiteral("constraints"), QVariantMap{
+        {QStringLiteral("minimumAltitudeM"), 20.0},
+        {QStringLiteral("maximumAltitudeM"), 120.0},
+        {QStringLiteral("minimumClearanceM"), 20.0}});
+    silRoute.insert(QStringLiteral("segments"), QVariantList{
+        QVariantMap{{QStringLiteral("nominalSpeedMps"), 10.0}}});
+    QVariantMap policy{
+        {QStringLiteral("policyId"), QStringLiteral("MAVIC-3E-SIL-TERRAIN-1")},
+        {QStringLiteral("evidenceClass"), QStringLiteral("DERIVED_SCENARIO")},
+        {QStringLiteral("targetAglM"), 50.0},
+        {QStringLiteral("minSpeedMps"), 1.0},
+        {QStringLiteral("maxSpeedMps"), 15.0},
+        {QStringLiteral("maxClimbMps"), 3.0},
+        {QStringLiteral("maxDescentMps"), 3.0},
+        {QStringLiteral("maxVerticalAccelerationMps2"), 1.0},
+        {QStringLiteral("maxDurationS"), 2700.0}};
+    silRoute.insert(QStringLiteral("terrainFollowing"), policy);
+    assert(TerrainRgbRouteSampler::sampleRouteFromDecodedTiles(
+        silRoute, 14, silTiles, &samples, &error, 15.0));
+    bool originalCollision = false;
+    for (const auto &entry : samples) {
+        const auto p = entry.toMap();
+        assert(p.value(QStringLiteral("terrainFollowingStatus")).toString() == QStringLiteral("CANDIDATE"));
+        assert(p.value(QStringLiteral("evidenceClass")).toString() == QStringLiteral("VISUAL_ONLY"));
+        assert(std::abs(p.value(QStringLiteral("followingElevationM")).toDouble()
+                      - p.value(QStringLiteral("elevationM")).toDouble() - 50.0) < 1e-8);
+        originalCollision = originalCollision || p.value(QStringLiteral("visualIntersection")).toBool();
+    }
+    assert(originalCollision);
+    policy.insert(QStringLiteral("maxDurationS"), 5.0);
+    silRoute.insert(QStringLiteral("terrainFollowing"), policy);
+    assert(TerrainRgbRouteSampler::sampleRouteFromDecodedTiles(
+        silRoute, 14, silTiles, &samples, &error, 15.0));
+    assert(samples.first().toMap().value(QStringLiteral("terrainFollowingStatus")).toString()
+           == QStringLiteral("DURATION_CONFLICT"));
+    assert(!samples.first().toMap().contains(QStringLiteral("followingElevationM")));
     return 0;
 }

@@ -229,6 +229,10 @@ target_link_libraries(terrain_data_service_contract_test PRIVATE Qt6::Core Qt6::
 target_compile_features(terrain_data_service_contract_test PRIVATE cxx_std_20)
 add_test(NAME terrain_data_service_contract COMMAND terrain_data_service_contract_test)
 
+add_executable(terrain_following_profile_test ../../04_SOFTWARE/PLANNING/terrain_following_profile_test.cpp)
+target_compile_features(terrain_following_profile_test PRIVATE cxx_std_20)
+add_test(NAME terrain_following_profile_contract COMMAND terrain_following_profile_test)
+
 add_executable(terrain_rgb_tile_matrix_test
     tests/TerrainRgbTileMatrixTest.cpp
     src/TerrainRgbTileMatrix.cpp

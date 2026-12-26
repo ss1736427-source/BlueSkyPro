@@ -1071,6 +1071,28 @@ QVariantMap Mt01MappingBridge::calculate(const QString &missionJson,
          QString::fromLatin1(toString(request.mission.lifecycle.execution_mode))}
     };
 
+    QVariantMap previewRoute;
+    if (passportSandbox && calculated.simulation_preview_available) {
+        previewRoute = serializeRouteCandidate(calculated.route_candidate.route);
+        // DJI Normal maxima: climb/descent 6 m/s, horizontal 15 m/s.
+        // Deliberately reduced SIL scenario limits; acceleration is an explicit
+        // assumption, not a manufacturer-validated dynamic model.
+        const double windowS = static_cast<double>(request.planned_mission_end_epoch_s)
+            - static_cast<double>(request.planned_mission_start_epoch_s);
+        previewRoute.insert(QStringLiteral("terrainFollowing"), QVariantMap{
+            {QStringLiteral("policyId"), QStringLiteral("MAVIC-3E-SIL-TERRAIN-1")},
+            {QStringLiteral("targetAglM"), calculated.coverage.metrics.calculated_altitude_agl_m},
+            {QStringLiteral("minSpeedMps"), 1.0},
+            {QStringLiteral("maxSpeedMps"), 15.0},
+            {QStringLiteral("maxClimbMps"), 3.0},
+            {QStringLiteral("maxDescentMps"), 3.0},
+            {QStringLiteral("maxVerticalAccelerationMps2"), 1.0},
+            {QStringLiteral("maxDurationS"), std::min(2700.0, windowS)},
+            {QStringLiteral("source"), QStringLiteral("https://enterprise.dji.com/mavic-3-enterprise/specs")},
+            {QStringLiteral("evidenceClass"), QStringLiteral("DERIVED_SCENARIO")}
+        });
+    }
+
     return {
         {QStringLiteral("lifecycleIdentity"), lifecycleIdentity},
         {QStringLiteral("executionMode"),
@@ -1089,7 +1111,7 @@ QVariantMap Mt01MappingBridge::calculate(const QString &missionJson,
         {QStringLiteral("kinematicGeometryAvailable"), calculated.kinematic_geometry_available},
         {QStringLiteral("segmentDynamicsValidated"), calculated.segment_dynamics_validated},
         {QStringLiteral("simulationPreview"), passportSandbox && calculated.simulation_preview_available
-            ? QVariant(serializeRouteCandidate(calculated.route_candidate.route)) : QVariant()},
+            ? QVariant(previewRoute) : QVariant()},
         {QStringLiteral("routeCandidateAvailable"), routeCandidateExportable},
         {QStringLiteral("routeCandidate"), routeCandidateExportable
              ? QVariant(serializeRouteCandidate(calculated.route_candidate.route)) : QVariant()},
