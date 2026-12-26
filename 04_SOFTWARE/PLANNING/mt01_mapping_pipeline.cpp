@@ -18,6 +18,7 @@ void addFinding(Mt01MappingPipelineResult& result, const std::string& finding)
 bool isMavicPreview(const Mission& m)
 {
     if (m.lifecycle.execution_mode != MissionExecutionMode::Virtual ||
+        m.selected_template_ids.size() != 1 || m.selected_template_ids.front() != "MT-01" ||
         m.vehicle_assignments.size() != 1 || m.equipment_assignments.size() != 1)
         return false;
     const auto& v = m.vehicle_assignments.front();

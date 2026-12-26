@@ -134,6 +134,42 @@ int main(int argc, char **argv)
     assert(result.value("releaseTarget").toString() == "PHYSICAL_UAV");
     assert(result.value("esorvdSubmissionAllowed").toBool());
 
+    // The catalogue fixture must never inherit the approved aircraft's status.
+    {
+        auto draft = QJsonDocument::fromJson(validMissionJson(QStringLiteral("VIRTUAL")).toUtf8()).object();
+        draft["selectedTemplateIds"] = QJsonArray{"MT-01"};
+        auto v = draft["vehicleAssignments"].toArray().at(0).toObject();
+        auto c = draft["equipmentAssignments"].toArray().at(0).toObject();
+        v["vehicleId"] = "SIL-MAVIC-3E";
+        v["validationState"] = "REFERENCE_ONLY";
+        v["approvalState"] = "PENDING";
+        c["vehicleId"] = "SIL-MAVIC-3E";
+        c["verificationState"] = "NOT_VERIFIED";
+        draft["vehicleAssignments"] = QJsonArray{v};
+        draft["equipmentAssignments"] = QJsonArray{c};
+        auto params = validParameters();
+        params["cruiseSpeedMps"] = 5.0;
+        params["targetGsdCmPx"] = 2.5;
+        params["pixelPitchUm"] = 3.28;
+        params["minimumAltitudeAglM"] = 30.0;
+        params["maximumAltitudeAglM"] = 120.0;
+        auto evaluate = [&] {
+            return bridge.calculate(QString::fromUtf8(QJsonDocument(draft).toJson()), params);
+        };
+        auto sil = evaluate();
+        auto preview = sil.value("simulationPreview").toMap();
+        assert(preview.value("waypoints").toList().size()>1);
+        assert(!preview.value("calculationInputVersion").toString().isEmpty());
+        assert(!sil.value("flightReleaseEligible").toBool());
+        assert(!sil.value("esorvdSubmissionAllowed").toBool());
+        assert(!sil.value("routeCandidateAvailable").toBool());
+        assert(!sil.value("segmentDynamicsValidated").toBool());
+        params["lineAngleDeg"] = 90.0;
+        assert(evaluate().value("simulationPreview").toMap().value("routeVersion") != preview.value("routeVersion"));
+        draft["executionContext"] = QJsonDocument::fromJson(validMissionJson().toUtf8()).object().value("executionContext");
+        assert(evaluate().value("simulationPreview").toMap().isEmpty());
+    }
+
     const QVariantMap virtualResult =
         bridge.calculate(validMissionJson(QStringLiteral("VIRTUAL")), validParameters());
     assert(virtualResult.value("status").toString() == "COVERAGE_CANDIDATE_AVAILABLE");
