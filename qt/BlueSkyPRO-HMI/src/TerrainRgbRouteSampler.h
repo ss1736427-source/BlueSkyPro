@@ -11,6 +11,8 @@ class TerrainRgbRouteSampler final
 public:
     // Samples a canonical EPSG:4326 route against cached MapTiler Terrain RGB tiles.
     // Output is visual context only and is not DEM or clearance evidence.
+    // Comparable AGL routes also include advisory sampled trajectory elevation,
+    // clearance, and conflict flags. Unknown datum/accuracy never grants readiness.
     // Testable decoded-tile entry point; keys use the canonical "z/x/y" form.
     static bool sampleRouteFromDecodedTiles(const QVariantMap &routeSnapshot, int zoom,
                                             const QHash<QString, QImage> &tiles,

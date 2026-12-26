@@ -863,13 +863,48 @@ Item {
     property string terrainProfileSourceLabel: ""
 
     property var simulationPreview: null
-    onSimulationPreviewChanged: Qt.callLater(function() {
+    onSimulationPreviewChanged: {
         if (root.terrainDataService && root.visualTerrainProfileMissionId)
             root.terrainDataService.cancelMission(root.visualTerrainProfileMissionId)
+        root.visualTerrainProfileSamples = []
+        root.visualTerrainProfileSnapshotId = ""
         root.visualTerrainProfileStatus = ""
-        root.syncFromCanonicalRoute()
-        root.requestVisualTerrainProfile()
-    })
+        Qt.callLater(function() {
+            root.syncFromCanonicalRoute()
+            root.requestVisualTerrainProfile()
+        })
+    }
+
+    // Negative findings can reject a preview; positive visual results never
+    // grant READY, flight release or a qualified DEM validation.
+    readonly property var visualTerrainScreen: {
+        var samples = root.visualTerrainProfileSamples
+        if (!root.simulationPreview || samples.length < 2)
+            return null
+        var minimum = Infinity
+        var intersection = false
+        var below = false
+        var conflictSegments = {}
+        for (var i = 0; i < samples.length; ++i) {
+            var p = samples[i]
+            if (typeof p.visualClearanceM !== "number"
+                    || !Number.isFinite(p.visualClearanceM)
+                    || !Number.isFinite(p.visualTrajectoryElevationM))
+                return null
+            minimum = Math.min(minimum, p.visualClearanceM)
+            intersection = intersection || p.visualIntersection === true
+            below = below || p.visualBelowMinimum === true
+            var segment = Number(p.segmentIndex)
+            if (Number.isInteger(segment) && segment >= 0) {
+                if (p.visualIntersection === true)
+                    conflictSegments[segment] = "intersection"
+                else if (p.visualBelowMinimum === true && !conflictSegments[segment])
+                    conflictSegments[segment] = "shortfall"
+            }
+        }
+        return {minimumM: minimum, intersection: intersection, belowMinimum: below,
+                conflictSegments: conflictSegments}
+    }
 
     function requestVisualTerrainProfile() {
         if (!root.terrainDataService || !root.routeController
@@ -1492,11 +1527,21 @@ Item {
                 LayoutMirroring.enabled: false
                 width: parent.width
                 height: 28
-                color: root.muted
+                color: root.visualTerrainScreen && root.visualTerrainScreen.intersection ? "#FF625A"
+                       : root.visualTerrainScreen && root.visualTerrainScreen.belowMinimum ? "#FFD339" : root.muted
                 font.pixelSize: 12
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
-                text: root.simulationPreview ? "V-FLT · ПРЕДПРОСМОТР · ЗАПАС НАД РЕЛЬЕФОМ НЕ ПРОВЕРЕН" : "ПРОФИЛЬ НЕ РАССЧИТАН · ОЖИДАЕТСЯ КАНОНИЧЕСКИЙ МАРШРУТ"
+                elide: Text.ElideRight
+                text: root.simulationPreview
+                      ? (root.visualTerrainScreen
+                         ? "V-FLT · " + (root.visualTerrainScreen.intersection
+                            ? "ПЕРЕСЕЧЕНИЕ РЕЛЬЕФА"
+                            : root.visualTerrainScreen.belowMinimum ? "НЕДОСТАТОЧНЫЙ ЗАПАС"
+                            : "ВЫБОРОЧНАЯ ПРОВЕРКА РЕЛЬЕФА")
+                           + " · MIN " + root.visualTerrainScreen.minimumM.toFixed(1) + " м · НЕ ДОПУСК"
+                         : "V-FLT · ПРЕДПРОСМОТР · ЗАПАС НАД РЕЛЬЕФОМ НЕ ПРОВЕРЕН")
+                      : "ПРОФИЛЬ НЕ РАССЧИТАН · ОЖИДАЕТСЯ КАНОНИЧЕСКИЙ МАРШРУТ"
             }
 
             Rectangle {
@@ -2200,7 +2245,9 @@ Item {
                                 }
                                 Item { width: 18; height: 1 }
                                 Text {
-                                    text: "━ Маршрут AGL     ▰ " + (root.validatedTerrainProfileSamples.length >= 2 ? "Рельеф AMSL" : "Рельеф · VISUAL ONLY") + " (правая шкала)     ┄ Ограничение высоты     ○ Точки маршрута"
+                                    text: root.visualTerrainScreen
+                                          ? "━ Маршрут AGL     ▰ Рельеф     ━ Траектория (правая шкала)     ━ Конфликт"
+                                          : "━ Маршрут AGL     ▰ " + (root.validatedTerrainProfileSamples.length >= 2 ? "Рельеф AMSL" : "Рельеф · VISUAL ONLY") + " (правая шкала)     ┄ Ограничение высоты     ○ Точки маршрута"
                                     color: root.muted
                                     font.family: "Roboto"
                                     font.pixelSize: 9
@@ -2295,9 +2342,9 @@ Item {
                                         var x = left + plotW * gx / 8
                                         ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bottom); ctx.stroke()
                                     }
-                                    // Terrain uses a separate display scale on the right axis. Only a validated
-                                    // DEM series has an authoritative vertical datum; MapTiler
-                                    // visual context is datum-unknown. Neither visual gap is clearance.
+                                    // Terrain uses the right-hand elevation scale. For a virtual AGL
+                                    // preview the sampled trajectory is also drawn in that same scale,
+                                    // with advisory conflicts only. The AGL editing scale stays separate.
                                     var terrain = root.validatedTerrainProfileSamples.length >= 2
                                             ? root.validatedTerrainProfileSamples
                                             : root.visualTerrainProfileSamples
@@ -2307,6 +2354,14 @@ Item {
                                         for (var ti = 1; ti < terrain.length; ++ti) {
                                             terrainMin = Math.min(terrainMin, terrain[ti].elevationM)
                                             terrainMax = Math.max(terrainMax, terrain[ti].elevationM)
+                                        }
+                                        var compareVisual = root.visualTerrainScreen !== null
+                                                && root.validatedTerrainProfileSamples.length < 2
+                                        if (compareVisual) {
+                                            for (var tv = 0; tv < terrain.length; ++tv) {
+                                                terrainMin = Math.min(terrainMin, terrain[tv].visualTrajectoryElevationM)
+                                                terrainMax = Math.max(terrainMax, terrain[tv].visualTrajectoryElevationM)
+                                            }
                                         }
                                         var terrainSpan = Math.max(1, terrainMax - terrainMin)
                                         var terrainPad = Math.max(5, terrainSpan * 0.10)
@@ -2334,6 +2389,21 @@ Item {
                                         ctx.strokeStyle = "#8FCB78"
                                         ctx.lineWidth = 2
                                         ctx.stroke()
+                                        if (compareVisual) {
+                                            // Same vertical scale and source as the terrain; unlike the
+                                            // editable AGL plot, this shows the sampled geometric conflict.
+                                            for (var vi = 1; vi < terrain.length; ++vi) {
+                                                var a = terrain[vi - 1], b = terrain[vi]
+                                                ctx.beginPath()
+                                                ctx.moveTo(left + plotW * a.progress, terrainY(a.visualTrajectoryElevationM))
+                                                ctx.lineTo(left + plotW * b.progress, terrainY(b.visualTrajectoryElevationM))
+                                                ctx.strokeStyle = a.visualIntersection || b.visualIntersection
+                                                        ? "#FF3548"
+                                                        : a.visualBelowMinimum || b.visualBelowMinimum ? "#FFD339" : "#B5E5FF"
+                                                ctx.lineWidth = 3
+                                                ctx.stroke()
+                                            }
+                                        }
                                         ctx.fillStyle = "#8FCB78"
                                         ctx.font = "10px sans-serif"
                                         ctx.textAlign = "right"

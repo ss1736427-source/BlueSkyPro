@@ -123,5 +123,63 @@ int main(int argc, char *argv[])
         routeAcrossSeam, 1, tiles, &samples, &error));
     assert(samples.isEmpty());
     assert(error == QStringLiteral("ROUTE_POINT_OUTSIDE_TERRAIN_TILE_COVERAGE_OR_NODATA"));
+    // Interior ridge: both endpoint AGL values are safe at their own ground
+    // elevations but the straight absolute-height trajectory hits the ridge.
+    westTile.fill(encodedTerrainPixel(100));
+    eastTile.fill(encodedTerrainPixel(100));
+    for (int y = 0; y < eastTile.height(); ++y)
+        eastTile.setPixel(0, y, encodedTerrainPixel(250));
+    tiles.insert(QStringLiteral("1/0/1"), westTile);
+    tiles.insert(QStringLiteral("1/1/1"), eastTile);
+    const auto ridgeRoute = [](double agl, const QString &reference) {
+        return QVariantMap{
+            {QStringLiteral("coordinateReferenceSystem"), QStringLiteral("EPSG:4326")},
+            {QStringLiteral("constraints"), QVariantMap{{QStringLiteral("minimumClearanceM"), 20.0}}},
+            {QStringLiteral("waypoints"), QVariantList{
+                QVariantMap{{QStringLiteral("latitudeDeg"), 0.0},
+                            {QStringLiteral("longitudeDeg"), -0.703125},
+                            {QStringLiteral("altitudeM"), agl},
+                            {QStringLiteral("altitudeReference"), reference}},
+                QVariantMap{{QStringLiteral("latitudeDeg"), 0.0},
+                            {QStringLiteral("longitudeDeg"), 0.703125},
+                            {QStringLiteral("altitudeM"), agl},
+                            {QStringLiteral("altitudeReference"), reference}}
+            }}
+        };
+    };
+    assert(TerrainRgbRouteSampler::sampleRouteFromDecodedTiles(
+        ridgeRoute(50.0, QStringLiteral("AGL")), 1, tiles, &samples, &error, 10000.0));
+    const auto firstRidgeSnapshot = samples.first().toMap().value(QStringLiteral("snapshotId"));
+    assert(std::abs(samples.first().toMap().value(QStringLiteral("visualClearanceM")).toDouble() - 50.0) < 0.01);
+    assert(std::abs(samples.last().toMap().value(QStringLiteral("visualClearanceM")).toDouble() - 50.0) < 0.01);
+    bool intersection = false;
+    for (const auto &sample : samples) {
+        const auto p = sample.toMap();
+        assert(p.value(QStringLiteral("evidenceClass")).toString() == QStringLiteral("VISUAL_ONLY"));
+        intersection = intersection || p.value(QStringLiteral("visualIntersection")).toBool();
+    }
+    assert(intersection);
+    assert(TerrainRgbRouteSampler::sampleRouteFromDecodedTiles(
+        ridgeRoute(160.0, QStringLiteral("AGL")), 1, tiles, &samples, &error, 10000.0));
+    bool belowMinimum = false;
+    for (const auto &sample : samples) {
+        const auto p = sample.toMap();
+        assert(!p.value(QStringLiteral("visualIntersection")).toBool());
+        belowMinimum = belowMinimum || p.value(QStringLiteral("visualBelowMinimum")).toBool();
+    }
+    assert(belowMinimum);
+    assert(samples.first().toMap().value(QStringLiteral("snapshotId")) != firstRidgeSnapshot);
+    assert(TerrainRgbRouteSampler::sampleRouteFromDecodedTiles(
+        ridgeRoute(200.0, QStringLiteral("AGL")), 1, tiles, &samples, &error, 10000.0));
+    for (const auto &sample : samples) {
+        const auto p = sample.toMap();
+        assert(!p.value(QStringLiteral("visualIntersection")).toBool());
+        assert(!p.value(QStringLiteral("visualBelowMinimum")).toBool());
+        assert(p.value(QStringLiteral("evidenceClass")).toString() == QStringLiteral("VISUAL_ONLY"));
+    }
+    assert(TerrainRgbRouteSampler::sampleRouteFromDecodedTiles(
+        ridgeRoute(200.0, QStringLiteral("AMSL")), 1, tiles, &samples, &error, 10000.0));
+    for (const auto &sample : samples)
+        assert(!sample.toMap().contains(QStringLiteral("visualClearanceM")));
     return 0;
 }

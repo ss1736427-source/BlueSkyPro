@@ -706,8 +706,10 @@ Item {
             mapZoom: root.mapZoom
             // Preview route is visible only while its non-authoritative editor is open.
             routeCoordinates: root.silPreview
-                    ? root.silPreview.waypoints.map(function(p) {
-                        return {longitudeDeg:p.longitudeDeg, latitudeDeg:p.latitudeDeg, preview:true}
+                    ? root.silPreview.waypoints.map(function(p, i) {
+                        var screen = missionProfileWindow.visualTerrainScreen
+                        return {longitudeDeg:p.longitudeDeg, latitudeDeg:p.latitudeDeg, preview:true,
+                                terrainConflict: screen ? (screen.conflictSegments[i - 1] || "") : ""}
                     }) : typeof routeController !== "undefined" && routeController !== null
                 && routeController.waypoints !== undefined && routeController.waypoints !== null
                 ? routeController.waypoints.map(function(p) { return { waypointId: String(p.waypointId), longitudeDeg: Number(p.longitudeDeg), latitudeDeg: Number(p.latitudeDeg) } })

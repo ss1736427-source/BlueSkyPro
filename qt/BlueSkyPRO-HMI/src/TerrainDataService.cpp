@@ -395,7 +395,7 @@ void TerrainDataService::finishMissionIfComplete()
             QVariantList samples;
             QString sampleError;
             const bool sampled = TerrainRgbRouteSampler::sampleRouteFromDecodedTiles(
-                route, zoom, decodedTiles, &samples, &sampleError);
+                route, zoom, decodedTiles, &samples, &sampleError, 15.0);
             return QVariantMap{
                 {QStringLiteral("ok"), sampled},
                 {QStringLiteral("samples"), samples},

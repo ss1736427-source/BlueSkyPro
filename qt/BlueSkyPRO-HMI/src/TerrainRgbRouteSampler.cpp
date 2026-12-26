@@ -243,9 +243,12 @@ bool TerrainRgbRouteSampler::sampleRouteFromDecodedTiles(
         return false;
     }
     QVector<Coordinate> coordinates;
+    QVector<double> waypointAgl;
+    QVector<int> originalIndices;
+    bool comparableAgl = true;
     coordinates.reserve(waypoints.size());
-    for (const QVariant &value : waypoints) {
-        const QVariantMap point = value.toMap();
+    for (int waypointIndex = 0; waypointIndex < waypoints.size(); ++waypointIndex) {
+        const QVariantMap point = waypoints[waypointIndex].toMap();
         const double lat = point.value(QStringLiteral("latitudeDeg"),
                                        std::numeric_limits<double>::quiet_NaN()).toDouble();
         const double lon = point.value(QStringLiteral("longitudeDeg"),
@@ -256,9 +259,20 @@ bool TerrainRgbRouteSampler::sampleRouteFromDecodedTiles(
             return false;
         }
         const Coordinate candidate{lat, lon};
+        bool altitudeOk = false;
+        const double altitude = point.value(QStringLiteral("altitudeM")).toDouble(&altitudeOk);
+        comparableAgl = comparableAgl && altitudeOk && std::isfinite(altitude)
+            && altitude >= 0.0
+            && point.value(QStringLiteral("altitudeReference")).toString() == QStringLiteral("AGL");
         if (coordinates.isEmpty()
-            || haversineDistance(coordinates.last(), candidate) > 0.01)
+            || haversineDistance(coordinates.last(), candidate) > 0.01) {
             coordinates.push_back(candidate);
+            waypointAgl.push_back(altitude);
+            originalIndices.push_back(waypointIndex);
+        } else if (waypointAgl.last() != altitude) {
+            // A vertical-only leg cannot be represented on this distance axis.
+            comparableAgl = false;
+        }
     }
 
     if (coordinates.size() < 2) {
@@ -288,7 +302,11 @@ bool TerrainRgbRouteSampler::sampleRouteFromDecodedTiles(
             point.value(QStringLiteral("latitudeDeg")).toDouble(), 'g', 17));
         addSnapshotField(QString::number(
             point.value(QStringLiteral("longitudeDeg")).toDouble(), 'g', 17));
+        addSnapshotField(point.value(QStringLiteral("altitudeM")).toString());
+        addSnapshotField(point.value(QStringLiteral("altitudeReference")).toString());
     }
+    const QVariantMap constraints = routeSnapshot.value(QStringLiteral("constraints")).toMap();
+    addSnapshotField(constraints.value(QStringLiteral("minimumClearanceM")).toString());
     QStringList tileKeys = tiles.keys();
     std::sort(tileKeys.begin(), tileKeys.end());
     for (const QString &key : tileKeys) {
@@ -323,6 +341,25 @@ bool TerrainRgbRouteSampler::sampleRouteFromDecodedTiles(
         return false;
     }
 
+    // Advisory comparison only: endpoint AGL is converted using the same
+    // visual terrain pixels. An unknown vertical datum/accuracy is NOT qualified
+    // DEM evidence and no positive sampled gap implies flight readiness.
+    QVector<double> endpointElevation;
+    if (comparableAgl) {
+        for (const Coordinate &coordinate : coordinates) {
+            double ground = 0.0;
+            if (!sampleCoordinate(coordinate, zoom, tileSize, tiles, &ground)) {
+                setError(error, QStringLiteral("ROUTE_POINT_OUTSIDE_TERRAIN_TILE_COVERAGE_OR_NODATA"));
+                return false;
+            }
+            endpointElevation.push_back(ground);
+        }
+    }
+    bool clearanceOk = false;
+    const double requestedClearance = constraints.value(QStringLiteral("minimumClearanceM"))
+        .toDouble(&clearanceOk);
+    clearanceOk = clearanceOk && std::isfinite(requestedClearance) && requestedClearance >= 0.0;
+
     double cumulativeDistance = 0.0;
     for (int segment = 0; segment < segmentDistances.size(); ++segment) {
         const double distance = segmentDistances[segment];
@@ -339,15 +376,35 @@ bool TerrainRgbRouteSampler::sampleRouteFromDecodedTiles(
                 return false;
             }
             const double progress = (cumulativeDistance + distance * fraction) / totalDistance;
-            samples->push_back(QVariantMap{
+            QVariantMap sample{
                 {QStringLiteral("progress"), progress},
+                {QStringLiteral("latitudeDeg"), coordinate.latitude},
+                {QStringLiteral("longitudeDeg"), coordinate.longitude},
+                {QStringLiteral("segmentIndex"), originalIndices[segment + 1] - 1},
                 {QStringLiteral("elevationM"), elevation},
                 {QStringLiteral("snapshotId"), snapshotId},
                 {QStringLiteral("sourceId"), QStringLiteral("MAPTILER_TERRAIN_RGB_V2")},
                 {QStringLiteral("verticalDatum"), QStringLiteral("UNKNOWN")},
                 {QStringLiteral("verticalAccuracy"), QStringLiteral("UNKNOWN")},
                 {QStringLiteral("evidenceClass"), QStringLiteral("VISUAL_ONLY")}
-            });
+            };
+            if (comparableAgl) {
+                const double from = endpointElevation[segment] + waypointAgl[segment];
+                const double to = endpointElevation[segment + 1] + waypointAgl[segment + 1];
+                const double trajectory = from + (to - from) * fraction;
+                const double clearance = trajectory - elevation;
+                if (!std::isfinite(trajectory) || !std::isfinite(clearance)) {
+                    samples->clear();
+                    setError(error, QStringLiteral("VISUAL_TRAJECTORY_NON_FINITE"));
+                    return false;
+                }
+                sample.insert(QStringLiteral("visualTrajectoryElevationM"), trajectory);
+                sample.insert(QStringLiteral("visualClearanceM"), clearance);
+                sample.insert(QStringLiteral("visualIntersection"), clearance <= 0.0);
+                if (clearanceOk)
+                    sample.insert(QStringLiteral("visualBelowMinimum"), clearance < requestedClearance);
+            }
+            samples->push_back(sample);
             if (samples->size() > maximumSamples) {
                 samples->clear();
                 setError(error, QStringLiteral("ROUTE_SAMPLE_LIMIT_EXCEEDED"));
