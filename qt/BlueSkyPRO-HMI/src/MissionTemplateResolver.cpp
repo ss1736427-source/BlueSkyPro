@@ -1,5 +1,6 @@
 #include "MissionTemplateResolver.h"
 #include "MissionIntentOntology.h"
+#include "MissionIntentNetwork.h"
 
 #include <QRegularExpression>
 #include <QVariantList>
@@ -12,6 +13,7 @@
 #include <QJsonArray>
 #include <QDateTime>
 #include <QSet>
+#include <QStringList>
 
 namespace {
 struct Rule {
@@ -237,6 +239,52 @@ QVariantMap MissionTemplateResolver::resolve(const QString &taskText) const
             prompt = QStringLiteral("Уточните цель миссии: что требуется обследовать, измерить, обнаружить или доставить?");
         }
     }
+    // Independent local inference. Unconfirmed suggestions stay in the
+    // existing alternatives UI, never in the auto-selected set.
+    static const QRegularExpression negated(QStringLiteral(
+        "(?:^|[\\s,;:])(?:не|нет|без|исключить|отмена|not|no|without|avoid|never|don't|do not)(?:$|[\\s,;:])"));
+    static const QRegularExpression split(QStringLiteral(
+        "[,;.!?]+|\\s+(?:и|или|затем|and|or|then)\\s+"));
+    bool neural = false;
+    if (!usedExperience && normalized.size()<=512 && !negated.match(normalized).hasMatch()) {
+        const auto parts = normalized.split(split, Qt::SkipEmptyParts);
+        QStringList questions;
+        auto suggest = [&](int id) {
+            const auto& rule = rules[id-1];
+            const auto key = QString::fromLatin1(rule.id);
+            for (const auto& a : alternatives)
+                if (a.toMap().value(QStringLiteral("templateId")).toString()==key) return;
+            alternatives.append(QVariantMap{
+                {QStringLiteral("templateId"), key},
+                {QStringLiteral("label"), QString::fromUtf8(rule.label)},
+                {QStringLiteral("matchLevel"), QStringLiteral("LOCAL_NEURAL_ADVISORY")}
+            });
+        };
+        for (const auto& part : parts) {
+            const int id = MissionIntentNetwork::predict(part.trimmed().toStdU16String());
+            if (id==14) {
+                questions << QStringLiteral("Нужен осмотр газопровода или измерение утечки газоанализатором?");
+            } else if (id==15) {
+                questions << QStringLiteral("Нужна карта участка или геофизическая разведка? Отдельного шаблона разведки нет.");
+            } else if (id==17) {
+                questions << QStringLiteral("Нужна оценка посевов или внесение препарата? Опрыскивание требует отдельного оборудования.");
+            } else if (recommendations.isEmpty() && alternatives.isEmpty() && id==16) {
+                suggest(3); suggest(4); suggest(5);
+                questions << QStringLiteral("Уточните цель наблюдения — состояние объекта, ход строительства или охрана территории?");
+            } else if (id>=1 && id<=13 && recommendations.isEmpty()
+                       && (alternatives.isEmpty() || !questions.isEmpty())) {
+                suggest(id);
+                questions << QStringLiteral("Подтвердите шаблон «%1».").arg(QString::fromUtf8(rules[id-1].label));
+            }
+        }
+        if (!questions.isEmpty()) {
+            neural = true;
+            alternatives.append(recommendations);
+            recommendations.clear();
+            questions.removeDuplicates();
+            prompt = questions.join(QLatin1Char(' '));
+        }
+    }
     const bool needsClarification = recommendations.isEmpty();
     return {
         {QStringLiteral("recommendations"), recommendations},
@@ -246,7 +294,7 @@ QVariantMap MissionTemplateResolver::resolve(const QString &taskText) const
         {QStringLiteral("ontologyVersion"), MissionIntentOntology::version},
         {QStringLiteral("clarificationPrompt"),
          prompt},
-        {QStringLiteral("method"), usedExperience ? QStringLiteral("operator-experience-exact-v1") : QStringLiteral("explainable-intent-rules-v2")},
+        {QStringLiteral("method"), neural ? QStringLiteral("local-char-mlp-v1") : usedExperience ? QStringLiteral("operator-experience-exact-v1") : QStringLiteral("explainable-intent-rules-v2")},
         {QStringLiteral("operatorConfirmationRequired"), true},
         {QStringLiteral("flightReleaseEligible"), false}
     };

@@ -30,6 +30,20 @@ int main(int argc, char **argv)
     QCoreApplication app(argc, argv);
     MissionTemplateResolver resolver;
     bool ok = true;
+    for (const auto* text : {"обследование на предмет утечки газа", "поиск группы",
+             "разведка полезных ископаемых", "обследование территории", "обработка полей",
+             "доставка", "наблюдение", "lost hikers", "methane leak"}) {
+        const auto result = resolver.resolve(QString::fromUtf8(text));
+        ok &= check(result.value(QStringLiteral("operatorConfirmationRequired")).toBool()
+            && !result.value(QStringLiteral("flightReleaseEligible")).toBool()
+            && (result.value(QStringLiteral("method")).toString()==QStringLiteral("local-char-mlp-v1")
+                || !result.value(QStringLiteral("recommendations")).toList().isEmpty()), text);
+    }
+    const auto combined = resolver.resolve(QStringLiteral("доставка и поиск группы"));
+    ok &= check(combined.value(QStringLiteral("alternatives")).toList().size()==2
+        && combined.value(QStringLiteral("needsClarification")).toBool(), "two advisory intents");
+    const auto negative = resolver.resolve(QStringLiteral("без доставки"));
+    ok &= check(negative.value(QStringLiteral("alternatives")).toList().isEmpty(), "negation");
 
     const struct { const char *text; const char *id; } cases[] = {
         {"Картографирование территории", "MT-01"},
