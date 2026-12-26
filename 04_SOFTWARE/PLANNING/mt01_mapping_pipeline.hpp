@@ -55,7 +55,12 @@ struct Mt01MappingRequest {
     std::vector<Mt01TaskExecutionEvent> task_execution_events;
 };
 
+// This factory populates only the exact virtual fixture. Derived evidence
+// never satisfies physical motion, flight safety or release gates.
+bool configureMavic3ePreview(Mt01MappingRequest& request);
+
 struct Mt01MappingPipelineResult {
+    bool simulation_preview_available{false};
     Mt01PipelineStatus status{Mt01PipelineStatus::NeedsInput};
     bool coverage_candidate_available{false};
     bool flight_release_eligible{false};

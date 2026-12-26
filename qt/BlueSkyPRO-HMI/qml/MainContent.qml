@@ -201,6 +201,14 @@ Item {
     property var manualEquipmentAssignments: []
     property var mt01CameraParameters: ({})
     property var manualMt01Result: ({})
+    readonly property var silPreview: {
+        var p = root.manualMt01Result.simulationPreview
+        return root.virtualMapping && root.manualMissionModelJson && p
+            && String(p.missionId) === String(root.missionId)
+            && String(p.missionVersion) === String(root.manualMissionVersion)
+            && root.manualMt01Result.releaseTarget === "SIMULATOR_ONLY"
+            && root.manualMt01Result.esorvdSubmissionAllowed === false ? p : null
+    }
     property string manualSetBaselineResultId: ""
     // Manual input version advances whenever templates or operator geometry changes.
     property int manualMissionVersion: 1
@@ -697,7 +705,7 @@ Item {
             mapPanY: root.mapPanY
             mapZoom: root.mapZoom
             // Preview route is visible only while its non-authoritative editor is open.
-            routeCoordinates: typeof routeController !== "undefined" && routeController !== null
+            routeCoordinates: root.silPreview ? root.silPreview.waypoints : typeof routeController !== "undefined" && routeController !== null
                 && routeController.waypoints !== undefined && routeController.waypoints !== null
                 ? routeController.waypoints.map(function(p) { return { waypointId: String(p.waypointId), longitudeDeg: Number(p.longitudeDeg), latitudeDeg: Number(p.latitudeDeg) } })
                 : []
@@ -727,6 +735,7 @@ Item {
             id: missionProfileWindow
             visible: root.missionProfileOpen && root.activeTool !== "ADMIN"
             routeController: canonicalRouteController
+            simulationPreview: root.silPreview
             terrainDataService: typeof terrainDataServiceContext !== "undefined" ? terrainDataServiceContext : null
             terrainApiKey: typeof mapTilerApiKey !== "undefined" ? mapTilerApiKey : ""
             missionId: root.missionId

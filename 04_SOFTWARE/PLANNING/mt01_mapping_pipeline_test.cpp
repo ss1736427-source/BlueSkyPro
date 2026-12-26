@@ -65,6 +65,40 @@ static Mt01MappingRequest makeRequest()
 
 int main()
 {
+    {
+        auto r = makeRequest();
+        auto& v = r.mission.vehicle_assignments.front();
+        auto& c = r.mission.equipment_assignments.front();
+        v.vehicle_id = c.vehicle_id = "SIL-MAVIC-3E";
+        v.validation_state = "REFERENCE_ONLY";
+        v.approval_state = "PENDING";
+        c.verification_state = "NOT_VERIFIED";
+        r.mission.lifecycle.execution_mode = MissionExecutionMode::Virtual;
+        r.cruise_speed_mps = 5;
+        r.camera.target_gsd_cm_px = 2.5;
+        r.camera.pixel_pitch_um = 3.28;
+        r.camera.minimum_trigger_interval_s = 0;
+        r.camera.exposure_time_s = r.camera.maximum_motion_blur_px = 0;
+        auto& meta = r.route_candidate_metadata;
+        meta.route_id = "SIL-TEST";
+        meta.route_version = meta.generator_id = meta.generator_version = "1";
+        meta.calculation_input_version = "input";
+        meta.constraints = {30,120,30,true};
+        assert(configureMavic3ePreview(r));
+        auto preview = Mt01MappingPipeline::calculate(r);
+        assert(preview.simulation_preview_available);
+        assert(!preview.flight_release_eligible && !preview.route_candidate_available);
+        assert(!preview.segment_dynamics_validated);
+        r.flight_safety_envelope.maximum_speed_mps = 4;
+        assert(!Mt01MappingPipeline::calculate(r).simulation_preview_available);
+        c.configuration_version = "wrong";
+        assert(!configureMavic3ePreview(r));
+        assert(!Mt01MappingPipeline::calculate(r).simulation_preview_available);
+        c.configuration_version = "MAVIC-3E-WIDE-REFERENCE-001";
+        r.mission.lifecycle.execution_mode = MissionExecutionMode::Physical;
+        assert(!configureMavic3ePreview(r));
+        assert(!Mt01MappingPipeline::calculate(r).coverage_candidate_available);
+    }
     const auto request = makeRequest();
 
     // NOTAM snapshot is now a mandatory input to MT-01 geometry generation.

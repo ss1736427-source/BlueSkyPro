@@ -862,6 +862,12 @@ Item {
     property string terrainProfileVerticalDatum: ""
     property string terrainProfileSourceLabel: ""
 
+    property var simulationPreview: null
+    onSimulationPreviewChanged: Qt.callLater(function() {
+        root.syncFromCanonicalRoute()
+        root.requestVisualTerrainProfile()
+    })
+
     function requestVisualTerrainProfile() {
         if (!root.terrainDataService || !root.routeController
                 || typeof root.routeController.routeSnapshot !== "function") {
@@ -870,7 +876,7 @@ Item {
             root.visualTerrainProfileStatus = "SERVICE_OR_ROUTE_UNAVAILABLE"
             return
         }
-        var snapshot = root.routeController.routeSnapshot()
+        var snapshot = root.simulationPreview || root.routeController.routeSnapshot()
         if (!snapshot || !snapshot.routeId || !snapshot.routeVersion
                 || !Array.isArray(snapshot.waypoints) || snapshot.waypoints.length < 2
                 || String(snapshot.missionId || "") !== String(root.missionId)) {
@@ -915,8 +921,8 @@ Item {
                     || String(routeId) !== root.visualTerrainProfileRouteId
                     || String(routeVersion) !== root.visualTerrainProfileRouteVersion)
                 return
-            var current = root.routeController && root.routeController.routeSnapshot
-                    ? root.routeController.routeSnapshot() : null
+            var current = root.simulationPreview || (root.routeController && root.routeController.routeSnapshot
+                    ? root.routeController.routeSnapshot() : null)
             if (!current || String(current.routeId) !== String(routeId)
                     || String(current.routeVersion) !== String(routeVersion)
                     || String(current.calculationInputVersion || "") !== String(calculationInputVersion || ""))
@@ -962,8 +968,8 @@ Item {
         target: root.routeController
         enabled: target !== null
         function onRouteChanged() {
-            var current = root.routeController && root.routeController.routeSnapshot
-                    ? root.routeController.routeSnapshot() : null
+            var current = root.simulationPreview || (root.routeController && root.routeController.routeSnapshot
+                    ? root.routeController.routeSnapshot() : null)
             var sameRevision = current
                     && String(current.routeId || "") === root.visualTerrainProfileRouteId
                     && String(current.routeVersion || "") === root.visualTerrainProfileRouteVersion
@@ -1353,13 +1359,13 @@ Item {
     // are forwarded to RouteController; this ListModel is never authoritative.
     function syncFromCanonicalRoute() {
         routeModel.clear()
-        if (!root.hasCanonicalRoute) {
+        if (!root.hasCanonicalRoute && !root.simulationPreview) {
             root.mandatoryPoints = []
             root.tableRows = []
             profileCanvas.requestPaint()
             return
         }
-        var points = root.routeController.waypoints
+        var points = root.simulationPreview ? root.simulationPreview.waypoints : root.routeController.waypoints
         for (var i = 0; i < points.length; ++i) {
             var p = points[i]
             var pointType = i === 0 ? "Старт" : (i === points.length - 1 ? "Финиш" : "Участок")
@@ -1465,7 +1471,7 @@ Item {
                 font.pixelSize: 12
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
-                text: "ПРОФИЛЬ НЕ РАССЧИТАН · ОЖИДАЕТСЯ КАНОНИЧЕСКИЙ МАРШРУТ"
+                text: root.simulationPreview ? "V-FLT · ПРЕДПРОСМОТР · ЗАПАС НАД РЕЛЬЕФОМ НЕ ПРОВЕРЕН" : "ПРОФИЛЬ НЕ РАССЧИТАН · ОЖИДАЕТСЯ КАНОНИЧЕСКИЙ МАРШРУТ"
             }
 
             Rectangle {

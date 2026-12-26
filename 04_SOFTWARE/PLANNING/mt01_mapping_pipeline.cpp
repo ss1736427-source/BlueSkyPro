@@ -15,13 +15,63 @@ void addFinding(Mt01MappingPipelineResult& result, const std::string& finding)
     result.findings.push_back(finding);
 }
 
+bool isMavicPreview(const Mission& m)
+{
+    if (m.lifecycle.execution_mode != MissionExecutionMode::Virtual ||
+        m.vehicle_assignments.size() != 1 || m.equipment_assignments.size() != 1)
+        return false;
+    const auto& v = m.vehicle_assignments.front();
+    const auto& c = m.equipment_assignments.front();
+    return v.vehicle_id == "SIL-MAVIC-3E" && v.configuration_id == "MAVIC-3E-STANDARD"
+        && v.configuration_type == "STANDARD" && v.validation_state == "REFERENCE_ONLY"
+        && v.configuration_version == "MAVIC-3E-STANDARD-REFERENCE-001"
+        && v.approval_state == "PENDING" && c.vehicle_id == v.vehicle_id
+        && c.equipment_class == "CAMERA" && c.equipment_id == "DJI-MAVIC-3E-WIDE"
+        && c.equipment_profile_id == "DJI-MAVIC-3E-WIDE-PROFILE"
+        && c.configuration_version == "MAVIC-3E-WIDE-REFERENCE-001"
+        && c.compatibility_state == "COMPATIBLE" && c.verification_state == "NOT_VERIFIED";
+}
+
 } // namespace
+
+bool configureMavic3ePreview(Mt01MappingRequest& r)
+{
+    if (!isMavicPreview(r.mission) || r.camera.intrinsic_calibration_verified
+        || r.camera.camera_configuration_id != "DJI-MAVIC-3E-WIDE"
+        || r.camera.image_width_px != 5280 || r.camera.image_height_px != 3956)
+        return false;
+    const auto& v = r.mission.vehicle_assignments.front();
+    auto& motion = r.vehicle_motion_model;
+    auto& safety = r.flight_safety_envelope;
+    motion = {};
+    safety = {};
+    motion.model_id = safety.vehicle_model_id = v.vehicle_id;
+    motion.configuration_id = safety.configuration_id = v.configuration_id;
+    motion.model_version = safety.model_version = "MAVIC-3E-STANDARD-PASSPORT-002-SIL-1";
+    motion.source_reference = safety.source_reference =
+        "https://enterprise.dji.com/mavic-3-enterprise/specs | Normal max 15 m/s; "
+        "SIL assumptions: path minimum 1 m/s, lateral acceleration 2 m/s^2";
+    motion.motion_class = safety.motion_class = MotionClass::Multirotor;
+    motion.speed_reference = safety.speed_reference = "AIR_RELATIVE";
+    motion.evidence = MotionEvidence::DerivedScenario;
+    safety.evidence = FlightSafetyEvidence::DerivedScenario;
+    motion.reference_speed_mps = r.cruise_speed_mps;
+    safety.minimum_speed_basis = "SIL_PATH_ASSUMPTION";
+    safety.minimum_speed_mps = motion.minimum_speed_mps = 1.0;
+    safety.maximum_speed_mps = motion.maximum_speed_mps = 15.0;
+    safety.maximum_lateral_acceleration_mps2 = motion.lateral_acceleration_mps2 = 2.0;
+    return true;
+}
 
 Mt01MappingPipelineResult Mt01MappingPipeline::calculate(
     const Mt01MappingRequest& request)
 {
     Mt01MappingPipelineResult result;
     const auto& mission = request.mission;
+    const bool preview = isMavicPreview(mission)
+        && request.vehicle_motion_model.evidence == MotionEvidence::DerivedScenario
+        && request.flight_safety_envelope.evidence == FlightSafetyEvidence::DerivedScenario
+        && !request.camera.intrinsic_calibration_verified;
 
     if (mission.mission_mode != "AUTO" && mission.mission_mode != "MANUAL")
         addFinding(result, "MISSION_MODE_INVALID");
@@ -51,11 +101,11 @@ Mt01MappingPipelineResult Mt01MappingPipeline::calculate(
             && vehicle.configuration_type != "DERIVED") {
             addFinding(result, "VEHICLE_CONFIGURATION_TYPE_INVALID");
         }
-        if (vehicle.validation_state != "VALIDATED"
+        if (!preview && vehicle.validation_state != "VALIDATED"
             && vehicle.validation_state != "APPROVED") {
             addFinding(result, "VEHICLE_CONFIGURATION_NOT_VALIDATED");
         }
-        if (vehicle.configuration_type == "STANDARD"
+        if (!preview && vehicle.configuration_type == "STANDARD"
             && vehicle.approval_state != "APPROVED") {
             addFinding(result, "STANDARD_CONFIGURATION_NOT_APPROVED");
         }
@@ -91,7 +141,7 @@ Mt01MappingPipelineResult Mt01MappingPipeline::calculate(
         }
         if (camera->compatibility_state != "COMPATIBLE")
             addFinding(result, "CAMERA_COMPATIBILITY_NOT_CONFIRMED");
-        if (camera->verification_state != "VERIFIED")
+        if (!preview && camera->verification_state != "VERIFIED")
             addFinding(result, "CAMERA_EQUIPMENT_NOT_VERIFIED");
     }
 
@@ -237,7 +287,7 @@ Mt01MappingPipelineResult Mt01MappingPipeline::calculate(
         2.0,
         connectorSpeedMps,
         connectorMinimumSpeedMps,
-        coverageMinimumSpeedMps);
+        coverageMinimumSpeedMps, preview);
     result.kinematic_geometry_available = result.kinematic_geometry.feasible;
     for (const auto& diagnostic : result.kinematic_geometry.diagnostics)
         addFinding(result, diagnostic);
@@ -307,7 +357,34 @@ Mt01MappingPipelineResult Mt01MappingPipeline::calculate(
                 mission.identity.mission_version,
                 routeMetadata,
                 speedProfile);
-            result.route_candidate_available = result.route_candidate.available;
+            result.route_candidate_available = !preview && result.route_candidate.available;
+            if (preview) {
+                // Keep advisory geometry separate from canonical route admission.
+                const auto& legs = result.kinematic_geometry.segments;
+                const auto& env = request.flight_safety_envelope;
+                result.simulation_preview_available = result.route_candidate.available
+                    && env.vehicle_model_id == assignedVehicle.vehicle_id
+                    && env.configuration_id == assignedVehicle.configuration_id
+                    && env.model_version == request.vehicle_motion_model.model_version
+                    && env.motion_class == MotionClass::Multirotor
+                    && env.speed_reference == "AIR_RELATIVE" && !legs.empty()
+                    && std::all_of(legs.begin(), legs.end(), [&](const auto& s) {
+                        return s.nominal_speed_mps >= 1 && s.nominal_speed_mps <= 15
+                            && env.minimum_speed_mps && env.maximum_speed_mps
+                            && s.nominal_speed_mps >= *env.minimum_speed_mps
+                            && s.nominal_speed_mps <= *env.maximum_speed_mps
+                            && env.maximum_lateral_acceleration_mps2
+                            && std::abs(s.lateral_acceleration_mps2) <= 2.0 + 1e-6
+                            && std::abs(s.lateral_acceleration_mps2)
+                                <= *env.maximum_lateral_acceleration_mps2 + 1e-6;
+                    });
+                result.route_candidate.available = false;
+                for (const auto& d : result.route_candidate.diagnostics) addFinding(result, d);
+                addFinding(result, result.simulation_preview_available
+                    ? "MT01_SIMULATION_ONLY: DEM clearance, wind, energy and release remain unverified."
+                    : "MT01_SIMULATION_GEOMETRY_OR_LIMITS_REJECTED");
+                return result;
+            }
             for (const auto& diagnostic : result.route_candidate.diagnostics)
                 addFinding(result, diagnostic);
             if (!result.route_candidate_available) {

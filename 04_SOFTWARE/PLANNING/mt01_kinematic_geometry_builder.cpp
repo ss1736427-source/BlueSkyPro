@@ -51,7 +51,8 @@ Mt01KinematicGeometryResult Mt01KinematicGeometryBuilder::build(
     double maximumSampleSpacingM,
     double connectorSpeedMps,
     double connectorMinimumSpeedMps,
-    double coverageMinimumSpeedMps)
+    double coverageMinimumSpeedMps,
+    bool scenarioPreview)
 {
     Mt01KinematicGeometryResult result;
     result.vehicle_model_id = vehicle.model_id;
@@ -109,7 +110,9 @@ Mt01KinematicGeometryResult Mt01KinematicGeometryBuilder::build(
     VehicleMotionModel connectorVehicle = vehicle;
     connectorVehicle.reference_speed_mps = connectorSpeedMps;
     const auto radius = VehicleMotionModelEvaluator::estimateTurnRadius(connectorVehicle);
-    if (!radius.valid || !radius.may_satisfy_motion_hard_gate) {
+    const bool advisory = scenarioPreview && vehicle.motion_class == MotionClass::Multirotor
+        && vehicle.evidence == MotionEvidence::DerivedScenario;
+    if (!radius.valid || (!radius.may_satisfy_motion_hard_gate && !advisory)) {
         return fail("MT01_TURN_RADIUS_NOT_VALIDATED: " + radius.diagnostic);
     }
     result.minimum_turn_radius_m = radius.air_relative_radius_m;
@@ -315,6 +318,10 @@ Mt01KinematicGeometryResult Mt01KinematicGeometryBuilder::build(
     }
 
     result.feasible = true;
+    if (advisory) {
+        result.diagnostics.push_back("MT01_SIL_PREVIEW_ONLY: assumed turn dynamics, no validated motion or flight release.");
+        return result;
+    }
     result.diagnostics.push_back(
         vehicle.motion_class == MotionClass::FixedWing
             ? "MT01_KINEMATIC_AIR_RELATIVE_CANDIDATE: fixed-wing bounded-curvature connectors were built from validated TAS/bank evidence; this is not a ground-track or flight-release validation."
