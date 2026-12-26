@@ -144,9 +144,13 @@ qt_add_qml_module(appBlueSkyPRO
         qml/assets/uav_vtol.svg
 )
 
+set_source_files_properties(qml/FixedVolumes.mjs PROPERTIES QT_RESOURCE_ALIAS "FixedVolumes.mjs")
+set_source_files_properties(vendor/earcut.mjs PROPERTIES QT_RESOURCE_ALIAS "earcut.mjs")
 qt_add_resources(appBlueSkyPRO maplibre_vendor
     PREFIX "/"
     FILES
+        qml/FixedVolumes.mjs
+        vendor/earcut.mjs
         "${MAPLIBRE_JS}"
         "${MAPLIBRE_WORKER}"
         "${MAPLIBRE_CSS}"
