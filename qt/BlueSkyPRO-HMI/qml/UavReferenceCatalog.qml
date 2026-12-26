@@ -25,15 +25,15 @@ Item {
         return a.manufacturer.localeCompare(b.manufacturer) || a.model.localeCompare(b.model)
     }) : []
 
-    readonly property color bg: "#07121D"
-    readonly property color card: "#102333"
-    readonly property color line: "#233B4D"
-    readonly property color fg: "#EDF5FC"
-    readonly property color muted: "#A2B4C6"
-    readonly property color cyan: "#08B9F2"
-    readonly property color amber: "#F5C542"
+    readonly property color bg: Theme.adminBackgroundBottom
+    readonly property color card: Theme.adminCard
+    readonly property color line: Theme.adminLine
+    readonly property color fg: Theme.adminText
+    readonly property color muted: Theme.adminMuted
+    readonly property color cyan: Theme.adminAccent
+    readonly property color amber: Theme.adminAmber
 
-    Rectangle { anchors.fill: parent; color: root.bg }
+    Rectangle { anchors.fill: parent; color: "transparent" }
     Column {
         anchors.fill: parent
         anchors.margins: 12
@@ -44,14 +44,14 @@ Item {
             spacing: 12
             Column {
                 width: parent.width - statusBadge.width - 12
-                Text { width: parent.width; height: 30; text: "Справочник БПЛА"; color: root.fg; font.pixelSize: 19; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
+                Text { font.family: "Roboto"; width: parent.width; height: 30; text: "Справочник БПЛА"; color: root.fg; font.pixelSize: 19; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
 
             }
             Rectangle {
                 id: statusBadge
                 width: 142; height: 30; radius: 5
                 color: "#4A3B16"; border.color: "#8B7025"
-                Text { anchors.centerIn: parent; text: "Справочные данные"; color: root.amber; font.pixelSize: 10; font.bold: false }
+                Text { font.family: "Roboto"; anchors.centerIn: parent; text: "Справочные данные"; color: root.amber; font.pixelSize: 10; font.bold: false }
             }
         }
 
@@ -67,9 +67,9 @@ Item {
                     width: Math.max(0, (parent.width - (root.typeRecords.length - 1) * 6) / root.typeRecords.length)
                     clip: true
                     height: 34; radius: 4
-                    color: root.selectedTypeIndex === index ? "#07517A" : root.card
+                    color: root.selectedTypeIndex === index ? Theme.adminSelected : root.card
                     border.color: root.selectedTypeIndex === index ? root.cyan : root.line
-                    Text {
+                    Text { font.family: "Roboto";
                         anchors.centerIn: parent
                         width: parent.width - 8
                         text: ["Мультикоптер","Самолёт","VTOL","HALE","Грузовой","Drone-in-a-Box","Ретранслятор","Инспекция","Поиск и спасение","Многоцелевой"][index] || modelData.name
@@ -92,8 +92,9 @@ Item {
         id: passportDialog
         width: parent.width
         height: Math.max(0, parent.height - y)
-        radius: 6
-        color: root.bg
+        color: root.card
+        border.color: root.line
+        radius: Theme.adminRadius
         readonly property var passport: root.visibleModels.length ? UavCatalog.passportCard(root.visibleModels[Math.max(0, Math.min(root.selectedModelIndex, root.visibleModels.length - 1))].id) : null
         Settings { id: moduleSettings; category: "UavReferenceModules"; property string selections: "{}" }
         readonly property var choices: {
@@ -175,7 +176,7 @@ Item {
         }
         readonly property var activeFields: fieldsFor(currentIndex)
         readonly property int rowCount: Math.max(1, Math.ceil(activeFields.length / 2))
-        Text {
+        Text { font.family: "Roboto";
             anchors.centerIn: parent
             visible: !passportDialog.passport
             text: "Нет моделей в справочнике"
@@ -195,7 +196,7 @@ Item {
                     width: Math.floor(parent.width * 0.29)
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 5
-                    Text {
+                    Text { font.family: "Roboto";
                         width: parent.width
                         text: "Паспорт БПЛА"
                         color: root.fg; font.pixelSize: 17; font.bold: false; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 11; elide: Text.ElideRight
@@ -210,20 +211,20 @@ Item {
                     model: root.visibleModels.map(function(m) { return m.manufacturer + " " + m.model })
                     currentIndex: root.visibleModels.length ? Math.max(0, Math.min(root.selectedModelIndex, root.visibleModels.length - 1)) : -1
                     onActivated: function(index) { root.selectedModelIndex = index; passportDialog.currentIndex = 0 }
-                    contentItem: Text {
+                    contentItem: Text { font.family: "Roboto";
                         leftPadding: 10; rightPadding: 24
                         text: modelSelector.displayText
                         color: root.fg; font.pixelSize: 13
                         verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight
                     }
-                    background: Rectangle { color: root.card; radius: 4; border.color: modelSelector.activeFocus ? root.cyan : root.line }
-                    indicator: Text { x: parent.width - 20; anchors.verticalCenter: parent.verticalCenter; text: "⌄"; color: root.muted }
+                    background: Rectangle { color: Theme.adminField; radius: 5; border.color: modelSelector.activeFocus ? root.cyan : root.line }
+                    indicator: Text { font.family: "Roboto"; x: parent.width - 20; anchors.verticalCenter: parent.verticalCenter; text: "⌄"; color: root.muted }
                     delegate: ItemDelegate {
                         required property string modelData
                         required property int index
                         width: modelSelector.width
-                        contentItem: Text { text: modelData; color: root.fg; font.pixelSize: 13; elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter }
-                        background: Rectangle { color: highlighted ? "#07517A" : root.card }
+                        contentItem: Text { font.family: "Roboto"; text: modelData; color: root.fg; font.pixelSize: 13; elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter }
+                        background: Rectangle { color: highlighted ? Theme.adminSelected : Theme.adminPopup }
                         highlighted: modelSelector.highlightedIndex === index
                     }
                     popup: Popup {
@@ -232,14 +233,14 @@ Item {
                         height: Math.min(360, contentItem.implicitHeight + 2)
                         padding: 1
                         contentItem: ListView { clip: true; implicitHeight: contentHeight; model: modelSelector.delegateModel; currentIndex: modelSelector.highlightedIndex }
-                        background: Rectangle { color: root.card; border.color: root.line; radius: 4 }
+                        background: Rectangle { color: Theme.adminPopup; border.color: root.line; radius: 5 }
                     }
                 }
 
 
 
             }
-            Rectangle { width: parent.width; height: 1; color: root.line }
+            Rectangle { width: parent.width; height: 1; color: Theme.adminDivider }
             Row {
                 width: parent.width
                 height: Math.max(0, parent.height - passportHeader.height - passportInfo.height - 37)
@@ -256,30 +257,35 @@ Item {
                             width: parent.width
                             height: Math.max(0,(parent.height - 30)/6)
                             radius: 5
-                            color: passportDialog.currentIndex === index ? "#07517A" : root.card
+                            color: passportDialog.currentIndex === index ? Theme.adminSelected : root.card
                             border.color: passportDialog.currentIndex === index ? root.cyan : root.line
-                            Text { anchors.fill: parent; anchors.margins: 8; verticalAlignment: Text.AlignVCenter; wrapMode: Text.Wrap; color: root.fg; text: modelData; font.pixelSize: 13 }
+                            Text { font.family: "Roboto"; anchors.fill: parent; anchors.margins: 8; verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; color: root.fg; text: modelData; font.pixelSize: 13; fontSizeMode: Text.Fit; minimumPixelSize: 9 }
                             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: passportDialog.currentIndex = index }
                         }
                     }
                 }
                 Rectangle {
-                    color: root.card; border.color: root.line; radius: 5
+                    color: Theme.adminField; border.color: root.line; radius: Theme.adminRadius
                     width: parent.width - Math.floor(parent.width * 0.28) - 12
                     height: parent.height
                     ListView {
                         id: docList
                         visible: passportDialog.currentIndex === 5
                         anchors.fill: parent
-                        anchors.margins: 10
+                        anchors.margins: 8
+                        spacing: 5
                         clip: true
                         model: passportDialog.documents
+                        boundsBehavior: Flickable.StopAtBounds
+                        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                         delegate: Rectangle {
                             required property var modelData
-                            width: docList.width
-                            height: Math.max(34,Math.floor(docList.height / Math.max(1,docList.count)))
-                            color: docArea.containsMouse ? "#13394C" : "transparent"
-                            Text {
+                            width: Math.max(0, docList.width - 8)
+                            height: 36
+                            radius: 5
+                            color: docArea.containsMouse ? Theme.adminHover : root.card
+                            border.color: docArea.containsMouse ? root.cyan : root.line
+                            Text { font.family: "Roboto";
                                 anchors.fill: parent
                                 anchors.margins: 6
                                 text: modelData.name
@@ -290,7 +296,6 @@ Item {
                                 verticalAlignment: Text.AlignVCenter
                                 elide: Text.ElideRight
                             }
-                            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: root.line }
                             MouseArea {
                                 id: docArea
                                 anchors.fill: parent
@@ -329,8 +334,8 @@ Item {
                                 x: 1; y: 1
                                 height: 32
                                 radius: 4
-                                color: moduleRow.expanded ? "#13394C" : "transparent"
-                                Text {
+                                color: moduleRow.expanded ? Theme.adminHover : "transparent"
+                                Text { font.family: "Roboto";
                                     anchors.fill: parent
                                     anchors.leftMargin: 9
                                     anchors.rightMargin: 9
@@ -355,7 +360,7 @@ Item {
                                 Row {
                                     width: parent.width
                                     spacing: 6
-                                    Text {
+                                    Text { font.family: "Roboto";
                                         width: Math.floor(parent.width * 0.4)
                                         height: 30
                                         text: moduleRow.modelData.setting
@@ -372,11 +377,11 @@ Item {
                                         model: moduleRow.modelData.options
                                         currentIndex: Math.max(0,moduleRow.modelData.options.indexOf(moduleRow.choice))
                                         font.pixelSize: 12
-                                        palette.button: root.bg
+                                        palette.button: Theme.adminField
                                         palette.buttonText: root.fg
                                         palette.text: root.fg
-                                        palette.base: root.card
-                                        palette.highlight: "#07517A"
+                                        palette.base: Theme.adminPopup
+                                        palette.highlight: Theme.adminSelected
                                         onActivated: function(i) {
                                             var next = Object.assign({},passportDialog.choices)
                                             next[moduleRow.keyId] = moduleRow.modelData.options[i]
@@ -391,12 +396,18 @@ Item {
                                     rowSpacing: 4
                                     Repeater {
                                         model: !moduleRow.expanded ? [] : moduleRow.details ? moduleRow.modelData.facts : moduleRow.modelData.facts.slice(0,2)
-                                        delegate: Column {
+                                        delegate: Rectangle {
                                             required property var modelData
                                             width: (parent.width - (parent.columns-1)*8)/parent.columns
-                                            height: 44
-                                            Text { width: parent.width; text: modelData[0]; color: root.muted; font.pixelSize: 11; elide: Text.ElideRight }
-                                            Text { width: parent.width; height: 29; text: modelData[1]; color: root.fg; font.pixelSize: 13; fontSizeMode: Text.Fit; minimumPixelSize: 9; wrapMode: Text.Wrap; elide: Text.ElideRight }
+                                            height: 48
+                                            radius: 5
+                                            color: Theme.adminField
+                                            border.color: Theme.adminDivider
+                                            Column {
+                                                anchors.fill: parent; anchors.margins: 5; spacing: 2
+                                                Text { font.family: "Roboto"; width: parent.width; height: 14; text: modelData[0]; color: root.muted; font.pixelSize: 11; elide: Text.ElideRight }
+                                                Text { font.family: "Roboto"; width: parent.width; height: 22; text: modelData[1]; color: root.fg; font.pixelSize: 13; fontSizeMode: Text.Fit; minimumPixelSize: 9; wrapMode: Text.Wrap; elide: Text.ElideRight }
+                                            }
                                         }
                                     }
                                 }
@@ -410,8 +421,8 @@ Item {
                                             required property string modelData
                                             width: (parent.width-6)/2
                                             height: 30
-                                            color: "#07517A"; radius: 4
-                                            Text {
+                                            color: Theme.adminSelected; radius: 5; border.color: root.cyan
+                                            Text { font.family: "Roboto";
                                                 anchors.fill: parent; anchors.margins: 4
                                                 text: modelData; color: root.fg
                                                 horizontalAlignment: Text.AlignHCenter
@@ -441,35 +452,41 @@ Item {
                     rowSpacing: 6
                     Repeater {
                         model: passportDialog.activeFields
-                        delegate: Item {
+                        delegate: Rectangle {
                             required property var modelData
+                            color: root.card
+                            radius: 5
+                            border.color: root.line
                             width: (parent.width - parent.columnSpacing)/2
                             height: Math.max(0,(parent.height - (passportDialog.rowCount-1)*parent.rowSpacing)/passportDialog.rowCount)
-                            Text {
+                            Text { font.family: "Roboto";
                                 id: fieldLabel
-                                width: parent.width
-                                height: parent.height * 0.43
+                                x: 8; y: 3
+                                width: Math.max(0, parent.width - 16)
+                                height: Math.max(0, parent.height * 0.43 - 3)
                                 text: passportDialog.labels[modelData.key] || modelData.key
                                 color: root.muted; font.pixelSize: 12; wrapMode: Text.Wrap
                                 fontSizeMode: Text.Fit; minimumPixelSize: 9
                             }
-                            Text {
-                                anchors.top: fieldLabel.bottom
-                                anchors.bottom: fieldLine.top
-                                width: parent.width
+                            Text { font.family: "Roboto";
+                                anchors.top: fieldLine.bottom
+                                anchors.bottom: parent.bottom
+                                anchors.bottomMargin: 3
+                                x: 8
+                                width: Math.max(0, parent.width - 16)
                                 text: passportDialog.displayValue(modelData.key,modelData.field)
                                 color: text === "Не определено" ? root.amber : root.fg
-                                font.pixelSize: 16; font.bold: true; wrapMode: Text.Wrap
+                                font.pixelSize: 16; font.bold: false; wrapMode: Text.Wrap
                                 fontSizeMode: Text.Fit; minimumPixelSize: 9
                                 verticalAlignment: Text.AlignVCenter
                             }
-                            Rectangle { id: fieldLine; anchors.bottom: parent.bottom; width: parent.width; height: 1; color: root.line }
+                            Rectangle { id: fieldLine; anchors.top: fieldLabel.bottom; x: 8; width: Math.max(0, parent.width - 16); height: 1; color: Theme.adminDivider }
                         }
                     }
                     }
                 }
             }
-            Text {
+            Text { font.family: "Roboto";
                 id: passportInfo
                 width: parent.width
                 text: passportDialog.currentIndex === 4 ? "Настройки справочника · без передачи на борт"
@@ -533,7 +550,7 @@ Item {
                         sourceDialog.requestSearch()
                     }
                 }
-                Text {
+                Text { font.family: "Roboto";
                     width: parent.width - 200
                     color: root.fg
                     wrapMode: Text.Wrap
@@ -593,7 +610,7 @@ Item {
                 id: sourceLoader
             }
         }
-        background: Rectangle { color: root.card; radius: 7; border.color: root.line }
+        background: Rectangle { color: Theme.adminPopup; radius: Theme.adminRadius; border.color: root.line }
     }
 
 }

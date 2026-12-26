@@ -4,6 +4,7 @@ import QtQuick.Controls.Basic
 Column {
     id: card
     spacing: 8
+    property bool administratorStyle: false
     property var service: null
     property bool mapModeAvailable: false
     property bool manualMode: false
@@ -22,9 +23,9 @@ Column {
     readonly property var dataPoint: service ? service.result : ({})
     readonly property bool ready: status === "READY" && (!automatic || matchesCenter(centerKey))
     readonly property bool busy: status === "LOADING"
-    readonly property color accent: "#4DD8FF"
-    readonly property color muted: "#A5B9CB"
-    readonly property color ink: "#EDF6FF"
+    readonly property color accent: card.administratorStyle ? Theme.adminAccent : "#4DD8FF"
+    readonly property color muted: card.administratorStyle ? Theme.adminMuted : "#A5B9CB"
+    readonly property color ink: card.administratorStyle ? Theme.adminText : "#EDF6FF"
     readonly property string summary: ready ? metric("temperatureC", " °C") + "  ·  "
                                               + metric("windSpeedMps", " м/с")
         : busy ? "Загрузка…" : status === "STALE" ? "Устарело"
@@ -124,8 +125,8 @@ Column {
         selectByMouse: true
         maximumLength: 16
         background: Rectangle {
-            radius: 4; color: "#06111D"
-            border.color: parent.activeFocus ? card.accent : "#35536A"
+            radius: 4; color: card.administratorStyle ? Theme.adminField : "#06111D"
+            border.color: parent.activeFocus ? card.accent : card.administratorStyle ? Theme.adminLine : "#35536A"
         }
         onTextEdited: card.resetPoint()
         onAccepted: card.fetchPoint()
@@ -163,7 +164,7 @@ Column {
     Rectangle {
         visible: !card.automatic
         width: parent.width; height: 32; radius: 4
-        color: fetchArea.containsMouse ? "#21475B" : "#113449"
+        color: card.administratorStyle ? (fetchArea.containsMouse ? Theme.adminHover : Theme.adminSelected) : (fetchArea.containsMouse ? "#21475B" : "#113449")
         border.color: card.accent
         opacity: card.service ? 1 : 0.5
         Text {

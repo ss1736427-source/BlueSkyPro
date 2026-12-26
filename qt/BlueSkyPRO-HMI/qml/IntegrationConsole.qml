@@ -3,6 +3,7 @@ import QtQuick.Controls
 
 Item {
     id: root
+    property bool administratorStyle: false
     property int selectedIntegration: 0
     property string latitudeText: ""
     property string longitudeText: ""
@@ -37,13 +38,13 @@ Item {
     property real faaNotamRadiusNm: 25
     property var demResult: null
     property string demError: ""
-    readonly property color panel: "#0B1724"
-    readonly property color line: "#26394B"
-    readonly property color text: "#E8EEF5"
-    readonly property color muted: "#8EA2B8"
-    readonly property color cyan: "#00B9F0"
-    readonly property color amber: "#FFD166"
-    readonly property color green: "#38C172"
+    readonly property color panel: root.administratorStyle ? Theme.adminCard : "#0B1724"
+    readonly property color line: root.administratorStyle ? Theme.adminLine : "#26394B"
+    readonly property color text: root.administratorStyle ? Theme.adminText : "#E8EEF5"
+    readonly property color muted: root.administratorStyle ? Theme.adminMuted : "#8EA2B8"
+    readonly property color cyan: root.administratorStyle ? Theme.adminAccent : "#00B9F0"
+    readonly property color amber: root.administratorStyle ? Theme.adminAmber : "#FFD166"
+    readonly property color green: root.administratorStyle ? Theme.adminGreen : "#38C172"
     readonly property color red: "#E74C3C"
 
 
@@ -325,7 +326,7 @@ Item {
             Rectangle {
                 width: parent.width
                 height: 112
-                radius: 4
+                radius: root.administratorStyle ? Theme.adminRadius : 4
                 color: root.panel
                 border.color: root.line
                 Column {
@@ -347,7 +348,7 @@ Item {
                                 placeholderText: "e.g. 55.7558"
                                 color: root.text
                                 onTextChanged: root.latitudeText = text
-                                background: Rectangle { color: "#07111B"; border.color: root.line; radius: 3 }
+                                background: Rectangle { color: root.administratorStyle ? Theme.adminField : "#07111B"; border.color: parent.activeFocus ? root.cyan : root.line; radius: 4 }
                             }
                         }
                         Column {
@@ -361,7 +362,7 @@ Item {
                                 placeholderText: "e.g. 37.6173"
                                 color: root.text
                                 onTextChanged: root.longitudeText = text
-                                background: Rectangle { color: "#07111B"; border.color: root.line; radius: 3 }
+                                background: Rectangle { color: root.administratorStyle ? Theme.adminField : "#07111B"; border.color: parent.activeFocus ? root.cyan : root.line; radius: 4 }
                             }
                         }
                     }
@@ -377,11 +378,12 @@ Item {
                 Rectangle {
                     width: (column.width - 12) / 2
                     height: wxCard.implicitHeight + 24
-                    radius: 4
+                    radius: root.administratorStyle ? Theme.adminRadius : 4
                     color: root.panel
                     border.color: root.line
                     PointWeatherCard {
                         id: wxCard
+                        administratorStyle: root.administratorStyle
                         x: 12; y: 12
                         width: parent.width - 24
                         service: typeof adminPointWeather !== "undefined" ? adminPointWeather : null
@@ -396,7 +398,7 @@ Item {
                 Rectangle {
                     width: (column.width - 12) / 2
                     height: demCard.implicitHeight + 24
-                    radius: 4
+                    radius: root.administratorStyle ? Theme.adminRadius : 4
                     color: root.panel
                     border.color: root.line
                     Column {
@@ -416,7 +418,7 @@ Item {
                         }
                         Text { visible: root.demError !== ""; width: parent.width; text: root.demError; color: root.red; font.family: "Roboto"; font.pixelSize: 9; wrapMode: Text.Wrap }
                         Rectangle {
-                            width: parent.width; height: 34; radius: 3; color: "#10283A"; border.color: root.cyan
+                            width: parent.width; height: 34; radius: 3; color: root.administratorStyle ? Theme.adminSelected : "#10283A"; border.color: root.cyan
                             Text { anchors.centerIn: parent; text: "FETCH POINT ELEVATION"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 9; font.bold: false }
                             MouseArea { anchors.fill: parent; onClicked: root.requestElevation() }
                         }
@@ -428,7 +430,7 @@ Item {
             Rectangle {
                 width: parent.width
                 height: notamColumn.implicitHeight + 24
-                radius: 4
+                radius: root.administratorStyle ? Theme.adminRadius : 4
                 color: root.panel
                 border.color: root.line
                 Column {
@@ -444,7 +446,7 @@ Item {
                         color: root.text; font.family: "Roboto"; font.pixelSize: 10; wrapMode: Text.Wrap
                     }
                     Rectangle {
-                        width: 240; height: 34; radius: 3; color: "#10283A"; border.color: root.cyan
+                        width: 240; height: 34; radius: 3; color: root.administratorStyle ? Theme.adminSelected : "#10283A"; border.color: root.cyan
                         Text { anchors.centerIn: parent; text: "OPEN OFFICIAL NOTAM PORTAL"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 9; font.bold: false }
                         MouseArea { anchors.fill: parent; onClicked: Qt.openUrlExternally("https://aip.caica.ru/notam/") }
                     }
@@ -455,7 +457,7 @@ Item {
             Rectangle {
                 width: parent.width
                 height: providerNodes.implicitHeight + 28
-                radius: 4
+                radius: root.administratorStyle ? Theme.adminRadius : 4
                 color: root.panel
                 border.color: root.line
                 Column {
@@ -473,7 +475,7 @@ Item {
                     Rectangle {
                         width: parent.width
                         height: faaNmsNode.implicitHeight + 24
-                        color: "#101F2D"; border.color: root.line; radius: 4
+                        color: root.administratorStyle ? Theme.adminField : "#101F2D"; border.color: root.line; radius: root.administratorStyle ? Theme.adminRadius : 4
                         Column {
                             id: faaNmsNode
                             x: 12; y: 12; width: parent.width - 24; spacing: 7
@@ -484,20 +486,20 @@ Item {
                                 width: parent.width; height: 32; text: root.faaClientIdInput
                                 onTextChanged: root.faaClientIdInput = text
                                 placeholderText: "FAA NMS Client ID"; color: root.text
-                                background: Rectangle { color: "#07111B"; border.color: root.line; radius: 3 }
+                                background: Rectangle { color: root.administratorStyle ? Theme.adminField : "#07111B"; border.color: parent.activeFocus ? root.cyan : root.line; radius: 4 }
                             }
                             TextField {
                                 width: parent.width; height: 32; text: root.faaClientSecretInput
                                 onTextChanged: root.faaClientSecretInput = text
                                 echoMode: TextInput.Password; passwordCharacter: "•"
                                 placeholderText: "FAA NMS Client Secret"; color: root.text
-                                background: Rectangle { color: "#07111B"; border.color: root.line; radius: 3 }
+                                background: Rectangle { color: root.administratorStyle ? Theme.adminField : "#07111B"; border.color: parent.activeFocus ? root.cyan : root.line; radius: 4 }
                             }
                             Row { width: parent.width; spacing: 8
-                                Rectangle { width: (parent.width - 16) / 3; height: 32; radius: 3; color: "#10283A"; border.color: root.cyan
+                                Rectangle { width: (parent.width - 16) / 3; height: 32; radius: 3; color: root.administratorStyle ? Theme.adminSelected : "#10283A"; border.color: root.cyan
                                     Text { anchors.centerIn: parent; text: "SAVE"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 9; font.bold: false }
                                     MouseArea { anchors.fill: parent; onClicked: root.saveFaaNmsCredentials() } }
-                                Rectangle { width: (parent.width - 16) / 3; height: 32; radius: 3; color: "#10283A"; border.color: root.cyan
+                                Rectangle { width: (parent.width - 16) / 3; height: 32; radius: 3; color: root.administratorStyle ? Theme.adminSelected : "#10283A"; border.color: root.cyan
                                     Text { anchors.centerIn: parent; text: "TEST CONNECTION"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 8; font.bold: false }
                                     MouseArea { anchors.fill: parent; onClicked: if (typeof faaNmsClient !== "undefined") faaNmsClient.testConnection() } }
                                 Rectangle { width: (parent.width - 16) / 3; height: 32; radius: 3; color: "#241D20"; border.color: root.red
@@ -509,9 +511,9 @@ Item {
                                 Text { text: "SEARCH RADIUS (NM)"; color: root.muted; font.family: "Roboto"; font.pixelSize: 9; anchors.verticalCenter: parent.verticalCenter }
                                 TextField { width: 90; height: 30; text: String(root.faaNotamRadiusNm); validator: DoubleValidator { bottom: 0.1; top: 100; decimals: 1 }
                                     onEditingFinished: { var n = Number(text); if (isFinite(n) && n > 0 && n <= 100) root.faaNotamRadiusNm = n; else text = String(root.faaNotamRadiusNm) }
-                                    color: root.text; background: Rectangle { color: "#07111B"; border.color: root.line; radius: 3 }
+                                    color: root.text; background: Rectangle { color: root.administratorStyle ? Theme.adminField : "#07111B"; border.color: parent.activeFocus ? root.cyan : root.line; radius: 4 }
                                 }
-                                Rectangle { width: 180; height: 32; radius: 3; color: "#10283A"; border.color: root.cyan
+                                Rectangle { width: 180; height: 32; radius: 3; color: root.administratorStyle ? Theme.adminSelected : "#10283A"; border.color: root.cyan
                                     Text { anchors.centerIn: parent; text: "QUERY NOTAM RECORDS"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 9; font.bold: false }
                                     MouseArea { anchors.fill: parent; onClicked: {
                                         if (typeof faaNmsClient === "undefined") { root.faaNotamQueryMessage = "FAA NMS client unavailable."; return }
@@ -530,7 +532,7 @@ Item {
                     Rectangle {
                         width: parent.width
                         height: notacNode.implicitHeight + 24
-                        color: "#101F2D"; border.color: root.line; radius: 4
+                        color: root.administratorStyle ? Theme.adminField : "#101F2D"; border.color: root.line; radius: root.administratorStyle ? Theme.adminRadius : 4
                         Column {
                             id: notacNode
                             x: 12; y: 12; width: parent.width - 24; spacing: 7
@@ -542,7 +544,7 @@ Item {
                                 text: root.notamBaseUrl
                                 onTextChanged: root.notamBaseUrl = text
                                 color: root.text; selectByMouse: true
-                                background: Rectangle { color: "#07111B"; border.color: root.line; radius: 3 }
+                                background: Rectangle { color: root.administratorStyle ? Theme.adminField : "#07111B"; border.color: parent.activeFocus ? root.cyan : root.line; radius: 4 }
                             }
                             Text { text: "API TOKEN · paste the secret key here"; color: root.muted; font.family: "Roboto"; font.pixelSize: 9 }
                             TextField {
@@ -553,17 +555,17 @@ Item {
                                 passwordCharacter: "•"
                                 placeholderText: "NOTAC token; save before restart"
                                 color: root.text; selectByMouse: true
-                                background: Rectangle { color: "#07111B"; border.color: root.line; radius: 3 }
+                                background: Rectangle { color: root.administratorStyle ? Theme.adminField : "#07111B"; border.color: parent.activeFocus ? root.cyan : root.line; radius: 4 }
                             }
                             Text { text: root.notamSecretSaved ? "KEY SAVED IN SYSTEM VAULT" : "NO SAVED KEY"; color: root.notamSecretSaved ? root.green : root.muted; font.family: "Roboto"; font.pixelSize: 9 }
                             Row { width: parent.width; spacing: 6
-                                Rectangle { width: (parent.width - 12) / 3; height: 32; radius: 3; color: "#10283A"; border.color: root.cyan
+                                Rectangle { width: (parent.width - 12) / 3; height: 32; radius: 3; color: root.administratorStyle ? Theme.adminSelected : "#10283A"; border.color: root.cyan
                                     Text { anchors.centerIn: parent; text: "SAVE KEY"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 9; font.bold: false }
                                     MouseArea { anchors.fill: parent; onClicked: root.saveProviderSecret("notam") } }
                                 Rectangle { width: (parent.width - 12) / 3; height: 32; radius: 3; color: "#241D20"; border.color: root.red
                                     Text { anchors.centerIn: parent; text: "DELETE KEY"; color: root.red; font.family: "Roboto"; font.pixelSize: 9; font.bold: false }
                                     MouseArea { anchors.fill: parent; onClicked: root.deleteProviderSecret("notam") } }
-                                Rectangle { width: (parent.width - 12) / 3; height: 32; radius: 3; color: "#10283A"; border.color: root.cyan
+                                Rectangle { width: (parent.width - 12) / 3; height: 32; radius: 3; color: root.administratorStyle ? Theme.adminSelected : "#10283A"; border.color: root.cyan
                                     Text { anchors.centerIn: parent; text: "TEST API"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 9; font.bold: false }
                                     MouseArea { anchors.fill: parent; onClicked: root.requestNotamApiTest() } }
                             }
@@ -577,7 +579,7 @@ Item {
                     Rectangle {
                         width: parent.width
                         height: natsNode.implicitHeight + 24
-                        color: "#101F2D"; border.color: root.line; radius: 4
+                        color: root.administratorStyle ? Theme.adminField : "#101F2D"; border.color: root.line; radius: root.administratorStyle ? Theme.adminRadius : 4
                         Column {
                             id: natsNode
                             x: 12; y: 12; width: parent.width - 24; spacing: 7
@@ -586,7 +588,7 @@ Item {
                             Text { text: root.natsXmlStatus; width: parent.width; color: root.statusColor(root.natsXmlStatus); font.family: "Roboto"; font.pixelSize: 9; wrapMode: Text.Wrap }
                             Text { visible: root.natsXmlError !== ""; text: root.natsXmlError; width: parent.width; color: root.red; font.family: "Roboto"; font.pixelSize: 9; wrapMode: Text.Wrap }
                             Text { visible: root.natsXmlNotamCount >= 0; text: "HEURISTIC <NOTAM> TAG COUNT: " + root.natsXmlNotamCount + "\\nXML PREVIEW: " + root.natsXmlSample; width: parent.width; color: root.text; font.family: "Roboto"; font.pixelSize: 9; wrapMode: Text.Wrap }
-                            Rectangle { width: parent.width; height: 34; radius: 3; color: "#10283A"; border.color: root.cyan
+                            Rectangle { width: parent.width; height: 34; radius: 3; color: root.administratorStyle ? Theme.adminSelected : "#10283A"; border.color: root.cyan
                                 Text { anchors.centerIn: parent; text: "FETCH PUBLIC UK NOTAM XML"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 9; font.bold: false }
                                 MouseArea { anchors.fill: parent; onClicked: root.requestNatsPibTest() }
                             }
@@ -597,7 +599,7 @@ Item {
                     Rectangle {
                         width: parent.width
                         height: icaoNode.implicitHeight + 24
-                        color: "#101F2D"; border.color: root.line; radius: 4
+                        color: root.administratorStyle ? Theme.adminField : "#101F2D"; border.color: root.line; radius: root.administratorStyle ? Theme.adminRadius : 4
                         Column {
                             id: icaoNode
                             x: 12; y: 12; width: parent.width - 24; spacing: 6
@@ -611,11 +613,11 @@ Item {
                                 passwordCharacter: "•"
                                 placeholderText: "ICAO API key"
                                 color: root.text
-                                background: Rectangle { color: "#07111B"; border.color: root.line; radius: 3 }
+                                background: Rectangle { color: root.administratorStyle ? Theme.adminField : "#07111B"; border.color: parent.activeFocus ? root.cyan : root.line; radius: 4 }
                             }
                             Text { text: root.icaoSecretSaved ? "KEY SAVED IN SYSTEM VAULT" : "NO SAVED KEY"; color: root.icaoSecretSaved ? root.green : root.muted; font.family: "Roboto"; font.pixelSize: 9 }
                             Row { width: parent.width; spacing: 8
-                                Rectangle { width: (parent.width - 8) / 2; height: 30; radius: 3; color: "#10283A"; border.color: root.cyan
+                                Rectangle { width: (parent.width - 8) / 2; height: 30; radius: 3; color: root.administratorStyle ? Theme.adminSelected : "#10283A"; border.color: root.cyan
                                     Text { anchors.centerIn: parent; text: "SAVE KEY"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 9; font.bold: false }
                                     MouseArea { anchors.fill: parent; onClicked: root.saveProviderSecret("icao") } }
                                 Rectangle { width: (parent.width - 8) / 2; height: 30; radius: 3; color: "#241D20"; border.color: root.red
@@ -628,7 +630,7 @@ Item {
                     Rectangle {
                         width: parent.width
                         height: mapNode.implicitHeight + 24
-                        color: "#101F2D"; border.color: root.line; radius: 4
+                        color: root.administratorStyle ? Theme.adminField : "#101F2D"; border.color: root.line; radius: root.administratorStyle ? Theme.adminRadius : 4
                         Column {
                             id: mapNode
                             x: 12; y: 12; width: parent.width - 24; spacing: 7
@@ -642,11 +644,11 @@ Item {
                                 passwordCharacter: "•"
                                 placeholderText: "MapTiler API key"
                                 color: root.text
-                                background: Rectangle { color: "#07111B"; border.color: root.line; radius: 3 }
+                                background: Rectangle { color: root.administratorStyle ? Theme.adminField : "#07111B"; border.color: parent.activeFocus ? root.cyan : root.line; radius: 4 }
                             }
                             Text { text: root.mapTilerSecretSaved ? "KEY SAVED IN SYSTEM VAULT" : "NO SAVED KEY"; color: root.mapTilerSecretSaved ? root.green : root.muted; font.family: "Roboto"; font.pixelSize: 9 }
                             Row { width: parent.width; spacing: 8
-                                Rectangle { width: (parent.width - 8) / 2; height: 30; radius: 3; color: "#10283A"; border.color: root.cyan
+                                Rectangle { width: (parent.width - 8) / 2; height: 30; radius: 3; color: root.administratorStyle ? Theme.adminSelected : "#10283A"; border.color: root.cyan
                                     Text { anchors.centerIn: parent; text: "SAVE KEY"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 9; font.bold: false }
                                     MouseArea { anchors.fill: parent; onClicked: root.saveProviderSecret("maptiler") } }
                                 Rectangle { width: (parent.width - 8) / 2; height: 30; radius: 3; color: "#241D20"; border.color: root.red
@@ -659,7 +661,7 @@ Item {
                     Rectangle {
                         width: parent.width
                         height: wxNode.implicitHeight + 24
-                        color: "#101F2D"; border.color: root.line; radius: 4
+                        color: root.administratorStyle ? Theme.adminField : "#101F2D"; border.color: root.line; radius: root.administratorStyle ? Theme.adminRadius : 4
                         Column {
                             id: wxNode
                             x: 12; y: 12; width: parent.width - 24; spacing: 7
@@ -673,11 +675,11 @@ Item {
                                 passwordCharacter: "•"
                                 placeholderText: "Future commercial WX key"
                                 color: root.text
-                                background: Rectangle { color: "#07111B"; border.color: root.line; radius: 3 }
+                                background: Rectangle { color: root.administratorStyle ? Theme.adminField : "#07111B"; border.color: parent.activeFocus ? root.cyan : root.line; radius: 4 }
                             }
                             Text { text: root.wxSecretSaved ? "KEY SAVED IN SYSTEM VAULT" : "NO SAVED KEY"; color: root.wxSecretSaved ? root.green : root.muted; font.family: "Roboto"; font.pixelSize: 9 }
                             Row { width: parent.width; spacing: 8
-                                Rectangle { width: (parent.width - 8) / 2; height: 30; radius: 3; color: "#10283A"; border.color: root.cyan
+                                Rectangle { width: (parent.width - 8) / 2; height: 30; radius: 3; color: root.administratorStyle ? Theme.adminSelected : "#10283A"; border.color: root.cyan
                                     Text { anchors.centerIn: parent; text: "SAVE KEY"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 9; font.bold: false }
                                     MouseArea { anchors.fill: parent; onClicked: root.saveProviderSecret("weather") } }
                                 Rectangle { width: (parent.width - 8) / 2; height: 30; radius: 3; color: "#241D20"; border.color: root.red
