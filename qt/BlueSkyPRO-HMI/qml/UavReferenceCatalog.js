@@ -39,7 +39,7 @@ var models = [
     { id:"DJI-MINI-4-PRO", manufacturer:"DJI", model:"Mini 4 Pro", typeId:"UAV-TYPE-001", category:"Компактный мультикоптер", massKg:null, maxSpeedMps:16, maxFlightTimeMin:34, maxWindMps:10.7, temperature:"−10…+40 °C", gnss:"GPS, Galileo, BeiDou", battery:"Стандартная батарея или Battery Plus — разные конфигурации", payload:"Интегрированная камера; внешняя полезная нагрузка не предполагается", source:"https://www.dji.com/mini-4-pro/specs", qualification:"OFFICIAL_SPEC", unknowns:["exactMassByBatteryConfiguration","minimumTurnRadius","sustainedLateralAcceleration","validatedMappingCameraModel","validatedEnergyModel"], note:"Стандартная масса менее 249 г; Battery Plus меняет массу и время полёта." },
     { id:"DJI-M30D", manufacturer:"DJI", model:"Matrice 3D", typeId:"UAV-TYPE-006", category:"Автоматизированная платформа DJI Dock 2", ip:"IP54", payload:"Интегрированная широкоугольная камера 4/3 CMOS 20 MP и телеобъектив; без тепловизора", source:"https://enterprise.dji.com/dock-2", qualification:"OFFICIAL_SPEC", unknowns:["mtow","maxSpeed","maxFlightTime","minimumTurnRadius","sustainedLateralAcceleration","validatedEnergyModel"], note:"Платформа связана производителем с DJI Dock 2; не считать внешние подвесы совместимыми." },
     { id:"DJI-M30TD", manufacturer:"DJI", model:"Matrice 3TD", typeId:"UAV-TYPE-006", category:"Автоматизированная платформа DJI Dock 2, тепловизионная", ip:"IP54", payload:"Интегрированные широкоугольная 1/1.32-inch 48 MP, теле- и тепловизионная камеры", source:"https://enterprise.dji.com/dock-2", qualification:"OFFICIAL_SPEC", unknowns:["mtow","maxSpeed","maxFlightTime","minimumTurnRadius","sustainedLateralAcceleration","validatedEnergyModel"], note:"Платформа связана производителем с DJI Dock 2; датчики интегрированы." },
-    { id:"DJI-MAVIC-3T", manufacturer:"DJI", model:"Mavic 3 Thermal", typeId:"UAV-TYPE-001", category:"Компактный промышленный мультикоптер, тепловизионный", massKg:0.920, maxSpeedMps:15, maxFlightTimeMin:45, maxWindMps:12, temperature:"−10…+40 °C", gnss:"GPS, Galileo, BeiDou; GLONASS с RTK-модулем", battery:"Mavic 3 Enterprise Series Battery; EU C1 конфигурации учитывать отдельно", payload:"Интегрированные широкоугольная, теле- и тепловизионная камеры; лазерный дальномер", source:"https://enterprise.dji.com/mavic-3-enterprise/specs", qualification:"OFFICIAL_SPEC", unknowns:["minimumTurnRadius","sustainedLateralAcceleration","brakingEnvelope","validatedEnergyModel"], note:"Сенсорная конфигурация фиксированная; не смешивать с Mavic 3E и Mavic 3TA." },
+    { id:"DJI-MAVIC-3T", manufacturer:"DJI", model:"Mavic 3 Thermal", typeId:"UAV-TYPE-001", category:"Компактный промышленный мультикоптер, тепловизионный", massKg:0.920, maxSpeedMps:15, maxFlightTimeMin:45, maxWindMps:12, temperature:"−10…+40 °C", gnss:"GPS, Galileo, BeiDou; GLONASS с RTK-модулем", battery:"Mavic 3 Enterprise Series Battery; EU C1 конфигурации учитывать отдельно", payload:"Интегрированные широкоугольная, теле- и тепловизионная камеры", source:"https://enterprise.dji.com/mavic-3-enterprise/specs", qualification:"OFFICIAL_SPEC", unknowns:["minimumTurnRadius","sustainedLateralAcceleration","brakingEnvelope","validatedEnergyModel"], note:"Сенсорная конфигурация фиксированная; не смешивать с Mavic 3E и Mavic 3TA." },
     { id:"AUTEL-EVO-MAX-4T", manufacturer:"Autel Robotics", model:"EVO Max 4T", typeId:"UAV-TYPE-001", category:"Промышленный мультикоптер, интегрированная сенсорная система", mtowKg:1.999, massKg:1.645, maxSpeedMps:23, maxFlightTimeMin:42, maxHoverTimeMin:38, maxWindMps:12, ip:"IP43", gnss:"GPS, GLONASS, Galileo, BeiDou", battery:"ABX40 / ABX41 — условия конфигурации и высоты различаются", payload:"Интегрированная Fusion 4T", source:"https://autelrobotics.com/productdetail/evo-max-4t.html", qualification:"OFFICIAL_SPEC", unknowns:["minimumTurnRadius","sustainedLateralAcceleration","validatedEnergyModel"], note:"Масса указана с ABX40, Fusion 4T и пропеллерами; региональные MTOW отличаются." },
     { id:"WINGTRAONE-GEN2", manufacturer:"Wingtra", model:"WingtraOne GEN II", typeId:"UAV-TYPE-003", category:"VTOL с самолётным крейсерским режимом", maxSpeedMps:16, cruiseSpeedMps:16, sustainedWindMps:12, gustWindMps:18, groundWindLimitMps:8, mtowKg:null, source:"https://wingtra.com/wingtraone-gen-ii-drone/", qualification:"OFFICIAL_SPEC", unknowns:["mtowVariantResolution","minimumTurnRadius","operationalBankLimit","transitionEnvelope","validatedEnergyModel"], note:"В документах есть расхождение MTOW 4.5/4.8 кг; не использовать до подтверждения варианта. 8 м/с — наземный лимит устойчивого ветра." },
     { id:"TRINITY-PRO", manufacturer:"Quantum-Systems", model:"Trinity Pro", typeId:"UAV-TYPE-003", category:"VTOL с самолётным крейсерским режимом", cruiseSpeedMps:17, hoverWindToleranceMps:11, cruiseWindToleranceMps:14, source:"https://quantum-systems.com/us/trinity-pro/", qualification:"OFFICIAL_SPEC", unknowns:["minimumTurnRadius","operationalBankLimit","transitionEnvelope","validatedEnergyModel"], note:"Ветер зависит от фазы; руководство может задавать более низкие ограничения, чем рекламный максимум." },
@@ -176,3 +176,130 @@ function typeForFamily(family) {
  function passportCards() {
      return models.map(function(m) { return passportCard(m.id); });
  }
+
+// Each model owns its module list. These are catalogue preferences only.
+// Entry: modules, source heading, optional source override, document indices.
+var moduleIndex = {
+    "DJI-M350-RTK": ["Zenmuse H30 / H30T|Zenmuse H20 / H20T / H20N|Zenmuse P1|Zenmuse L1 / L2|Zenmuse S1|Zenmuse V1","Supported DJI Gimbals","https://enterprise.dji.com/matrice-350-rtk/specs",3,2],
+    "DJI-M300-RTK": ["Zenmuse H20 / H20T|Zenmuse XT2 / XT S|Zenmuse Z30|Zenmuse P1|Zenmuse L1","Supported DJI Gimbals",""],
+    "DJI-M30": ["Широкоугольная камера|Зум-камера|Лазерный дальномер","Wide Camera","https://enterprise.dji.com/matrice-30/specs",4,5],
+    "DJI-M30T": ["Широкоугольная камера|Зум-камера|Тепловизор|Лазерный дальномер","Wide Camera","https://enterprise.dji.com/matrice-30/specs",4,5],
+    "DJI-M4E": ["Широкоугольная камера|Средняя телекамера|Телекамера|Лазерный дальномер|AS1|AL1","Camera","",8,7,9],
+    "DJI-M4T": ["Широкоугольная камера|Средняя телекамера|Телекамера|Тепловизор|Лазерный дальномер|AS1|AL1","Camera","",8,7,9],
+    "DJI-MAVIC-3E": ["Широкоугольная камера|Телекамера|RTK|Громкоговоритель","Wide Camera","",0,1],
+    "DJI-MAVIC-4-PRO": ["Hasselblad 100 Мп|Средняя телекамера 48 Мп|Телекамера 50 Мп","Camera",""],
+    "DJI-AIR-3S": ["Широкоугольная камера|Средняя телекамера","Camera",""],
+    "DJI-MINI-4-PRO": ["Камера","Image Sensor",""],
+    "DJI-M30D": ["Широкоугольная камера|Телекамера","Aircraft - Wide-Angle Camera","https://enterprise.dji.com/dock-2/specs",10,11],
+    "DJI-M30TD": ["Широкоугольная камера|Телекамера|Тепловизор","Aircraft - Wide-Angle Camera","https://enterprise.dji.com/dock-2/specs",10,11],
+    "DJI-MAVIC-3T": ["Широкоугольная камера|Телекамера|Тепловизор|RTK|Громкоговоритель","Wide Camera","",0,1],
+    "AUTEL-EVO-MAX-4T": ["Fusion 4T","Fusion 4T","https://shop.autelrobotics.com/pages/evo-max-4t-aircraft"],
+    "WINGTRAONE-GEN2": ["RGB|LiDAR|Мультиспектральная камера","Sensors",""],
+    "TRINITY-PRO": ["Phase One P5|Sony ILX-LR1|Qube 640|Oblique D2M","Phase One P5","https://quantum-systems.com/us/cameras-overview-trinity-pro/"],
+    "GEOSCAN-201-GEO": ["Фотограмметрическая камера 45 Мп|Geoscan Pollux","Модернизированная фотограмметрическая камера",""],
+    "GEOSCAN-401-GEO": ["Фотограмметрическая камера","Upgraded photogrammetric camera","https://www.geoscan.ru/en/products/geoscan401/geo"],
+    "GEOSCAN-701": ["Sony RX1R II|Geoscan Pollux","Geoscan Pollux",""],
+    "GEOSCAN-801": ["Камера видимого спектра|Тепловизор 640×512|Трёхосевой подвес","Камера видимого спектра",""],
+    "GEOSCAN-GEMINI": ["Фотокамера 24 Мп","Фотокамера",""],
+    "SUPERCAM-S150": ["Фотокамера 20 / 24 / 42 Мп|Видеокамера|Тепловизор","Фотокамера",""],
+    "SUPERCAM-S350": ["Фотокамера 20 / 24 / 42 / 60 Мп|Видеокамера|Тепловизор","Payload options","https://en.supercam.aero/catalog/supercam-s350"],
+    "SUPERCAM-SX350": ["Фотокамера 20 / 24 / 42 / 60 Мп|Видеокамера|Тепловизор","Payload options","https://en.supercam.aero/catalog/supercam-sx350"],
+    "ALBATROS-M5": ["Фотокамера|Видеокамера|Тепловизор","Альбатрос М5",""]
+};
+var manufacturerPdfs = [
+    "https://terra-1-g.djicdn.com/6189933d30024fc1b331bffe4fe41837/mavic-3-enterprise/UM/DJI_Mavic_3_Enterprise_Series_User_Manual_EN.pdf",
+    "https://dl.djicdn.com/downloads/DJI_Mavic_3_Enterprise/20250916/DJI_Mavic_3_Enterprise_Series_Disclaimer_%26_Safety_Guidelines.pdf",
+    "https://dl.djicdn.com/downloads/matrice_350_rtk/Matrice_350_RTK_Safety_Guidelines_Multi.pdf",
+    "https://terra-1-g.djicdn.com/6189933d30024fc1b331bffe4fe41837/matrice-350-rtk/UM/20261203/Matrice_350_RTK_User_Manual_v1.2_en.pdf",
+    "https://terra-1-g.djicdn.com/6189933d30024fc1b331bffe4fe41837/matrice-30/UM/20261203/Matrice_30_Series_User_Manual_v2.2_en.pdf",
+    "https://dl.djicdn.com/downloads/matrice-30-series/20230918/Matrice30_Series_DISCLAIMER_AND_SAFETY_GUIDELINES_v2.0.pdf",
+    "https://dl.djicdn.com/downloads/matrice-30-series/20230918/Matrice30_Series_Intelligent_Flight_Battery_Safety_Guidelines_v2.0.pdf",
+    "https://terra-1-g.djicdn.com/6189933d30024fc1b331bffe4fe41837/matrice-4-series/SG/DJI_Matrice_4_Series_Disclaimer_and_Safety_Guidelines.pdf",
+    "https://terra-1-g.djicdn.com/6189933d30024fc1b331bffe4fe41837/matrice-4-series/UM/DJI_Matrice_4_Series_User_Manual_en.pdf",
+    "https://terra-1-g.djicdn.com/6189933d30024fc1b331bffe4fe41837/matrice-4-series/UM/DJI_AS1_Speaker_and_DJI_AL1_SpotLight_User_Manual_v1.2.pdf",
+    "https://dl.djicdn.com/downloads/DJI_Dock_2/User_Manual/20260312/DJI_Dock_2_user_manual_en.pdf",
+    "https://dl.djicdn.com/downloads/DJI_Dock_2/20240326/DJI%20Dock%202_Safety_Guidelines_Multi.pdf"
+];
+
+function documentsFor(id) {
+    var m = modelById(id), row = moduleIndex[id];
+    if (!m || !row) return [];
+    var list = [{ name:id==="TRINITY-PRO" ? "Каталог оборудования" : "Характеристики модели", url:row[2] || m.source }];
+    var titles = ["Руководство по эксплуатации", "Ограничения безопасности", "Руководство AS1 и AL1"];
+    for (var i=3;i<row.length;i++) list.push({name:titles[i-3],url:manufacturerPdfs[row[i]]});
+    if (id==="TRINITY-PRO") list.push({name:"Техническая спецификация",url:"https://lp.quantum-systems.com/hubfs/Downloadables/QS_INT_Trinity_Pro_Techsheet_241015_Screen.pdf#page=2"});
+    if (id==="AUTEL-EVO-MAX-4T") list.push({name:"Руководство по эксплуатации",url:"https://www.autelrobotics.com/wp-content/uploads/2025/08/EVO-Max-Series-Multi-rotor-Drone-User-Manual_V1.3.0.pdf"});
+    if (id==="GEOSCAN-701") list.push({name:"Руководство по эксплуатации",url:"https://download.geoscan.ru/site-files/701/Geoscan_701_Manual.pdf"});
+    if (id==="DJI-M300-RTK") list.push({name:"Загрузки производителя",url:"https://enterprise.dji.com/matrice-300/downloads"});
+    if (row.length>3) list.push({name:"Обновления производителя",url:list[0].url.replace(/\/specs$/, "/downloads")});
+    return list;
+}
+
+function modulesFor(id) {
+    var m=modelById(id), row=moduleIndex[id];
+    if (!m || !row) return [];
+    var mavic=id==="DJI-MAVIC-3E" || id==="DJI-MAVIC-3T", e=id==="DJI-MAVIC-3E";
+    var result=[], names=row[0].split("|");
+    var base=row[2] || m.source;
+    function put(name, heading, facts, options, label) {
+        result.push({name:name, heading:heading, source:base, facts:facts,
+                     options:options || ["Не задано","В составе","Не используется"],
+                     setting:label || "Комплектация"});
+    }
+    names.forEach(function(name) {
+        var heading=row[1], facts=[], options, label;
+        if (mavic && name==="Широкоугольная камера") {
+            facts=[["Матрица",e?"4/3 CMOS · 20 Мп":"1/2 CMOS · 48 Мп"],["Разрешение",e?"5280 × 3956":"8000 × 6000"],
+                   ["Затвор",e?"Механич. / электронный":"Электронный"],["Интервал JPEG",e?"от 0,7 с":"от 2 с при 12 Мп"],
+                   ["Экв. фокусное","24 мм"],["Диафрагма",e?"f/2,8–11":"f/2,8"]];
+            options=e?["Не задано","JPEG","JPEG + RAW"]:["Не задано","12 Мп","48 Мп"];
+            label=e?"Формат фото":"Разрешение";
+        } else if (mavic && name==="Телекамера") {
+            heading="Tele Camera";
+            facts=[["Матрица","1/2 CMOS · 12 Мп"],["Разрешение","4000 × 3000"],["Экв. фокусное","162 мм"],["Диафрагма","f/4,4"]];
+        } else if (name==="RTK") {
+            heading="GNSS"; facts=[["Исполнение","Дополнительный модуль"],["GLONASS","При включённом RTK"]];
+        } else if (name==="Громкоговоритель") {
+            heading="Speaker"; facts=[["Исполнение","Дополнительный модуль"]];
+        } else if (name==="AL1" || name==="AS1") {
+            facts=[["Назначение",name==="AL1"?"Прожектор":"Громкоговоритель"]];
+            heading=name;
+        } else if (name==="Тепловизор" && id.indexOf("DJI-")===0) {
+            heading=id==="DJI-M30TD"?"Aircraft - Infrared Camera":id==="DJI-M4T"?"Infrared Thermal Camera":"Thermal Camera";
+            facts=[["Диапазон","Инфракрасный"],["Исполнение","Встроенный"]];
+        } else if (name==="Лазерный дальномер") {
+            heading=id.indexOf("DJI-M4")===0?"Laser Module":"Laser Rangefinder";
+            facts=[["Назначение","Измерение расстояния"]];
+        } else if (name.indexOf("Zenmuse")===0) {
+            facts=[["Крепление","Сменный подвес"]];
+            options=["Не задано"].concat(name.replace("Zenmuse ","").split(" / "));
+            label="Модификация";
+        } else if (name==="Зум-камера") heading="Zoom Camera";
+        else if (name==="Телекамера" && id.indexOf("DJI-M30")===0) heading="Aircraft - Tele Camera";
+        if (!facts.length) facts=[["Платформа",m.model],["Категория",m.category]];
+        put(name,heading,facts,options,label);
+        if (name==="AS1" || name==="AL1") result[result.length-1].source=manufacturerPdfs[9];
+    });
+    if (m.gnss || m.rtk) put("Навигация", "GNSS", [["Системы",m.gnss || "Не указаны"],["RTK",mavic?"Опция":m.rtk || "Не указано"]]);
+    if (mavic) {
+        put("Обнаружение препятствий","Sensing",[["Обзор","Всенаправленный"],["Нижний датчик","Инфракрасный"],["Измерение спереди","0,5–20 м"],["Обнаружение спереди","0,5–200 м"]]);
+        put("Управление и связь","Video Transmission",[["Передача видео","DJI O3 Enterprise"]]);
+        put("Стабилизация","Gimbal",[["Подвес","Трёхосевой"],["Наклон",e?"−135…100°":"−135…45°"],["Крен","±45°"],["Поворот","±27°"]]);
+    }
+    return result;
+}
+
+function sectionTerms(id,index) {
+    var m=modelById(id);
+    if (!m) return [];
+    var names;
+    if (m.manufacturer==="DJI") {
+        names=[["Max Takeoff Weight","Takeoff Weight"],["Max Ascent Speed","Max Ascent/Descent Speed"],
+               ["Max Wind Speed Resistance","Max Wind Resistance"],["Max Flight Time","Max Flight Time (without wind)"]][index];
+    } else if (id==="WINGTRAONE-GEN2" || id==="AUTEL-EVO-MAX-4T" || id.indexOf("SUPERCAM-S3")===0 || id==="SUPERCAM-SX350" || id==="GEOSCAN-401-GEO") {
+        names=[["Weight","Takeoff weight","Maximum takeoff weight"],["Cruise speed","Flight speed"],["Wind resistance","Maximum wind speed"],["Flight time","Max flight time","Flight duration"]][index];
+    } else {
+        names=[["Масса","Взлетная масса","Максимальная взлетная масса"],["Скорость полета","Крейсерская скорость","Максимальная скорость"],["Максимальная скорость ветра","Рабочая температура"],["Продолжительность полета","Время полета","Максимальная продолжительность полета"]][index];
+    }
+    return names.map(function(name){return {names:[name]};});
+}

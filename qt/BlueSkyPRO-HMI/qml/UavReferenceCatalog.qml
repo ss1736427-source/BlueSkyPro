@@ -1,4 +1,5 @@
 import QtQuick
+import QtCore
 import QtQuick.Controls
 import QtWebEngine
 import "UavReferenceCatalog.js" as UavCatalog
@@ -102,7 +103,42 @@ Item {
         radius: 6
         color: root.bg
         readonly property var passport: root.visibleModels.length ? UavCatalog.passportCard(root.visibleModels[Math.max(0, Math.min(root.selectedModelIndex, root.visibleModels.length - 1))].id) : null
-        onPassportChanged: currentIndex = 0
+        Settings { id: moduleSettings; category: "UavReferenceModules"; property string selections: "{}" }
+        readonly property var choices: {
+            try { return JSON.parse(moduleSettings.selections) || ({}) }
+            catch (err) { return ({}) }
+        }
+        readonly property var modules: passport ? UavCatalog.modulesFor(passport.modelId) : []
+        readonly property var documents: passport ? UavCatalog.documentsFor(passport.modelId) : []
+        property int expandedModule: -1
+        property bool showModulePassport: false
+        onPassportChanged: {
+            currentIndex = 0
+            expandedModule = -1
+            showModulePassport = false
+        }
+        onCurrentIndexChanged: {
+            expandedModule = -1
+            showModulePassport = false
+            if (equipmentList) equipmentList.positionViewAtBeginning()
+            if (docList) docList.positionViewAtBeginning()
+        }
+        function toggleModule(i,details,keep) {
+            expandedModule = !keep && expandedModule === i ? -1 : i
+            showModulePassport = !!details
+            Qt.callLater(function() {
+                equipmentList.forceLayout()
+                if (expandedModule >= 0) equipmentList.positionViewAtIndex(expandedModule,ListView.Beginning)
+            })
+        }
+        function openSource(url,terms) {
+            if (!passport || !url) return
+            if (/\.pdf($|#)/i.test(url)) { Qt.openUrlExternally(url); return }
+            sourceDialog.documentUrl = url
+            sourceDialog.documentTitle = passport.model + " · " + sectionNames[currentIndex]
+            sourceDialog.terms = terms
+            sourceDialog.open()
+        }
         property int currentIndex: 0
         property var sections: ["mass", "motion", "environment", "energy", "equipment", "documentation"]
         property var sectionNames: ["Масса", "Динамика", "Допустимые условия", "Энергия", "Оборудование", "Документация"]
@@ -205,28 +241,7 @@ Item {
                         background: Rectangle { color: root.card; border.color: root.line; radius: 4 }
                     }
                 }
-                Text {
-                    id: originalLink
-                    visible: false
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "Оригинал ↗"
-                    color: passportDialog.thematicAvailable ? root.cyan : root.muted
-                    font.pixelSize: 13
-                    MouseArea {
-                        anchors.fill: parent
-                        enabled: passportDialog.thematicAvailable
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            sourceDialog.documentUrl = passportDialog.passport.modelId === "DJI-M350-RTK" ? "https://enterprise.dji.com/matrice-350-rtk/specs" : "https://enterprise.dji.com/mavic-3-enterprise/specs"
-                            sourceDialog.documentTitle = passportDialog.passport.model + " — Specs"
-                            sourceDialog.terms = passportDialog.fragments[passportDialog.currentIndex].slice()
-                            sourceDialog.open()
-                        }
-                    }
-                    ToolTip.visible: sourceHover.hovered
-                    ToolTip.text: passportDialog.thematicAvailable ? passportDialog.passport.model + " — Specs" : "Тематическая привязка не проверена"
-                    HoverHandler { id: sourceHover }
-                }
+
                 Image {
                     id: modelIcon
                     width: 60; height: 48
@@ -264,23 +279,174 @@ Item {
                     color: root.card; border.color: root.line; radius: 5
                     width: parent.width - Math.floor(parent.width * 0.28) - 12
                     height: parent.height
-                    Column {
+                    ListView {
+                        id: docList
                         visible: passportDialog.currentIndex === 5
-                        anchors.fill: parent; anchors.margins: 12
-                        spacing: 8
-                        Repeater {
-                            model: !passportDialog.passport ? [] : ["DJI-MAVIC-3E","DJI-MAVIC-3T"].indexOf(passportDialog.passport.modelId) >= 0 ? [{name:"Техническая спецификация",url:"https://enterprise.dji.com/mavic-3-enterprise/specs"},{name:"Руководства, безопасность и обновления — официальный раздел загрузок",url:"https://enterprise.dji.com/mavic-3-enterprise/downloads"}] : passportDialog.passport.modelId === "DJI-M350-RTK" ? [{name:"Техническая спецификация",url:"https://enterprise.dji.com/matrice-350-rtk/specs"},{name:"Официальный раздел загрузок",url:"https://enterprise.dji.com/matrice-350-rtk/downloads"}] : []
-                            delegate: Text {
-                                required property var modelData
-                                width: parent.width; wrapMode: Text.Wrap
-                                text: modelData.name + " ↗"; color: root.cyan; font.pixelSize: 14
-                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Qt.openUrlExternally(modelData.url) }
+                        anchors.fill: parent
+                        anchors.margins: 10
+                        clip: true
+                        model: passportDialog.documents
+                        delegate: Rectangle {
+                            required property var modelData
+                            width: docList.width
+                            height: Math.max(34,Math.floor(docList.height / Math.max(1,docList.count)))
+                            color: docArea.containsMouse ? "#13394C" : "transparent"
+                            Text {
+                                anchors.fill: parent
+                                anchors.margins: 6
+                                text: modelData.name
+                                color: root.cyan
+                                font.pixelSize: 14
+                                fontSizeMode: Text.HorizontalFit
+                                minimumPixelSize: 10
+                                verticalAlignment: Text.AlignVCenter
+                                elide: Text.ElideRight
+                            }
+                            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: root.line }
+                            MouseArea {
+                                id: docArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: Qt.openUrlExternally(modelData.url)
                             }
                         }
-                        Text { visible: passportDialog.passport && !passportDialog.thematicAvailable; width: parent.width; wrapMode: Text.Wrap; text: "Источник: " + (passportDialog.passport ? passportDialog.passport.sourceReference : ""); color: root.muted }
+                    }
+                    ListView {
+                        id: equipmentList
+                        visible: passportDialog.currentIndex === 4
+                        anchors.fill: parent
+                        anchors.margins: 8
+                        spacing: 4
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        model: passportDialog.modules
+                        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                        delegate: Rectangle {
+                            id: moduleRow
+                            required property var modelData
+                            required property int index
+                            readonly property bool expanded: passportDialog.expandedModule === index
+                            readonly property bool details: expanded && passportDialog.showModulePassport
+                            readonly property string keyId: (passportDialog.passport ? passportDialog.passport.modelId : "") + "|" + modelData.name
+                            readonly property string choice: String(passportDialog.choices[keyId] || modelData.options[0])
+                            visible: !passportDialog.showModulePassport || expanded
+                            width: equipmentList.width - 8
+                            height: !visible ? 0 : 34 + (expanded ? inner.implicitHeight + 10 : 0)
+                            color: root.card
+                            border.color: expanded ? root.cyan : root.line
+                            radius: 5
+                            Rectangle {
+                                width: parent.width - 2
+                                x: 1; y: 1
+                                height: 32
+                                radius: 4
+                                color: moduleRow.expanded ? "#13394C" : "transparent"
+                                Text {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 9
+                                    anchors.rightMargin: 9
+                                    verticalAlignment: Text.AlignVCenter
+                                    elide: Text.ElideRight
+                                    font.pixelSize: 14
+                                    color: moduleRow.expanded ? root.cyan : root.fg
+                                    text: (moduleRow.details ? "Паспорт модуля · " : "") + moduleRow.modelData.name
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: passportDialog.toggleModule(moduleRow.index,false)
+                                }
+                            }
+                            Column {
+                                id: inner
+                                visible: moduleRow.expanded
+                                x: 9; y: 38
+                                width: parent.width - 18
+                                spacing: 6
+                                Row {
+                                    width: parent.width
+                                    spacing: 6
+                                    Text {
+                                        width: Math.floor(parent.width * 0.4)
+                                        height: 30
+                                        text: moduleRow.modelData.setting
+                                        color: root.muted
+                                        font.pixelSize: 12
+                                        fontSizeMode: Text.HorizontalFit
+                                        minimumPixelSize: 9
+                                        verticalAlignment: Text.AlignVCenter
+                                    }
+                                    ComboBox {
+                                        id: optionBox
+                                        height: 30
+                                        width: parent.width - Math.floor(parent.width * 0.4) - 6
+                                        model: moduleRow.modelData.options
+                                        currentIndex: Math.max(0,moduleRow.modelData.options.indexOf(moduleRow.choice))
+                                        font.pixelSize: 12
+                                        palette.button: root.bg
+                                        palette.buttonText: root.fg
+                                        palette.text: root.fg
+                                        palette.base: root.card
+                                        palette.highlight: "#07517A"
+                                        onActivated: function(i) {
+                                            var next = Object.assign({},passportDialog.choices)
+                                            next[moduleRow.keyId] = moduleRow.modelData.options[i]
+                                            moduleSettings.selections = JSON.stringify(next)
+                                        }
+                                    }
+                                }
+                                Grid {
+                                    width: parent.width
+                                    columns: width < 310 ? 1 : 2
+                                    columnSpacing: 8
+                                    rowSpacing: 4
+                                    Repeater {
+                                        model: !moduleRow.expanded ? [] : moduleRow.details ? moduleRow.modelData.facts : moduleRow.modelData.facts.slice(0,2)
+                                        delegate: Column {
+                                            required property var modelData
+                                            width: (parent.width - (parent.columns-1)*8)/parent.columns
+                                            height: 49
+                                            Text { width: parent.width; text: modelData[0]; color: root.muted; font.pixelSize: 11; elide: Text.ElideRight }
+                                            Text { width: parent.width; height: 33; text: modelData[1]; color: root.fg; font.pixelSize: 13; fontSizeMode: Text.Fit; minimumPixelSize: 9; wrapMode: Text.Wrap; elide: Text.ElideRight }
+                                        }
+                                    }
+                                }
+                                Row {
+                                    width: parent.width
+                                    spacing: 6
+                                    Repeater {
+                                        model: [moduleRow.details ? "К настройкам" : "Паспорт модуля","Документация"]
+                                        delegate: Rectangle {
+                                            required property int index
+                                            required property string modelData
+                                            width: (parent.width-6)/2
+                                            height: 30
+                                            color: "#07517A"; radius: 4
+                                            Text {
+                                                anchors.fill: parent; anchors.margins: 4
+                                                text: modelData; color: root.fg
+                                                horizontalAlignment: Text.AlignHCenter
+                                                verticalAlignment: Text.AlignVCenter
+                                                font.pixelSize: 12; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 9
+                                                elide: Text.ElideRight
+                                            }
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: {
+                                                    if (index===0) passportDialog.toggleModule(moduleRow.index,!moduleRow.details,true)
+                                                    else passportDialog.openSource(moduleRow.modelData.source,[{names:[moduleRow.modelData.heading]}])
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                     Grid {
-                    visible: passportDialog.currentIndex !== 5
+                    visible: passportDialog.currentIndex < 4
                     anchors.fill: parent; anchors.margins: 12
                     columns: 2
                     columnSpacing: 12
@@ -318,7 +484,20 @@ Item {
             Text {
                 id: passportInfo
                 width: parent.width
-                text: "ⓘ"
+                text: passportDialog.currentIndex === 4 ? "Настройки справочника · без передачи на борт"
+                    : passportDialog.currentIndex === 5 ? "" : "Источник · " + passportDialog.sectionNames[passportDialog.currentIndex]
+                elide: Text.ElideRight
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: passportDialog.currentIndex < 4 && passportDialog.documents.length > 0
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        var p = passportDialog
+                        var terms = p.thematicAvailable ? p.fragments[p.currentIndex].slice()
+                            : UavCatalog.sectionTerms(p.passport.modelId,p.currentIndex)
+                        p.openSource(p.documents[0].url,terms)
+                    }
+                }
                 color: root.muted
                 font.pixelSize: 14
                 ToolTip.visible: infoHover.hovered
@@ -371,6 +550,7 @@ Item {
                     color: root.fg
                     wrapMode: Text.Wrap
                     text: sourceDialog.searchStatus
+                    maximumLineCount: 2; elide: Text.ElideRight
                 }
             }
             Loader {
@@ -402,15 +582,20 @@ Item {
                             onTriggered: {
                                 if (!sourceDialog.visible || !sourceDialog.terms.length) return
                                 var term = sourceDialog.terms[sourceDialog.termIndex]
-                                var script = "(function(t){function norm(v){return v.replace(/\\s+/g,' ').trim().replace(/\\s*\\[\\d+\\]$/,'');}var nodes=Array.from(document.querySelectorAll('body *')).filter(function(e){return e.getClientRects().length>0&&getComputedStyle(e).visibility==='visible'&&e.children.length===0;});function matches(e,n){return n.some(function(x){return norm(e.textContent)===norm(x);});}var hits=nodes.filter(function(e,i){if(!matches(e,t.names))return false;if(t.after&&!nodes.slice(0,i).some(function(x){return matches(x,t.after);}))return false;if(t.before&&!nodes.slice(i+1).some(function(x){return matches(x,t.before);}))return false;return true;});if(hits.length!==1)return false;document.querySelectorAll('[data-bluesky-source]').forEach(function(e){e.style.outline=e.getAttribute('data-bluesky-source');e.removeAttribute('data-bluesky-source');});var e=hits[0];e.setAttribute('data-bluesky-source',e.style.outline);e.style.outline='2px solid #08B9F2';e.scrollIntoView({block:'center'});return true;})" + "(" + JSON.stringify(term) + ")"
+                                if (!term) return
+                                var script = "(function(t){function norm(v){return v.replace(/\\s+/g,' ').trim().replace(/\\s*\\[\\d+\\]$/,'');}var nodes=Array.from(document.querySelectorAll('body *')).filter(function(e){return e.getClientRects().length>0&&getComputedStyle(e).visibility==='visible'&&(e.children.length===0||/^(H[1-6]|DT|TH|LI)$/.test(e.tagName));});function matches(e,n){return n.some(function(x){return norm(e.textContent).toLowerCase()===norm(x).toLowerCase();});}var hits=nodes.filter(function(e,i){if(!matches(e,t.names))return false;if(t.after&&!nodes.slice(0,i).some(function(x){return matches(x,t.after);}))return false;if(t.before&&!nodes.slice(i+1).some(function(x){return matches(x,t.before);}))return false;return true;});hits=hits.filter(function(e){return !hits.some(function(other){return e!==other&&e.contains(other);});});if(!hits.length&&!t.after&&!t.before){var candidates=nodes.filter(function(e){var text=norm(e.textContent).toLowerCase();return text.length<120&&t.names.some(function(name){return text.includes(norm(name).toLowerCase());});});if(candidates.length===1)hits=candidates;}if(hits.length!==1)return false;document.querySelectorAll('[data-bluesky-source]').forEach(function(e){e.style.outline=e.getAttribute('data-bluesky-source');e.removeAttribute('data-bluesky-source');});var e=hits[0];e.setAttribute('data-bluesky-source',e.style.outline);e.style.outline='2px solid #08B9F2';e.scrollIntoView({block:'center'});return true;})" + "(" + JSON.stringify(term) + ")"
                                 originalDocument.runJavaScript(script, function(found) {
                                     if (!sourceDialog.visible) return
                                     if (found === true) {
                                         sourceDialog.searchStatus = term.names[0]
-                                    } else if (++sourceDialog.attempts < 12) {
+                                    } else if (++sourceDialog.attempts < 6) {
                                         searchTimer.restart()
                                     } else {
-                                        sourceDialog.searchStatus = "Точный фрагмент не найден: " + term.names[0]
+                                        if (sourceDialog.termIndex + 1 < sourceDialog.terms.length) {
+                                            sourceDialog.termIndex++
+                                            sourceDialog.attempts = 0
+                                            searchTimer.restart()
+                                        } else sourceDialog.searchStatus = "Раздел не найден · " + term.names[0]
                                     }
                                 })
                             }
