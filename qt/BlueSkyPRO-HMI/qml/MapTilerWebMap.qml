@@ -18,6 +18,7 @@ Item {
     // Planning Core is the sole authority for route geometry. Empty means no route overlay.
     property var routeCoordinates: []
     property var routeElevationCoordinates: ({version:"",points:[]})
+    property var localReplayPosition: null
     property var manualTemplateIds: []
     // Normalized source records are display-only; unknown altitude datum is never inferred.
     property var notamRecords: (typeof faaNmsClient !== "undefined" && faaNmsClient !== null) ? faaNmsClient.notamRecords : []
@@ -413,6 +414,7 @@ Item {
             "}",
             "let elevatedRoute=[],elevatedRouteRenderer=null,elevatedRouteVersion='',routeVersionForElevation='';",
             "function ensureElevatedRoute(){if(!elevatedRoute.length||map.getLayer('bluesky-route-elevated')||!map.isStyleLoaded())return;try{map.addLayer({id:'bluesky-route-elevated',type:'custom',renderingMode:'3d',onAdd(map,gl){elevatedRouteRenderer=routeElevationRenderer(gl,maplibregl.MercatorCoordinate);},render(gl,args){if(terrainOn&&(!routeDrag||routeDrag.snapped)&&elevatedRouteVersion===routeVersionForElevation&&elevatedRouteRenderer&&elevatedRoute.length>1)elevatedRouteRenderer.draw(elevatedRoute,args.modelViewProjectionMatrix,512*Math.pow(2,map.getZoom()),(map.getCenter().lng+180)/360,routeTone);},onRemove(){if(elevatedRouteRenderer)elevatedRouteRenderer.dispose();elevatedRouteRenderer=null;}});}catch(e){console.warn('Elevated route unavailable: '+String(e));}}",
+            "let localReplayMarker=null;window.blueskySetLocalReplay=function(p){if(!p||String(p.routeVersion)!==routeVersionForElevation||!Number.isFinite(p.longitudeDeg)||!Number.isFinite(p.latitudeDeg)){if(localReplayMarker){localReplayMarker.remove();localReplayMarker=null;}return;}if(!localReplayMarker){const el=document.createElement('div');el.textContent='SIL';el.title='SIL visual ground projection — not live telemetry';el.style.cssText='pointer-events:none;background:#0B3742;color:#8CFFF2;border:1px solid #fff;border-radius:9px;padding:3px;font:10px sans-serif;white-space:nowrap;';localReplayMarker=new maplibregl.Marker({element:el,anchor:'center'}).setLngLat([p.longitudeDeg,p.latitudeDeg]).addTo(map);}else localReplayMarker.setLngLat([p.longitudeDeg,p.latitudeDeg]);};",
             "window.blueskySetRouteElevation=function(payload){const points=payload&&payload.points;elevatedRouteVersion=String(payload&&payload.version||'');elevatedRoute=Array.isArray(points)&&points.length<=100000&&points.every(p=>Array.isArray(p)&&p.length===3&&p.every(Number.isFinite)&&Math.abs(p[0])<=180&&Math.abs(p[1])<=85.051129)?points:[];ensureElevatedRoute();map.triggerRepaint();};",
             "function applyRoute(){ensureElevatedRoute();perfDiag.applyRouteCalls++;perfDiag.lastIntegrationEvent={type:'applyRoute',atMs:Math.round(performance.now())};",
             "if(!routeData.features.length&&!map.getSource('bluesky-route')&&!map.getLayer('bluesky-route-line'))return;",
@@ -469,6 +471,7 @@ Item {
             "window.blueskySetCompassWind(" + JSON.stringify(root.compassWeather || {}) + ");",
             "window.blueskySetRoute(" + JSON.stringify(root.routeCoordinates || []) + ");",
             "window.blueskySetRouteElevation(" + JSON.stringify(root.routeElevationCoordinates || []) + ");",
+            "window.blueskySetLocalReplay(" + JSON.stringify(root.localReplayPosition || null) + ");",
             "window.blueskySetNotams(" + JSON.stringify(root.notamRecords || []) + "," + JSON.stringify(root.notamSnapshotId || "") + "," + JSON.stringify(root.notamDataScope || "MAP_VIEWPORT") + ");",
             "window.blueskySelectNotam(" + JSON.stringify(root.selectedNotamId || "") + ");",
             "window.blueskySetManualTemplates(" + JSON.stringify(root.manualTemplateIds || []) + ");",
@@ -482,6 +485,11 @@ Item {
             var payload = JSON.stringify(root.routeCoordinates || [])
             webMap.runJavaScript("if(window.blueskySetRoute)window.blueskySetRoute(" + payload + ");")
         }
+    }
+
+    function syncLocalReplay() {
+        if (htmlLoaded && !webMap.loading)
+            webMap.runJavaScript("if(window.blueskySetLocalReplay)window.blueskySetLocalReplay(" + JSON.stringify(root.localReplayPosition || null) + ");")
     }
 
     function syncRouteElevation() {
@@ -694,6 +702,7 @@ Item {
                 root.htmlLoaded = true
                 root.syncRouteCoordinates()
                 root.syncRouteElevation()
+                root.syncLocalReplay()
                 root.syncManualTemplates()
                 root.syncNotamRecords()
                 root.syncSelectedNotam()
@@ -784,6 +793,7 @@ Item {
         target: root
         function onRouteCoordinatesChanged() { root.syncRouteCoordinates() }
         function onRouteElevationCoordinatesChanged() { root.syncRouteElevation() }
+        function onLocalReplayPositionChanged() { root.syncLocalReplay() }
         function onManualTemplateIdsChanged() { root.syncManualTemplates() }
         function onNotamRecordsChanged() { root.syncNotamRecords() }
         function onNotamSnapshotIdChanged() { root.syncNotamRecords() }

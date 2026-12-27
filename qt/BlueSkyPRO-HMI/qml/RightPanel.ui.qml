@@ -41,6 +41,12 @@ Item {
     property string manualModelValidationStatus: "NOT_CHECKED"
     property bool missionReady: false
     property bool missionReleased: false
+    property bool virtualPreviewMode: false
+    property bool virtualPreviewAvailable: false
+    property bool virtualPreviewRunning: false
+    property string virtualPreviewReason: ""
+    readonly property bool startControlEnabled: virtualPreviewMode
+            ? (virtualPreviewAvailable || virtualPreviewRunning) : missionReleased
     property var pilotActions: []
     property string readinessStatus: "BLOCKED"
     property bool warningActive: true
@@ -500,6 +506,7 @@ Item {
                             + (atcSendVisible ? atcButtonHeight + atcButtonGap : 0)
 
     signal startMissionRequested()
+    signal virtualPreviewRequested()
     signal setManualMissionRequested()
 
     Rectangle {
@@ -1496,8 +1503,8 @@ Item {
         y: root.atcStartY
         width: parent.width - 52
         height: root.atcButtonHeight
-        color: startMouse.enabled && startMouse.containsMouse ? "#183243" : root.missionReleased ? "transparent" : "#050505"
-        border.color: startMouse.pressed ? "#32FFFF" : root.missionReleased ? root.green : root.divider
+        color: startMouse.enabled && startMouse.containsMouse ? "#183243" : root.startControlEnabled ? "#10301F" : "#050505"
+        border.color: startMouse.pressed ? "#32FFFF" : root.startControlEnabled ? root.green : root.divider
         border.width: 1
     }
 
@@ -1507,10 +1514,12 @@ Item {
         y: root.atcStartY
         width: parent.width - 52
         height: root.atcButtonHeight
-        text: "START MISSION"
-        color: root.missionReleased ? root.green : root.muted
+        text: root.virtualPreviewMode ? (root.virtualPreviewRunning ? "STOP PREVIEW" : "START MISSION\n" + (root.virtualPreviewAvailable ? "VISUAL PREVIEW" : root.virtualPreviewReason)) : "START MISSION"
+        color: root.startControlEnabled ? root.green : root.muted
         font.family: "Roboto"
-        font.pixelSize: 12
+        font.pixelSize: root.virtualPreviewMode ? 10 : 12
+        elide: Text.ElideRight
+        wrapMode: Text.NoWrap
         font.bold: false
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
@@ -1524,8 +1533,13 @@ Item {
         y: root.atcStartY
         width: parent.width - 52
         height: root.atcButtonHeight
-        enabled: root.missionReleased
-        onClicked: root.startMissionRequested()
+        enabled: root.startControlEnabled
+        onClicked: {
+            if (root.virtualPreviewMode)
+                root.virtualPreviewRequested()
+            else if (root.missionReleased)
+                root.startMissionRequested()
+        }
     }
 
     PanelSettingsButton {

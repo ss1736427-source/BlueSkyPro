@@ -239,6 +239,80 @@ Item {
     }
 
     readonly property var silTransitSketch: SilEditor.transitSketch(root.silPreview, root.manualMissionModelJson)
+
+    // The playback is an isolated UI preview, never mission lifecycle state,
+    // simulator telemetry, package release, flight authorization or evidence.
+    readonly property var virtualCalculatedTiming: root.virtualExecutionEnabled && missionProfileWindow.virtualRoutePerformance
+        ? SilEditor.calculatedSchedule(missionProfileWindow.plannedDepartureUtc,
+            missionProfileWindow.virtualRoutePerformance.durationS,
+            missionProfileWindow.plannedScreeningEndUtc, true) : null
+    readonly property var displayedMissionTiming: root.virtualExecutionEnabled
+        ? root.virtualCalculatedTiming : missionProfileWindow.physicalCalculatedTiming
+    readonly property bool localPreviewMode: root.virtualExecutionEnabled && !root.missionReleased
+    readonly property var localPreviewState: {
+        if (!root.localPreviewMode || root.activeTool === "ADMIN")
+            return {available:false,reason:""}
+        var preview = root.silPreview
+        var p = missionProfileWindow.virtualRoutePerformance
+        var current = preview && missionProfileWindow.visualTerrainProfileStatus === "READY_VISUAL_ONLY"
+            && missionProfileWindow.terrainFollowingProfile
+            && missionProfileWindow.terrainFollowingProfile.status === "CANDIDATE"
+            && missionProfileWindow.visualTerrainProfileMissionId === String(preview.missionId)
+            && missionProfileWindow.visualTerrainProfileRouteId === String(preview.routeId)
+            && missionProfileWindow.visualTerrainProfileRouteVersion === String(preview.routeVersion)
+            && missionProfileWindow.visualTerrainProfileInputVersion === String(preview.calculationInputVersion)
+        return SilEditor.localPreviewState(preview,p,root.virtualCalculatedTiming,
+                                           missionProfileWindow.visualTerrainProfileSnapshotId,!!current)
+    }
+    property bool localPreviewRunning: false
+    property string localPreviewKey: ""
+    property string localPreviewStatus: ""
+    property real localPreviewElapsedS: 0
+    readonly property real localPreviewRate: 10
+    readonly property var localReplayPosition: root.localPreviewKey && root.localPreviewState.available
+        && root.localPreviewKey === root.localPreviewState.key
+        ? SilEditor.localPreviewPosition(root.silPreview,missionProfileWindow.virtualRoutePerformance,
+                                         root.localPreviewElapsedS) : null
+    function clearLocalPreview() {
+        root.localPreviewRunning = false
+        root.localPreviewKey = ""
+        root.localPreviewStatus = ""
+        root.localPreviewElapsedS = 0
+    }
+    onLocalPreviewStateChanged: {
+        if (root.localPreviewKey && (!root.localPreviewState.available || root.localPreviewKey !== root.localPreviewState.key))
+            root.clearLocalPreview()
+    }
+    function startOrStopLocalPreview() {
+        if (!root.localPreviewMode) return
+        if (root.localPreviewRunning) { root.clearLocalPreview(); return }
+        if (!root.localPreviewState.available) return
+        root.localPreviewElapsedS = 0
+        root.localPreviewKey = root.localPreviewState.key
+        root.localPreviewStatus = "ПРОИГРЫВАНИЕ"
+        root.localPreviewRunning = true
+        root.leftPanelOpen = false
+        root.missionProfileOpen = false
+    }
+    Timer {
+        id: localPreviewTimer
+        interval: 200
+        repeat: true
+        running: root.localPreviewRunning
+        onTriggered: {
+            if (!root.localPreviewState.available || root.localPreviewKey !== root.localPreviewState.key) {
+                root.clearLocalPreview()
+                return
+            }
+            var p = missionProfileWindow.virtualRoutePerformance
+            root.localPreviewElapsedS = Math.min(p.durationS,
+                root.localPreviewElapsedS + localPreviewTimer.interval/1000*root.localPreviewRate)
+            if (root.localPreviewElapsedS >= p.durationS) {
+                root.localPreviewRunning = false
+                root.localPreviewStatus = "ПРОИГРЫВАНИЕ ЗАВЕРШЕНО"
+            }
+        }
+    }
     property var silDraft: null
     property var silDraftBase: null
     property int silEditSequence: 0
@@ -683,6 +757,11 @@ Item {
         leftAnchorWidth: root.leftWidth
         rightAnchorWidth: root.rightWidth
         tabletVariant: false
+        etd: root.displayedMissionTiming ? root.displayedMissionTiming.etd : "—"
+        tot: root.displayedMissionTiming ? root.displayedMissionTiming.tot : "—"
+        trip: root.displayedMissionTiming ? root.displayedMissionTiming.trip : "—"
+        eta: root.displayedMissionTiming ? root.displayedMissionTiming.eta : "—"
+        timingLabel: root.virtualExecutionEnabled ? "SIL · UTC" : "UTC"
         ready: root.missionReady
         warningActive: root.systemMessageCount > 0
         warningCount: root.systemMessageCount
@@ -800,6 +879,7 @@ Item {
                 ? routeController.waypoints.map(function(p) { return { waypointId: String(p.waypointId), longitudeDeg: Number(p.longitudeDeg), latitudeDeg: Number(p.latitudeDeg),
                     routeVersion:String(routeController.routeVersion), selected:String(p.waypointId) === root.selectedRouteWaypointId, editable:true } })
                 : []
+            localReplayPosition: root.localReplayPosition
             routeElevationCoordinates: {
                 var preview = root.silPreview
                 var plan = missionProfileWindow.terrainFollowingProfile
@@ -839,6 +919,7 @@ Item {
             simulationPreview: root.silPreview
             transitSketch: root.silTransitSketch
             virtualPerformanceReference: root.silPreview ? root.virtualMapping : null
+            localReplayPosition: root.localReplayPosition
             simulationLateralAlternatives: root.silPreview && !root.silPreview.manualDraft
                     && !root.silAutomaticAlternative ? (root.manualMt01Result.simulationLateralAlternatives || []) : []
             onLateralAlternativeAccepted: function(baseVersion, alternative) { root.acceptSilAlternative(baseVersion, alternative) }
@@ -1046,6 +1127,19 @@ Item {
                 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
+                    visible: root.localPreviewMode
+                    text: root.localReplayPosition
+                        ? "VISUAL PREVIEW ×" + root.localPreviewRate + " · " + root.localPreviewStatus
+                            + " · " + SilEditor.formatElapsedHms(root.localPreviewElapsedS)
+                            + " · АКБ " + root.localReplayPosition.remainingPercent.toFixed(1) + "%"
+                        : root.localPreviewState.reason
+                    color: root.localPreviewState.available ? "#64FF00" : "#FFD166"
+                    font.family: "Roboto"
+                    font.pixelSize: 10
+                    horizontalAlignment: Text.AlignHCenter
+                }
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
                     visible: root.lifecycleExecutionProvenance !== "SIL_FIXTURE"
                     text: "SIMULATOR EXECUTION NOT ADMITTED — SIL VEHICLE BINDING REQUIRED"
                     color: "#FFD166"
@@ -1084,6 +1178,11 @@ Item {
             showRightBorder: true
             missionReady: root.missionReady
             missionReleased: root.missionReleased
+            virtualPreviewMode: root.localPreviewMode
+            virtualPreviewAvailable: root.localPreviewState.available
+            virtualPreviewRunning: root.localPreviewRunning
+            virtualPreviewReason: root.localPreviewState.reason
+            onVirtualPreviewRequested: root.startOrStopLocalPreview()
             geometryUi: flightChart.geometryUi
             onGeometryCommand: function(command, value) { flightChart.geometryCommand(command, value) }
             pilotActions: root.pilotChecklistActions

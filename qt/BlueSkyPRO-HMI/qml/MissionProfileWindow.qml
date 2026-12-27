@@ -190,6 +190,19 @@ Item {
         root.invalidateNotamRanking()
     }
 
+    // Read-only UI projection; these bindings do not alter the NOTAM planning window.
+    readonly property string plannedDepartureUtc: weatherMissionStartInput.text.trim()
+    readonly property string plannedScreeningEndUtc: notamMissionEndInput.text.trim()
+    readonly property var physicalCalculatedTiming: {
+        if (!root.hasCanonicalRoute || root.routeValidationState !== "VALIDATED"
+                || root.weatherAcquisitionStatus !== "WEATHER_ASSESSMENT_READY"
+                || !root.routeLineageStillMatches()
+                || root.weatherAssessmentResult.weatherReady !== true
+                || root.weatherAssessmentResult.trajectoryStatus !== "FEASIBLE"
+                || root.weatherMissionStartUtc !== root.plannedDepartureUtc) return null
+        return SilEditor.calculatedSchedule(root.weatherMissionStartUtc,
+            root.weatherAssessmentResult.totalTimeS, root.plannedScreeningEndUtc, false)
+    }
     function notamPlanningInputs() {
         return {
             plannedMissionStartUtc: weatherMissionStartInput.text.trim(),
@@ -868,6 +881,8 @@ Item {
     property var simulationPreview: null
     property var transitSketch: null
     property var virtualPerformanceReference: null
+    property var localReplayPosition: null
+    onVisibleChanged: if (root.visible && profileCanvas) profileCanvas.requestPaint()
     // A scenario estimate, never passed to the canonical controller or readiness gates.
     readonly property var virtualRoutePerformance: {
         var preview = root.simulationPreview
@@ -1360,8 +1375,8 @@ Item {
     // Constraints are derived from the canonical controller route, never cached in this window.
     // Editable presentation projection; canonical route data remains in RouteController.
     property var mandatoryPoints: []
-    readonly property real plannedDistanceKm: 0
-    readonly property real plannedDurationSeconds: 0
+    readonly property real plannedDistanceKm: root.virtualRoutePerformance ? root.virtualRoutePerformance.distanceM/1000 : 0
+    readonly property real plannedDurationSeconds: root.virtualRoutePerformance ? root.virtualRoutePerformance.durationS : 0
     property var parameterVisibility: ({
         number: true, type: true, point: true, course: true, distance: true, altitude: true,
         airspeed: true, groundspeed: true, time: true, deltaHeight: true, energy: true, note: true
@@ -2627,6 +2642,7 @@ Item {
                                     function onLiveDistanceKmChanged() { profileCanvas.requestPaint() }
                                     function onLiveElapsedSecondsChanged() { profileCanvas.requestPaint() }
                                     function onLiveAltitudeMChanged() { profileCanvas.requestPaint() }
+                                    function onLocalReplayPositionChanged() { if (root.visible) profileCanvas.requestPaint() }
                                 }
                                 onPaint: {
                                     var ctx = getContext("2d")
@@ -2864,15 +2880,16 @@ Item {
 
                                     // Aircraft marker: live telemetry takes priority. In the
                                     // design preview, show a clearly marked sample position.
-                                    if (alts.length >= 2 && (root.liveFlightActive || root.showAircraftPreview)) {
-                                        var markerDistance = root.liveFlightActive ? root.liveDistanceKm : root.previewDistanceKm
-                                        var progress = root.plannedDistanceKm > 0
+                                    if (alts.length >= 2 && (root.liveFlightActive || root.showAircraftPreview || root.localReplayPosition)) {
+                                        var replay = root.liveFlightActive ? null : root.localReplayPosition
+                                        var markerDistance = replay ? replay.distanceM/1000 : (root.liveFlightActive ? root.liveDistanceKm : root.previewDistanceKm)
+                                        var progress = replay ? replay.progress : root.plannedDistanceKm > 0
                                                 ? Math.max(0, Math.min(1, markerDistance / root.plannedDistanceKm)) : 0
                                         var seg = progress * (alts.length - 1)
                                         var segIndex = Math.min(alts.length - 2, Math.floor(seg))
                                         var frac = seg - segIndex
                                         var routeAlt = alts[segIndex] + (alts[segIndex + 1] - alts[segIndex]) * frac
-                                        var markerAlt = root.liveFlightActive && root.liveAltitudeM > 0
+                                        var markerAlt = replay ? replay.altitudeM : root.liveFlightActive && root.liveAltitudeM > 0
                                                         ? root.liveAltitudeM
                                                         : (root.liveFlightActive ? routeAlt : root.previewAltitudeM)
                                         var aircraftX = xAt(progress)
@@ -2914,7 +2931,7 @@ Item {
 
                                         ctx.fillStyle = "#FFFFFF"
                                         ctx.font = "bold 11px sans-serif"
-                                        var aircraftLabel = root.liveFlightActive ? "БПЛА" : "БПЛА · ПРИМЕР"
+                                        var aircraftLabel = replay ? "БПЛА · SIL PREVIEW" : root.liveFlightActive ? "БПЛА" : "БПЛА · ПРИМЕР"
                                         var labelWidth = ctx.measureText(aircraftLabel).width
                                         var labelX = Math.max(left, Math.min(right - labelWidth, aircraftX + 16))
                                         var labelY = Math.max(top + 14, aircraftY - 17)

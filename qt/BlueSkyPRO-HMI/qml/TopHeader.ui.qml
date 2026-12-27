@@ -22,11 +22,12 @@ Item {
     property int borderWidth: 1
     property int borderRadius: 4
 
-    property string etd: "10:30"
+    property string etd: "—"
     property string tot: "—"
     property string trip: "—"
-    property string eta: "11:48"
-    property bool ready: true
+    property string timingLabel: "UTC"
+    property string eta: "—"
+    property bool ready: false
     property bool warningActive: true
     property int warningCount: 0
     property bool warningBlinkOn: true
@@ -170,7 +171,7 @@ Item {
             x: root.metricX("ETD")
             width: centralComposition.width / Math.max(1, root.visibleMetricCount)
             height: parent.height
-            title: "ETD"
+            title: "ETD · " + root.timingLabel
             value: root.etd
             valueColor: root.secondary
             headingSize: root.headingSize

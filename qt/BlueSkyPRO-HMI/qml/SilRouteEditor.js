@@ -215,3 +215,93 @@ function estimateVirtualRoutePerformance(route, reference, terrainSpeedMps) {
             durationS:elapsed, distanceM:distanceM, consumptionWh:last.consumptionWh,
             requiredPercent:last.requiredPercent, remainingPercent:last.remainingPercent, rows:rows}
 }
+
+
+// Display-only UTC schedule. The V-FLT estimate covers the coverage route, so
+// TOT=ETD only in that preview; there is no departure/landing timing evidence.
+function formatElapsedHms(seconds) {
+    if (!Number.isFinite(seconds) || seconds < 0) return "—"
+    var n = Math.round(seconds)
+    function pad(v) { return v < 10 ? "0"+v : String(v) }
+    return pad(Math.floor(n/3600))+":"+pad(Math.floor(n%3600/60))+":"+pad(n%60)
+}
+function formatUtcClock(ms, referenceMs) {
+    if (!Number.isFinite(ms)) return "—"
+    var d = new Date(ms)
+    if (!Number.isFinite(d.getTime())) return "—"
+    var iso = d.toISOString(), out = iso.substring(11,16)
+    if (Number.isFinite(referenceMs)) {
+        var day = Math.floor(ms/86400000)-Math.floor(referenceMs/86400000)
+        if (day > 0) out += " +" + day
+    }
+    return out
+}
+function calculatedSchedule(etdUtc, durationS, endUtc, coverageOnly) {
+    var start = Date.parse(String(etdUtc || "")), end = Date.parse(String(endUtc || ""))
+    var duration = Number(durationS)
+    // Require explicit UTC rather than local browser time.
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(String(etdUtc || ""))
+            || !Number.isFinite(start) || !Number.isFinite(duration) || duration <= 0) return null
+    var eta = start+duration*1000
+    if (!Number.isFinite(eta) || !Number.isFinite(new Date(eta).getTime())) return null
+    return {etd:formatUtcClock(start),tot:coverageOnly ? formatUtcClock(start) : "—",
+            trip:formatElapsedHms(duration),eta:formatUtcClock(eta,start),
+            startMs:start,etaMs:eta,durationS:duration,
+            insideWindow:/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(String(endUtc || ""))
+                && Number.isFinite(end) && end > start && eta <= end}
+}
+function performanceMatchesRoute(route, performance) {
+    return !!route && !!performance && route.generatorId === "MT01-SIL-PREVIEW"
+        && performance.evidenceClass === "DERIVED_SCENARIO"
+        && String(route.routeId) === String(performance.routeId)
+        && String(route.routeVersion) === String(performance.routeVersion)
+        && String(route.calculationInputVersion) === String(performance.inputVersion)
+        && String(route.missionId) === String(performance.missionId)
+        && route.waypoints && performance.rows && route.waypoints.length === performance.rows.length
+}
+// This is a local visualization eligibility check, NOT READY/RELEASED,
+// simulator admission, a package, or an execution command.
+function localPreviewState(route, performance, schedule, terrainSnapshotId, terrainCurrent) {
+    if (!performanceMatchesRoute(route,performance) || !schedule
+            || !Number.isFinite(schedule.durationS) || Math.abs(schedule.durationS-performance.durationS)>1e-6)
+        return {available:false,reason:"ОЖИДАНИЕ РАСЧЁТА"}
+    if (!terrainCurrent || !performance.terrainCapUsed || !terrainSnapshotId)
+        return {available:false,reason:"ОЖИДАНИЕ ПРОФИЛЯ РЕЛЬЕФА"}
+    if (!schedule.insideWindow)
+        return {available:false,reason:"РАСЧЁТНОЕ ВРЕМЯ ВНЕ ОКНА"}
+    if (!Number.isFinite(performance.remainingPercent) || performance.remainingPercent <= 0
+            || !Number.isFinite(performance.requiredPercent) || performance.requiredPercent >= 100)
+        return {available:false,reason:"НЕДОСТАТОЧНО ЭНЕРГИИ"}
+    var limit = route.terrainFollowing ? Number(route.terrainFollowing.maxDurationS) : NaN
+    if (!Number.isFinite(limit) || limit <= 0 || performance.durationS > limit)
+        return {available:false,reason:"ПРЕВЫШЕН ЛИМИТ ВРЕМЕНИ"}
+    return {available:true,reason:"ГОТОВ К ВИЗУАЛЬНОМУ ПРОИГРЫВАНИЮ",
+            key:JSON.stringify([performance.missionId,performance.routeId,performance.routeVersion,
+                performance.inputVersion,terrainSnapshotId,schedule.startMs,schedule.etaMs,
+                performance.durationS,performance.requiredPercent])}
+}
+function localPreviewPosition(route, performance, seconds) {
+    if (!performanceMatchesRoute(route,performance) || !Number.isFinite(seconds) || performance.rows.length<2
+            || !Number.isFinite(performance.durationS) || performance.durationS<=0) return null
+    var elapsed = Math.max(0,Math.min(performance.durationS,seconds))
+    var rows = performance.rows, points = route.waypoints
+    var lo=0, hi=rows.length-1
+    while (hi-lo>1) {
+        var mid=Math.floor((lo+hi)/2)
+        if (rows[mid].elapsedS<=elapsed) lo=mid
+        else hi=mid
+    }
+    var a=rows[lo], b=rows[hi], span=b.elapsedS-a.elapsedS
+    if (!(span>0) || String(a.waypointId)!==String(points[lo].waypointId)
+            || String(b.waypointId)!==String(points[hi].waypointId)) return null
+    var t=Math.max(0,Math.min(1,(elapsed-a.elapsedS)/span))
+    var position=t===0 ? points[lo] : t===1 ? points[hi] : interpolate(points[lo],points[hi],t)
+    if (!position || !Number.isFinite(Number(position.longitudeDeg)) || !Number.isFinite(Number(position.latitudeDeg)))
+        return null
+    var dist=a.distanceM+t*(b.distanceM-a.distanceM)
+    return {routeVersion:String(route.routeVersion),latitudeDeg:Number(position.latitudeDeg),
+            longitudeDeg:Number(position.longitudeDeg),distanceM:dist,elapsedS:elapsed,
+            progress:dist/performance.distanceM,
+            altitudeM:Number(points[lo].altitudeM)+t*(Number(points[hi].altitudeM)-Number(points[lo].altitudeM)),
+            remainingPercent:Math.max(0,a.remainingPercent+t*(b.remainingPercent-a.remainingPercent))}
+}
