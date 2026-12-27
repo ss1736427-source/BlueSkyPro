@@ -63,6 +63,7 @@ qt_add_executable(appBlueSkyPRO
     src/Mt01MappingBridge.h
     src/MissionTemplateResolver.cpp
     src/MissionTemplateResolver.h
+    src/MissionTaskModuleAdvice.h
     src/VirtualFlightAssessmentBridge.cpp
     src/VirtualFlightAssessmentBridge.h
     src/ManualGeometryBridge.cpp
@@ -225,6 +226,8 @@ find_program(BLUESKY_NODE_EXECUTABLE NAMES node nodejs)
 if(BLUESKY_NODE_EXECUTABLE)
     add_test(NAME route_hmi_screen_contract COMMAND "${BLUESKY_NODE_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/RouteHmiContractTest.mjs")
+    add_test(NAME task_composition_hmi_contract COMMAND "${BLUESKY_NODE_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/TaskCompositionHmiContractTest.mjs")
 endif()
 
 
@@ -387,6 +390,14 @@ add_executable(mission_template_resolver_test
 target_include_directories(mission_template_resolver_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(mission_template_resolver_test PRIVATE Qt6::Core)
 add_test(NAME mission_template_resolver_contract COMMAND mission_template_resolver_test)
+
+add_executable(mission_task_module_advice_test tests/MissionTaskModuleAdviceTest.cpp)
+target_include_directories(mission_task_module_advice_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_compile_features(mission_task_module_advice_test PRIVATE cxx_std_17)
+target_compile_options(mission_task_module_advice_test PRIVATE
+    "$<$<CXX_COMPILER_ID:MSVC>:/UNDEBUG>"
+    "$<$<CXX_COMPILER_ID:GNU,Clang>:-UNDEBUG>")
+add_test(NAME mission_task_module_advice_contract COMMAND mission_task_module_advice_test)
 
 add_executable(virtual_flight_assessment_bridge_test
     tests/VirtualFlightAssessmentBridgeTest.cpp

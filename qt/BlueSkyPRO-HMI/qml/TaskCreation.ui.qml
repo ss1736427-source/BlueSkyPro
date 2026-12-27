@@ -10,6 +10,18 @@ Item {
     property var recommendedTemplateIds: []
     property var alternativeTemplateIds: []
     property var recommendationDetails: []
+    property var taskObjectives: []
+    property var selectedModuleAdvice: ({modules: [], compatibilityStatus: "NO_SELECTION"})
+    property var confirmedModuleAdvice: ({})
+    property bool analysisPending: false
+    property bool reviewAcknowledged: false
+    property bool detailsOpen: false
+    readonly property bool canContinue: !root.analysisPending && root.taskText.length <= 8192
+                                        && root.selectedTemplateIndices.length > 0
+                                        && root.selectedModuleAdvice.compatibilityStatus !== "MULTI_UAV_NOT_ADMITTED"
+                                        && root.selectedModuleAdvice.compatibilityStatus !== "INPUT_REQUIRES_REVIEW"
+    readonly property bool modulePreviewOnly: root.selectedTemplateIndices.length === 0 && root.alternativeTemplateIds.length === 1
+    readonly property var moduleList: root.selectedModuleAdvice.modules || []
     property bool recommendationNeedsClarification: true
     property string recommendationPrompt: "Опишите задачу, чтобы получить рекомендации."
     property string keyboardLanguage: "RU"
@@ -26,50 +38,134 @@ Item {
     readonly property color muted: "#9FB4C9"
     readonly property color line: "#214A68"
 
+    function selectionIds() {
+        return root.selectedTemplateIndices.map(function(i) { return root.templateId(i) })
+    }
+    function updateModuleAdvice() {
+        var ids = root.selectionIds()
+        if (ids.length === 0 && root.alternativeTemplateIds.length === 1)
+            ids = root.alternativeTemplateIds.slice()
+        root.selectedModuleAdvice = typeof missionTemplateResolver !== "undefined" && missionTemplateResolver
+                ? missionTemplateResolver.moduleAdvice(root.taskText, ids)
+                : ({modules: [], compatibilityStatus: "UNKNOWN"})
+    }
+    function scheduleRecommendations() {
+        root.analysisPending = true
+        root.reviewAcknowledged = false
+        root.detailsOpen = false
+        root.selectedTemplateIndices = []
+        root.recommendedTemplateIds = []
+        root.alternativeTemplateIds = []
+        root.recommendationDetails = []
+        root.taskObjectives = []
+        root.selectedModuleAdvice = ({modules: [], compatibilityStatus: "NO_SELECTION"})
+        root.recommendationNeedsClarification = true
+        root.recommendationPrompt = "Анализ задачи…"
+        recommendationTimer.restart()
+    }
     function refreshRecommendations() {
+        root.reviewAcknowledged = false
+        root.analysisPending = false
         if (typeof missionTemplateResolver === "undefined" || !missionTemplateResolver) {
-            selectedTemplateIndices = []
-            recommendedTemplateIds = []
-            alternativeTemplateIds = []
-            recommendationDetails = []
-            recommendationNeedsClarification = true
-            recommendationPrompt = "Автоматические рекомендации недоступны; выберите шаблон вручную."
+            root.selectedTemplateIndices = []
+            root.recommendedTemplateIds = []
+            root.alternativeTemplateIds = []
+            root.recommendationDetails = []
+            root.taskObjectives = []
+            root.recommendationNeedsClarification = true
+            root.recommendationPrompt = "Автоматические рекомендации недоступны; выберите шаблон вручную."
+            root.updateModuleAdvice()
             return
         }
-        var result = missionTemplateResolver.resolve(taskText)
-        recommendationDetails = result.recommendations || []
-        var ids = []
-        for (var i = 0; i < recommendationDetails.length; ++i)
-            ids.push(recommendationDetails[i].templateId)
-        recommendedTemplateIds = ids
-        alternativeTemplateIds = (result.alternatives || []).map(function(item) { return item.templateId })
-        recommendationNeedsClarification = result.needsClarification === true
+        var result = missionTemplateResolver.resolve(root.taskText)
+        var automatic = result.recommendations || []
+        var alternatives = result.alternatives || []
+        root.recommendationDetails = automatic.concat(alternatives)
+        root.taskObjectives = result.objectives || []
+        root.recommendedTemplateIds = automatic.map(function(item) { return item.templateId })
+        root.alternativeTemplateIds = alternatives.map(function(item) { return item.templateId })
+        root.recommendationNeedsClarification = result.needsClarification === true
         var next = []
-        if (taskText.trim().length > 0 && !recommendationNeedsClarification) {
+        if (root.taskText.trim().length > 0) {
             for (var j = 0; j < 13; ++j) {
-                if (ids.indexOf(templateId(j)) >= 0)
+                if (root.recommendedTemplateIds.indexOf(root.templateId(j)) >= 0)
                     next.push(j)
             }
         }
-        selectedTemplateIndices = next
-        recommendationPrompt = recommendationNeedsClarification
+        root.selectedTemplateIndices = next
+        root.recommendationPrompt = root.recommendationNeedsClarification
                 ? (result.clarificationPrompt || "Уточните цель миссии.")
-                : "Шаблоны подобраны автоматически. При необходимости скорректируйте выбор."
+                : "Шаблоны подобраны автоматически. Подтвердите или скорректируйте выбор."
+        // Use backend's initial advice and update it if an advisory-only template
+        // or an operator correction changes the selected set.
+        if (root.modulePreviewOnly)
+            root.updateModuleAdvice()
+        else
+            root.selectedModuleAdvice = result.moduleAdvice || ({modules: [], compatibilityStatus: "NO_SELECTION"})
+    }
+    function moduleSummary() {
+        if (root.analysisPending) return ""
+        if (!root.moduleList.length)
+            return root.alternativeTemplateIds.length > 1 ? "Выберите вариант для подбора модулей" : ""
+        var prefix = root.modulePreviewOnly ? "Предлагаемые модули: " : "Модули: "
+        var labels = root.moduleList.map(function(m) { return m.label })
+        if (root.selectedModuleAdvice.compatibilityStatus === "MULTI_UAV_NOT_ADMITTED")
+            labels.push("мульти-БПЛА не допущен")
+        return prefix + labels.join(" · ")
+    }
+    function detailsText() {
+        var lines = []
+        if (root.recommendationPrompt.length) lines.push(root.recommendationPrompt)
+        for (var i = 0; i < root.recommendationDetails.length; ++i) {
+            var t = root.recommendationDetails[i]
+            var id = t.templateId
+            var selected = root.selectionIds().indexOf(id) >= 0
+            lines.push(id + " — " + t.label + (selected ? " · ВЫБРАН" : " · ВАРИАНТ")
+                       + "\n" + (t.reason || "Требуется уточнение"))
+        }
+        if (root.moduleList.length) {
+            lines.push(root.modulePreviewOnly ? "Модули варианта (не подтверждено)" : "Модули выбранной задачи")
+            for (var j = 0; j < root.moduleList.length; ++j) {
+                var m = root.moduleList[j]
+                var sourceIds = m.templateIds || []
+                var clauses = m.sourceClauses || []
+                lines.push(m.moduleId + " — " + m.label + "\n" + m.reason
+                           + (sourceIds.length ? " (" + sourceIds.join(", ") + ")" : "")
+                           + (clauses.length ? "\nОснование: " + clauses.join("; ") : "")
+                           + (m.status === "UNSUPPORTED_MULTI_UAV" ? "\nНесколько БПЛА: исполнение не допущено." : ""))
+            }
+        }
+        var excluded = root.taskObjectives.filter(function(o) { return o.status === "EXCLUDED_OR_NEGATED" })
+        if (excluded.length)
+            lines.push("Исключённые действия: " + excluded.map(function(o) { return o.text }).join("; "))
+        lines.push("Совместимость БПЛА, сенсоров, ограничений и маршрута проверяется существующими валидаторами. Подбор не является допуском к полёту.")
+        return lines.join("\n\n")
+    }
+
+    Timer {
+        id: recommendationTimer
+        interval: 300
+        repeat: false
+        onTriggered: root.refreshRecommendations()
     }
 
     Component.onCompleted: {
-        refreshRecommendations()
+        recommendationTimer.stop()
+        root.refreshRecommendations()
         taskInput.forceActiveFocus()
     }
 
     function toggleTemplate(index) {
-        var next = selectedTemplateIndices.slice()
+        if (root.analysisPending) return
+        var next = root.selectedTemplateIndices.slice()
         var at = next.indexOf(index)
         if (at >= 0)
             next.splice(at, 1)
         else
             next.push(index)
-        selectedTemplateIndices = next
+        root.selectedTemplateIndices = next
+        root.reviewAcknowledged = false
+        root.updateModuleAdvice()
     }
 
     // Emit canonical catalog IDs (MT-01..MT-13), not presentation-only aliases.
@@ -166,7 +262,7 @@ Item {
             activeFocusOnPress: true
             onTextChanged: {
                 root.taskText = text
-                root.refreshRecommendations()
+                root.scheduleRecommendations()
             }
 
             Text {
@@ -216,23 +312,54 @@ Item {
         anchors.rightMargin: parent.width * 0.045
         anchors.top: promptFrame.bottom
         anchors.topMargin: 6
-        height: Math.max(28, Math.min(52, root.height * 0.045))
+        height: Math.max(28, Math.min(52, root.height * 0.045)) + (moduleSummaryText.visible ? 20 : 0)
         radius: 6
         color: "#10263A"
         border.color: root.recommendationNeedsClarification ? root.line : root.cyan
         border.width: 1
 
-        Text {
+        Column {
             anchors.fill: parent
             anchors.leftMargin: 10
+            anchors.rightMargin: 108
+            anchors.topMargin: 4
+            anchors.bottomMargin: 4
+            spacing: 1
+            Text {
+                width: parent.width
+                height: Math.max(20, parent.height - (moduleSummaryText.visible ? 21 : 0))
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
+                color: root.recommendationNeedsClarification ? root.muted : root.cyan
+                font.family: "Roboto"
+                font.pixelSize: Math.max(11, Math.min(15, root.width * 0.008))
+                textFormat: Text.PlainText
+                text: root.recommendationPrompt
+            }
+            Text {
+                id: moduleSummaryText
+                width: parent.width
+                height: 20
+                visible: text.length > 0
+                elide: Text.ElideRight
+                verticalAlignment: Text.AlignVCenter
+                color: root.selectedModuleAdvice.compatibilityStatus === "MULTI_UAV_NOT_ADMITTED" ? "#FFD339" : root.textColor
+                font.family: "Roboto"
+                font.pixelSize: Math.max(11, Math.min(14, root.width * 0.0075))
+                textFormat: Text.PlainText
+                text: root.moduleSummary()
+            }
+        }
+        Text {
+            anchors.right: parent.right
             anchors.rightMargin: 10
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
-            wrapMode: Text.NoWrap
-            color: root.recommendationNeedsClarification ? root.muted : root.cyan
+            anchors.verticalCenter: parent.verticalCenter
+            visible: !root.analysisPending && (root.recommendationDetails.length > 0 || root.taskObjectives.length > 0 || root.moduleList.length > 0)
+            text: "Подробнее ›"
+            color: root.cyan
             font.family: "Roboto"
-            font.pixelSize: Math.max(11, Math.min(15, root.width * 0.008))
-            text: root.recommendationPrompt
+            font.pixelSize: 13
+            MouseArea { anchors.fill: parent; anchors.margins: -8; onClicked: root.detailsOpen = true }
         }
     }
 
@@ -249,7 +376,11 @@ Item {
         columns: columnCount
         spacing: 12
         property real tileWidth: (width - spacing * (columnCount - 1)) / columnCount
-        property real tileHeight: Math.max(48, Math.min(76, root.height * 0.075))
+        property int rowCount: Math.ceil(13 / columnCount)
+        property real upperSpace: (root.keyboardVisible ? root.height - keyboardPanel.height : root.height)
+                                  - (recommendationPanel.y + recommendationPanel.height + 8) - 66
+        property real tileHeight: Math.max(40, Math.min(76, root.height * 0.075,
+                                  (upperSpace - (rowCount - 1) * spacing) / rowCount))
 
         Repeater {
             model: [
@@ -335,16 +466,16 @@ Item {
         width: Math.max(210, Math.min(300, parent.width * 0.19))
         height: Math.max(42, Math.min(54, parent.height * 0.055))
         radius: 7
-        color: root.selectedTemplateIndices.length > 0 ? "#103A35" : "#172536"
-        border.color: root.selectedTemplateIndices.length > 0 ? root.green : root.line
+        color: root.canContinue ? "#103A35" : "#172536"
+        border.color: root.canContinue ? root.green : root.line
         border.width: 1
-        opacity: root.selectedTemplateIndices.length > 0 ? 1 : 0.55
+        opacity: root.canContinue ? 1 : 0.55
 
         Row {
             anchors.centerIn: parent
             spacing: 16
             Text {
-                text: "ПРОДОЛЖИТЬ"
+                text: root.recommendationNeedsClarification && !root.reviewAcknowledged && root.canContinue ? "ПОДТВЕРДИТЬ ВЫБОР" : "ПРОДОЛЖИТЬ"
                 color: root.textColor
                 font.family: "Roboto"
                 font.pixelSize: 14
@@ -360,14 +491,87 @@ Item {
         }
         MouseArea {
             anchors.fill: parent
-            enabled: root.selectedTemplateIndices.length > 0
+            enabled: root.canContinue
             onClicked: {
-                var confirmed = root.selectedTemplateIndices.map(function(i) { return root.templateId(i) })
+                // A mixed/unclear task may contain auto-selected objectives.
+                // Explicitly review the selected set before moving on.
+                if (root.recommendationNeedsClarification && !root.reviewAcknowledged) {
+                    root.reviewAcknowledged = true
+                    return
+                }
+                var confirmed = root.selectionIds()
+                root.updateModuleAdvice()
+                // Capture operator confirmation of the advisory requirements,
+                // never an operational approval or a validated module execution plan.
+                if (root.selectedModuleAdvice.compatibilityStatus === "MULTI_UAV_NOT_ADMITTED" ||
+                        root.selectedModuleAdvice.compatibilityStatus === "INPUT_REQUIRES_REVIEW") return
+                root.confirmedModuleAdvice = Object.assign({}, root.selectedModuleAdvice, {
+                    operatorConfirmed: true,
+                    sourceTask: root.taskText,
+                    confirmedTemplateIds: confirmed,
+                    flightReleaseEligible: false
+                })
+                var suggested = root.recommendedTemplateIds.slice()
+                for (var k = 0; k < root.alternativeTemplateIds.length; ++k)
+                    if (suggested.indexOf(root.alternativeTemplateIds[k]) < 0)
+                        suggested.push(root.alternativeTemplateIds[k])
                 if (typeof missionTemplateResolver !== "undefined" && missionTemplateResolver && root.taskText.trim().length > 0) {
-                    if (!missionTemplateResolver.recordFeedback(root.taskText, root.recommendedTemplateIds, confirmed))
+                    if (!missionTemplateResolver.recordFeedback(root.taskText, suggested, confirmed))
                         console.warn("Mission intent feedback could not be stored")
                 }
                 root.missionSetRequested(root.selectedTemplateIndices, root.taskText, confirmed)
+            }
+        }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        z: 100
+        visible: root.detailsOpen
+        color: "#A006111F"
+        MouseArea { anchors.fill: parent; onClicked: root.detailsOpen = false }
+        Rectangle {
+            width: Math.min(root.width - 30, 1000)
+            height: Math.min(root.height - 30, 620)
+            anchors.centerIn: parent
+            radius: 8
+            color: root.panel
+            border.color: root.cyan
+            border.width: 1
+            MouseArea { anchors.fill: parent }
+            Text {
+                id: detailHeading
+                anchors.left: parent.left; anchors.leftMargin: 16
+                anchors.top: parent.top; anchors.topMargin: 12
+                text: "Подбор шаблонов и модулей"
+                color: root.cyan
+                font.family: "Roboto"; font.pixelSize: 16
+            }
+            Text {
+                anchors.right: parent.right; anchors.rightMargin: 16
+                anchors.verticalCenter: detailHeading.verticalCenter
+                text: "ЗАКРЫТЬ ×"
+                color: root.textColor
+                font.family: "Roboto"; font.pixelSize: 14
+                MouseArea { anchors.fill: parent; anchors.margins: -8; onClicked: root.detailsOpen = false }
+            }
+            Flickable {
+                clip: true
+                anchors.left: parent.left; anchors.right: parent.right
+                anchors.top: detailHeading.bottom; anchors.bottom: parent.bottom
+                anchors.margins: 16
+                contentHeight: detailContent.implicitHeight
+                contentWidth: width
+                flickableDirection: Flickable.VerticalFlick
+                Text {
+                    id: detailContent
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
+                    font.family: "Roboto"; font.pixelSize: 15
+                    color: root.textColor
+                    text: root.detailsOpen ? root.detailsText() : ""
+                }
             }
         }
     }

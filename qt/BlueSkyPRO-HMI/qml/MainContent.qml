@@ -191,6 +191,9 @@ Item {
     property string manualModelValidationStatus: "NOT_CHECKED"
     property string manualMissionModelJson: ""
     property string missionTaskDescription: ""
+    // Task-intake snapshot for traceability; not a canonical trajectory or
+    // an authorization and not an input to the existing planning algorithms.
+    property var missionTaskModuleAdvice: ({})
     property string autoMissionModelJson: ""
     readonly property string activeMissionModelJson:
         (missionState === "MANUAL" || missionState === "VALIDATING")
@@ -1694,6 +1697,7 @@ Item {
             root.missionTemplateIndices = templateIndices
             root.missionTemplateIds = templateIds
             root.missionTaskDescription = taskText.trim()
+            root.missionTaskModuleAdvice = taskCreation.confirmedModuleAdvice
             root.missionSummary = taskText.trim().length > 0
                                   ? taskText.trim()
                                   : "Выбрано шаблонов: " + templateIndices.length

@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 #include <QVariantList>
+#include <QSet>
 #include <cstdio>
 
 namespace {
@@ -150,6 +151,86 @@ int main(int argc, char **argv)
         resolver.resolve(QStringLiteral("Картографирование территории рядом с площадкой, где могут находиться БПЛА"));
     ok &= check(!containsTemplate(genericMention, QStringLiteral("MT-13")),
                 "a generic mention of UAVs must not trigger C-UAS");
+
+    // Task-intake composition: preserve intent, reject negation and distinguish
+    // an alternative from an AND-combined task. Never promote a proposal to flight release.
+    auto hasAlternative=[](const QVariantMap& result,const QString &id){
+        for (const auto &entry:result.value(QStringLiteral("alternatives")).toList())
+            if (entry.toMap().value(QStringLiteral("templateId")).toString()==id) return true;
+        return false;
+    };
+    auto moduleIds=[](const QVariantMap &advice){
+        QSet<QString> ids;
+        for(const auto &entry:advice.value(QStringLiteral("modules")).toList())
+            ids.insert(entry.toMap().value(QStringLiteral("moduleId")).toString());
+        return ids;
+    };
+    const auto lineInspection=resolver.resolve(QStringLiteral(
+        "проверить обрыв проводов на линии\nсделать снимки повреждений на участках"));
+    ok &= check(containsTemplate(lineInspection,QStringLiteral("MT-03")) &&
+        lineInspection.value(QStringLiteral("recommendations")).toList().size()==1 &&
+        lineInspection.value(QStringLiteral("alternatives")).toList().isEmpty(),
+        "line damage inspection: MT-03, no gratuitous mapping or media template");
+    const auto lineAdvice=lineInspection.value(QStringLiteral("moduleAdvice")).toMap();
+    const QSet<QString> expectedLine{QStringLiteral("TM-04"),QStringLiteral("TM-08"),QStringLiteral("TM-10"),
+        QStringLiteral("TM-12"),QStringLiteral("TM-14")};
+    ok &= check(moduleIds(lineAdvice)==expectedLine &&
+        lineAdvice.value(QStringLiteral("modules")).toList().size()==expectedLine.size(),
+        "line inspection modules: corridor, detail, product, energy, equipment; no duplicate");
+    ok &= check(!lineAdvice.value(QStringLiteral("flightReleaseEligible")).toBool() &&
+        lineAdvice.value(QStringLiteral("compatibilityStatus")).toString()==QStringLiteral("PENDING_VEHICLE_PAYLOAD_AND_CONSTRAINT_VALIDATION"),
+        "module advice is not a compatibility or flight release decision");
+    const auto mix=resolver.resolve(QStringLiteral(
+        "Картографирование территории и проверить обрыв проводов на линии"));
+    ok &= check(containsTemplate(mix,QStringLiteral("MT-01")) &&
+        containsTemplate(mix,QStringLiteral("MT-03")) &&
+        mix.value(QStringLiteral("recommendations")).toList().size()==2,
+        "combined mapping and inspection must preserve both objectives");
+    const auto mixWithNeural=resolver.resolve(QStringLiteral(
+        "Картографирование территории и найти заблудившихся альпинистов"));
+    ok &= check(containsTemplate(mixWithNeural,QStringLiteral("MT-01")) &&
+        hasAlternative(mixWithNeural,QStringLiteral("MT-06")) &&
+        mixWithNeural.value(QStringLiteral("needsClarification")).toBool(),
+        "neural suggestion in a second clause not silently discarded");
+    const auto choice=resolver.resolve(QStringLiteral("Картографирование территории или доставка медикаментов"));
+    ok &= check(choice.value(QStringLiteral("recommendations")).toList().isEmpty() &&
+        hasAlternative(choice,QStringLiteral("MT-01")) && hasAlternative(choice,QStringLiteral("MT-10")) &&
+        choice.value(QStringLiteral("needsClarification")).toBool(),
+        "OR must not automatically combine both tasks");
+    const auto scopedNegative=resolver.resolve(QStringLiteral("Не требуется выполнять поиск пропавшего человека"));
+    ok &= check(scopedNegative.value(QStringLiteral("recommendations")).toList().isEmpty() &&
+        scopedNegative.value(QStringLiteral("alternatives")).toList().isEmpty(),
+        "negative scope preceding an auxiliary verb");
+    const auto joinedNegative=resolver.resolve(QStringLiteral(
+        "Не нужно искать людей и обнаруживать чужие БПЛА, требуется картографирование территории"));
+    ok &= check(joinedNegative.value(QStringLiteral("recommendations")).toList().size()==1 &&
+        containsTemplate(joinedNegative,QStringLiteral("MT-01")) &&
+        joinedNegative.value(QStringLiteral("alternatives")).toList().isEmpty(),
+        "negative scope propagates across conjunction, independently affirmative clause retained");
+    const auto manual=resolver.moduleAdvice(QStringLiteral(
+        "Картографирование территории и проверить обрыв проводов на линии"),{QStringLiteral("MT-01")});
+    ok &= check(moduleIds(manual).contains(QStringLiteral("TM-03")) &&
+        !moduleIds(manual).contains(QStringLiteral("TM-04")) &&
+        !moduleIds(manual).contains(QStringLiteral("TM-08")),
+        "manually rejected inspection cannot contribute corridor/detail requirements");
+    const auto multiUav=resolver.moduleAdvice(QStringLiteral("Картографирование территории, два БПЛА"),
+        {QStringLiteral("MT-01")});
+    ok &= check(multiUav.value(QStringLiteral("compatibilityStatus")).toString()==QStringLiteral("MULTI_UAV_NOT_ADMITTED") &&
+        moduleIds(multiUav).contains(QStringLiteral("TM-13")) &&
+        !multiUav.value(QStringLiteral("flightReleaseEligible")).toBool(),
+        "explicit multi-UAV request surfaced without enabling multi-UAV");
+    const auto multiIntake=resolver.resolve(QStringLiteral("Картографирование территории, два БПЛА"));
+    ok &= check(containsTemplate(multiIntake,QStringLiteral("MT-01")) &&
+        !containsTemplate(multiIntake,QStringLiteral("MT-13")) &&
+        !hasAlternative(multiIntake,QStringLiteral("MT-13")) &&
+        multiIntake.value(QStringLiteral("moduleAdvice")).toMap().value(QStringLiteral("compatibilityStatus")).toString()==QStringLiteral("MULTI_UAV_NOT_ADMITTED"),
+        "fleet count is a blocked requirement, not detection of foreign aircraft");
+    const auto tooLong=resolver.resolve(QString(8193,QLatin1Char('a')));
+    ok &= check(tooLong.value(QStringLiteral("recommendations")).toList().isEmpty() &&
+        tooLong.value(QStringLiteral("moduleAdvice")).toMap().value(QStringLiteral("compatibilityStatus")).toString()==QStringLiteral("INPUT_REQUIRES_REVIEW"),
+        "oversized task must be reviewed rather than partially interpreted");
+    ok &= check(moduleIds(resolver.moduleAdvice(QStringLiteral(""),{})).isEmpty(),
+        "no assigned template, no independent module plan");
 
     return ok ? 0 : 1;
 }

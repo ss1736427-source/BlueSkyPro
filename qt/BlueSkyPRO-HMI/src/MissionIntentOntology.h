@@ -1,13 +1,14 @@
 #pragma once
 
-// Version 1: deterministic action/object relations; independent of inference implementation.
+// Version 2: deterministic action/object relations; independent of inference implementation.
 namespace MissionIntentOntology {
-inline constexpr int version = 1;
+inline constexpr int version = 2;
 struct IntentRelation { const char *action; const char *actionPattern; const char *object; const char *objectPattern; const char *id; };
 inline constexpr IntentRelation ontology[] = {
     {"MAP", "картограф|составить.{0,12}карт|измерить.{0,12}площад|map", "AREA", "территор|участ|местност|площад|area", "MT-01"},
     {"MODEL", "постро|созда|воссозда|получить|build|create", "MODEL_3D", "3d|3-д|трехмерн|облак.{0,10}точек|объемн.{0,10}модел", "MT-02"},
     {"INSPECT", "провер|осмотр|осмотрет|обслед|инспекц|диагност|inspect", "INFRASTRUCTURE", "автодорог|дорог|магистрал|трасс|мост|путепровод|железнодорож|рельс|трубопровод|газопровод|нефтепровод|лэп|электропередач|опор|здан|фасад|кровл|сооружен|инфраструктур|road|bridge|pipeline", "MT-03"},
+    {"INSPECT_DAMAGE", "провер|выяв|обнаруж|зафиксир|обслед", "INFRASTRUCTURE_DAMAGE", "обрыв.{0,12}провод|коррози.{0,20}опор|поврежден.{0,20}(?:провод|опор)", "MT-03"},
     {"TRACK_PROGRESS", "контрол|отслед|отслеж|мониторинг|оцен|track", "CONSTRUCTION", "строительств|возведен|стройплощад|строительн.{0,10}работ|construction", "MT-04"},
     {"GUARD", "охраня|контрол|патрул|наблюд|guard", "BOUNDARY", "периметр|огражден|забор|границ|boundary", "MT-05"},
     {"SEARCH", "найти|поиск|разыск|отыск|обнаруж|search", "PERSON", "человек|людей|пострадавш|турист|пропавш|ребен|person", "MT-06"},
