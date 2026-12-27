@@ -273,6 +273,12 @@ Item {
         && root.localPreviewKey === root.localPreviewState.key
         ? SilEditor.localPreviewPosition(root.silPreview,missionProfileWindow.virtualRoutePerformance,
                                          root.localPreviewElapsedS) : null
+    // UI-only projection from the same immutable revision and replay position.
+    // Never assign values from this card to the physical fleet or mission model.
+    readonly property var virtualUavCard: root.virtualExecutionEnabled
+        ? SilEditor.virtualAircraftCard(root.virtualMapping, root.silPreview,
+            missionProfileWindow.virtualRoutePerformance, root.virtualCalculatedTiming,
+            root.localReplayPosition, root.localPreviewRunning, root.localPreviewState) : null
     function clearLocalPreview() {
         root.localPreviewRunning = false
         root.localPreviewKey = ""
@@ -374,7 +380,8 @@ Item {
     readonly property int systemMessageCount: rightPanel.visibleSystemMessages().length
     property int selectedUavIndex: -1
     property bool contextOverlayOpen: false
-    readonly property var selectedUav: selectedUavIndex >= 0 && selectedUavIndex < uavStatus.uavModel.length ? uavStatus.uavModel[selectedUavIndex] : null
+    readonly property var selectedUav: root.virtualExecutionEnabled ? root.virtualUavCard
+        : (selectedUavIndex >= 0 && selectedUavIndex < uavStatus.uavModel.length ? uavStatus.uavModel[selectedUavIndex] : null)
     readonly property string selectedUavId: selectedUav ? selectedUav.id : "NO UAV SELECTED"
     property string uavDecision: ""
     property string lastJournalEvent: ""
@@ -955,12 +962,12 @@ Item {
             missionSummary: root.missionSummary
             missionReviewState: root.missionReviewState
             missionTemplateIndices: root.missionTemplateIndices
-            uavModel: root.virtualMapping ? [root.virtualMapping.aircraft] : uavStatus.uavModel
-            missionAssignments: root.virtualMapping
-                ? [{ uavId: root.virtualMapping.vehicle.vehicleId, task: "MT-01 · Mavic 3E",
-                     sector: "Камера Wide" }] : root.missionAssignments
-            selectedUavIndex: root.virtualMapping ? 0 : root.selectedUavIndex
-            onUavSelectionRequested: function(index) { root.selectedUavIndex = index }
+            uavModel: root.virtualExecutionEnabled ? (root.virtualMapping ? [root.virtualMapping.aircraft] : []) : uavStatus.uavModel
+            missionAssignments: root.virtualExecutionEnabled
+                ? (root.virtualMapping ? [{ uavId: root.virtualMapping.vehicle.vehicleId, task: "MT-01 · Mavic 3E",
+                     sector: "Камера Wide" }] : []) : root.missionAssignments
+            selectedUavIndex: root.virtualExecutionEnabled ? (root.virtualMapping ? 0 : -1) : root.selectedUavIndex
+            onUavSelectionRequested: function(index) { if (!root.virtualExecutionEnabled) root.selectedUavIndex = index }
             onCloseRequested: {
                 // Close the profile only. Do not navigate to Task Creation.
                 root.missionProfileOpen = false
@@ -1043,8 +1050,8 @@ Item {
             visible: false
             missionId: root.missionId
             missionSummary: root.missionSummary
-            uavModel: uavStatus.uavModel
-            selectedUavIndex: root.selectedUavIndex
+            uavModel: root.virtualExecutionEnabled ? (root.virtualMapping ? [root.virtualMapping.aircraft] : []) : uavStatus.uavModel
+            selectedUavIndex: root.virtualExecutionEnabled ? (root.virtualMapping ? 0 : -1) : root.selectedUavIndex
             planningResult: root.planningResult
             onCloseRequested: root.missionProfileOpen = false
             onApplyRequested: root.missionProfileOpen = false
@@ -1571,14 +1578,21 @@ Item {
             id: uavStatus
             visible: root.uavPanelOpen
             z: 20
+            virtualMode: root.virtualExecutionEnabled
+            virtualCard: root.virtualUavCard
             selectedIndex: root.selectedUavIndex
             onUavSelected: {
-                root.selectedUavIndex = index
+                if (!root.virtualExecutionEnabled) root.selectedUavIndex = index
                 root.contextOverlayOpen = false
             }
             onUavDoubleClicked: {
-                root.selectedUavIndex = index
-                root.contextOverlayOpen = true
+                if (root.virtualExecutionEnabled) {
+                    if (root.virtualUavCard) root.missionProfileOpen = true
+                    root.contextOverlayOpen = false
+                } else {
+                    root.selectedUavIndex = index
+                    root.contextOverlayOpen = true
+                }
             }
             anchors.left: leftPanel.right
             anchors.right: rightPanel.left
@@ -1589,7 +1603,7 @@ Item {
         // Keep the overlay in the same coordinate space as the UAV fleet.
         ContextOverlay {
             id: contextOverlay
-            visible: root.contextOverlayOpen && root.selectedUavIndex >= 0
+            visible: !root.virtualExecutionEnabled && root.contextOverlayOpen && root.selectedUavIndex >= 0
             uavIndex: root.selectedUavIndex
             uavId: root.selectedUavId
             // Match the selected card's width, then clamp to the workspace.
@@ -1612,7 +1626,7 @@ Item {
                                         cardTop + (card.height - height) / 2))
             }
             z: 30
-            onDecisionRequested: root.uavDecisionRequested(decision, uavIndex)
+            onDecisionRequested: if (!root.virtualExecutionEnabled) root.uavDecisionRequested(decision, uavIndex)
             onContextClosed: root.contextOverlayOpen = false
         }
     }

@@ -299,9 +299,79 @@ function localPreviewPosition(route, performance, seconds) {
     if (!position || !Number.isFinite(Number(position.longitudeDeg)) || !Number.isFinite(Number(position.latitudeDeg)))
         return null
     var dist=a.distanceM+t*(b.distanceM-a.distanceM)
-    return {routeVersion:String(route.routeVersion),latitudeDeg:Number(position.latitudeDeg),
+    var heading = t < 1 ? bearing(position,points[hi]) : bearing(points[lo],points[hi])
+    if (!Number.isFinite(heading)) heading = bearing(points[lo],points[hi])
+    return {routeVersion:String(route.routeVersion),routeId:String(route.routeId),
+            inputVersion:String(route.calculationInputVersion),missionId:String(route.missionId),
+            speedMps:b.speedMps,headingDeg:heading,waypointId:String(b.waypointId),waypointNumber:hi+1,
+            latitudeDeg:Number(position.latitudeDeg),
             longitudeDeg:Number(position.longitudeDeg),distanceM:dist,elapsedS:elapsed,
             progress:dist/performance.distanceM,
             altitudeM:Number(points[lo].altitudeM)+t*(Number(points[hi].altitudeM)-Number(points[lo].altitudeM)),
             remainingPercent:Math.max(0,a.remainingPercent+t*(b.remainingPercent-a.remainingPercent))}
+}
+
+
+// One display-only card for the exact assigned SIL fixture. It neither stores
+// nor emits telemetry, commands, actual battery/motor readings or flight evidence.
+function virtualAircraftCard(reference, route, performance, timing, replayPosition, running, previewState) {
+    if (!reference || !reference.aircraft || !reference.vehicle || !reference.passport
+            || reference.aircraft.id !== "SIL-MAVIC-3E"
+            || reference.vehicle.vehicleId !== reference.aircraft.id
+            || reference.vehicle.recordOrigin !== "SIL_FIXTURE"
+            || reference.vehicle.referenceModelId !== reference.aircraft.referenceModelId
+            || reference.vehicle.configurationId !== reference.aircraft.configurationId
+            || reference.aircraft.recordOrigin !== "SIL_FIXTURE"
+            || reference.aircraft.referenceModelId !== "DJI-MAVIC-3E"
+            || reference.aircraft.configurationId !== "MAVIC-3E-STANDARD") return null
+    var card = Object.assign({},reference.aircraft)
+    card.scenario = true
+    card.modelName = "Mavic 3E · SIL"
+    card.imageSource = "assets/uav_multirotor.svg"
+    card.state = "SIL · ОЖИДАНИЕ"
+    card.stateTone = "idle"
+    card.height = card.speed = card.battery = card.batteryEnd = card.engine = null
+    card.missionTotalSeconds = card.missionRemainingSeconds = null
+    card.missionStarted = false
+    card.heading = card.eta = card.tot = card.trip = card.eet = card.range = card.wp = card.progress = "—"
+    card.wind = card.c2 = card.gnss = card.link = card.batteryHealth = card.payload = "—"
+    card.camera = "Wide · REF"
+    card.telemetry = "SIL · РАСЧЁТ"
+    if (!performanceMatchesRoute(route,performance)
+            || performance.passportRevision !== String(reference.passport.revision || "")) return card
+    var validReplay = replayPosition && String(replayPosition.routeVersion)===String(route.routeVersion)
+            && String(replayPosition.routeId)===String(route.routeId)
+            && String(replayPosition.inputVersion)===String(route.calculationInputVersion)
+            && String(replayPosition.missionId)===String(route.missionId)
+            && Number.isFinite(replayPosition.elapsedS)
+            && replayPosition.elapsedS>=0 && replayPosition.elapsedS<=performance.durationS
+            && previewState && previewState.available===true
+    var pos = validReplay ? replayPosition : localPreviewPosition(route,performance,0)
+    if (!pos) return card
+    var complete = validReplay && !running && pos.elapsedS>=performance.durationS
+    var active = validReplay && running
+    card.state = complete ? "SIL · КОНЕЦ" : active ? "SIL · ХОД" :
+        previewState && previewState.available ? "SIL · ПЛАН" : "SIL · БЛОК"
+    card.stateTone = complete ? "complete" : active ? "active" :
+        previewState && previewState.available ? "planned" : "blocked"
+    card.missionStarted = active
+    card.missionTotalSeconds = performance.durationS
+    card.missionRemainingSeconds = Math.max(0,performance.durationS-pos.elapsedS)
+    card.height = Number.isFinite(pos.altitudeM) ? pos.altitudeM : null
+    card.speed = !complete && Number.isFinite(pos.speedMps) ? pos.speedMps : null
+    card.battery = Number.isFinite(pos.remainingPercent) ? pos.remainingPercent : null
+    card.batteryEnd = Number.isFinite(performance.remainingPercent) ? performance.remainingPercent : null
+    card.energyDeficit = Number.isFinite(performance.requiredPercent) && performance.requiredPercent>=100
+    card.wind = "0 м/с · доп."
+    card.heading = !complete && Number.isFinite(pos.headingDeg) ? String(Math.round(pos.headingDeg)%360) : "—"
+    card.wp = Number.isFinite(pos.waypointNumber) ? String(pos.waypointNumber)+"/"+String(route.waypoints.length) : "—"
+    card.range = (Math.max(0,performance.distanceM-pos.distanceM)/1000).toFixed(2)+" км"
+    card.eet = formatElapsedHms(pos.elapsedS)
+    card.trip = formatElapsedHms(performance.durationS)
+    card.progress = (Math.max(0,Math.min(1,pos.progress))*100).toFixed(1)+"%"
+    if (timing && Math.abs(Number(timing.durationS)-performance.durationS)<1e-6) {
+        card.eta = timing.eta
+        card.tot = timing.tot
+    }
+    return card
 }

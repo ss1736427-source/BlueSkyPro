@@ -161,3 +161,48 @@ assert.ok(mainQml.includes('missionReleased: root.missionReleased'));
 assert.ok(rightQml.includes('else if (root.missionReleased)'));
 assert.ok(rightQml.includes('root.virtualPreviewRequested()'));
 console.log('UTC timing / local visual preview / revision and flight-release isolation PASS');
+
+// The UAV card is a read-only projection of the same calculation and playhead.
+vm.runInContext(`
+const cardRef={...reference,aircraft:{id:'SIL-MAVIC-3E',recordOrigin:'SIL_FIXTURE',
+ referenceModelId:'DJI-MAVIC-3E',configurationId:'MAVIC-3E-STANDARD'}};
+const waiting=virtualAircraftCard(cardRef,null,null,null,null,false,null);
+check(waiting.id==='SIL-MAVIC-3E' && waiting.scenario && waiting.battery===null && waiting.speed===null);
+check(waiting.missionRemainingSeconds===null && waiting.stateTone==='idle');
+const planned=virtualAircraftCard(cardRef,replayRoute,replayPerf,replayTiming,null,false,local);
+check(planned.speed===replayPerf.rows[1].speedMps && planned.height===replayStart.altitudeM);
+check(planned.battery===100 && planned.batteryEnd===replayPerf.remainingPercent);
+check(planned.missionRemainingSeconds===replayPerf.durationS && planned.stateTone==='planned');
+check(planned.tot===replayTiming.tot && planned.eta===replayTiming.eta);
+const active=virtualAircraftCard(cardRef,replayRoute,replayPerf,replayTiming,replayMid,true,local);
+check(active.battery===replayMid.remainingPercent && active.height===replayMid.altitudeM);
+check(active.stateTone==='active' && active.missionStarted && active.missionRemainingSeconds<planned.missionRemainingSeconds);
+check(active.heading===String(Math.round(replayMid.headingDeg)%360) && active.wp==='2/3');
+check(active.speed===replayMid.speedMps && active.eet===formatElapsedHms(replayMid.elapsedS));
+check(active.engine===null && active.c2==='—' && active.gnss==='—' && active.link==='—');
+const finished=virtualAircraftCard(cardRef,replayRoute,replayPerf,replayTiming,replayEnd,false,local);
+check(finished.missionRemainingSeconds===0 && finished.stateTone==='complete' && finished.progress==='100.0%');
+check(finished.speed===null && finished.heading==='—' && finished.range==='0.00 км');
+check(finished.battery===replayPerf.remainingPercent && !finished.missionStarted);
+const stale=virtualAircraftCard(cardRef,replayRoute,replayPerf,replayTiming,{...replayMid,routeVersion:'v0'},true,local);
+check(stale.stateTone==='planned' && stale.battery===100 && !stale.missionStarted);
+const staleInput=virtualAircraftCard(cardRef,{...replayRoute,calculationInputVersion:'v99'},replayPerf,replayTiming,replayMid,true,local);
+check(staleInput.stateTone==='idle' && staleInput.battery===null);
+const stalePassport=virtualAircraftCard({...cardRef,passport:{...cardRef.passport,revision:'new'}},replayRoute,replayPerf,replayTiming,replayMid,true,local);
+check(stalePassport.stateTone==='idle' && stalePassport.battery===null);
+const blocked=virtualAircraftCard(cardRef,replayRoute,replayPerf,replayTiming,replayMid,true,{available:false});
+check(blocked.stateTone==='blocked' && blocked.battery===100 && !blocked.missionStarted);
+const depleted=virtualAircraftCard(cardRef,replayRoute,{...replayPerf,requiredPercent:105,remainingPercent:0},replayTiming,null,false,{available:false});
+check(depleted.energyDeficit && depleted.batteryEnd===0 && depleted.stateTone==='blocked');
+check(virtualAircraftCard({...cardRef,aircraft:{...cardRef.aircraft,id:'BS-001'}},replayRoute,replayPerf,replayTiming,null,false,local)===null);
+check(virtualAircraftCard({...cardRef,vehicle:{...cardRef.vehicle,recordOrigin:'PHYSICAL_LIVE'}},replayRoute,replayPerf,replayTiming,null,false,local)===null);
+check(cardRef.aircraft.battery===undefined && replayRoute.waypoints[1].altitudeM===b.altitudeM);
+`,editor);
+const fleetQml=fs.readFileSync(new URL('../qml/UAVFleetPanel.qml',import.meta.url),'utf8');
+const fleetForm=fs.readFileSync(new URL('../qml/UAVFleetPanelForm.ui.qml',import.meta.url),'utf8');
+assert.ok(mainQml.includes('virtualCard: root.virtualUavCard'));
+assert.ok(mainQml.includes('onDecisionRequested: if (!root.virtualExecutionEnabled)'));
+assert.ok(fleetQml.includes('running: !root.virtualMode && root.uavModel.some'));
+assert.ok(fleetQml.includes('root.virtualCard ? root.virtualCardSlot : []'));
+assert.ok(fleetForm.includes('root.virtualDisplayCard || modelData'));
+console.log('SIL UAV card assignment / live calculation / completion / stale and physical isolation PASS');

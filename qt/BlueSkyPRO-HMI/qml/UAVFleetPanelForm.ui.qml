@@ -4,6 +4,8 @@ Item {
     id: root
 
     property var displayModel: []
+    property var virtualDisplayCard: null
+    property bool virtualMode: false
     property int selectedIndex: -1
     property int settingsIndex: -1
     property var settingsParameters: ["ALT", "SPD", "BAT", "ENG"]
@@ -20,6 +22,7 @@ Item {
     property int dragTargetIndex: -1
 
     readonly property int maxParameterRows: {
+        if (root.virtualMode) return root.virtualDisplayCard ? Math.max(4,root.virtualDisplayCard.primaryParameters.length) : 4
         var count = 4
         for (var i = 0; i < root.displayModel.length; ++i)
             count = Math.max(count, root.displayModel[i].primaryParameters.length)
@@ -51,7 +54,8 @@ Item {
     property real engineCruisePercent: 60
 
     function formatMissionTime(value) {
-        var total = Math.max(0, Math.floor(Number(value) || 0))
+        if (!Number.isFinite(value) || value < 0) return "—"
+        var total = Math.max(0, Math.floor(value))
         var hours = Math.floor(total / 3600)
         var minutes = Math.floor((total % 3600) / 60)
         var seconds = total % 60
@@ -63,8 +67,10 @@ Item {
 
     // Remaining mission fraction: 100% before departure, decreasing to 0% at mission end.
     function missionProgress(data) {
-        var total = Math.max(1, Number(data.missionTotalSeconds) || 1)
-        var remaining = Math.max(0, Number(data.missionRemainingSeconds) || 0)
+        if (!Number.isFinite(data.missionTotalSeconds) || !Number.isFinite(data.missionRemainingSeconds)
+                || data.missionTotalSeconds <= 0) return 0
+        var total = data.missionTotalSeconds
+        var remaining = Math.max(0, data.missionRemainingSeconds)
         return Math.max(0, Math.min(1, remaining / total))
     }
 
@@ -134,6 +140,7 @@ Item {
                 id: cardRoot
                 required property int index
                 required property var modelData
+                readonly property var cardData: root.virtualMode ? (root.virtualDisplayCard || modelData) : modelData
 
                 readonly property int rowIndex: Math.floor(index / cardGrid.columnCount)
                 readonly property int columnIndex: index % cardGrid.columnCount
@@ -147,7 +154,7 @@ Item {
                 y: rowIndex * (height + cardGrid.gap)
                 radius: 5
                 color: index === root.selectedIndex ? "#F0111F30" : "#E60C1725"
-                border.color: modelData.state === "WARNING" ? root.red
+                border.color: cardRoot.cardData.state === "WARNING" || cardRoot.cardData.energyDeficit === true ? root.red
                               : index === root.selectedIndex ? root.cyan : root.divider
                 border.width: 1
 
@@ -182,7 +189,7 @@ Item {
                     Text {
                         width: parent.width - 34
                         anchors.verticalCenter: parent.verticalCenter
-                        text: modelData.modelName + "  ·  " + modelData.id
+                        text: cardRoot.cardData.modelName + "  ·  " + cardRoot.cardData.id + (cardRoot.cardData.recordOrigin === "DEMO_FIXTURE" ? " · DEMO" : "")
                         color: root.secondary
                         font.family: "IBM Plex Sans Condensed"
                         font.pixelSize: Math.max(10, Math.min(13, cardRoot.width / 34))
@@ -221,7 +228,7 @@ Item {
                         anchors.centerIn: parent
                         width: Math.min(parent.width - 8, 124)
                         height: Math.min(parent.height - 8, 92)
-                        source: modelData.imageSource
+                        source: cardRoot.cardData.imageSource
                         fillMode: Image.PreserveAspectFit
                         smooth: true
                         mipmap: true
@@ -246,7 +253,7 @@ Item {
                     spacing: 0
 
                     Repeater {
-                        model: modelData.primaryParameters
+                        model: cardRoot.cardData.primaryParameters
                         delegate: Item {
                             required property var modelData
                             width: metricColumn.width
@@ -267,14 +274,14 @@ Item {
                                 anchors.top: parent.top
                                 anchors.topMargin: 1
                                 text: modelData.value
-                                color: root.text
+                                color: (modelData.key === "BAT END" && cardRoot.cardData.energyDeficit === true) ? root.red : root.text
                                 font.family: "Roboto"
                                 font.pixelSize: Math.max(11, Math.min(13, cardRoot.width / 35))
                                 horizontalAlignment: Text.AlignRight
                             }
 
                             Rectangle {
-                                visible: modelData.key === "ENG"
+                                visible: modelData.key === "ENG" && Number.isFinite(cardRoot.cardData.engine)
                                 x: 0
                                 y: parent.height - 3
                                 width: parent.width
@@ -285,10 +292,10 @@ Item {
                                 Rectangle {
                                     x: 0
                                     y: 0
-                                    width: Math.max(2, parent.width * Math.max(0, Math.min(100, Number(cardRoot.modelData.engine))) / 100)
+                                    width: Math.max(2, parent.width * Math.max(0, Math.min(100, Number(cardRoot.cardData.engine))) / 100)
                                     height: parent.height
                                     radius: 1
-                                    color: root.engineLoadColor(cardRoot.modelData.engine)
+                                    color: root.engineLoadColor(cardRoot.cardData.engine)
                                 }
                             }
                         }
@@ -302,10 +309,10 @@ Item {
                     width: parent.width * 0.53
                     height: 28
                     spacing: 4
-                    visible: cardRoot.modelData.smartTools.length > 0
+                    visible: cardRoot.cardData.smartTools.length > 0
 
                     Repeater {
-                        model: cardRoot.modelData.smartTools
+                        model: cardRoot.cardData.smartTools
                         delegate: Rectangle {
                             required property var modelData
                             width: Math.max(54, smartToolLabel.implicitWidth + 14)
@@ -355,7 +362,7 @@ Item {
                     y: parent.height - 26
                     width: 52
                     height: 16
-                    text: root.formatMissionTime(modelData.missionRemainingSeconds)
+                    text: root.formatMissionTime(cardRoot.cardData.missionRemainingSeconds)
                     color: root.secondary
                     font.family: "Roboto"
                     font.pixelSize: 10
@@ -368,12 +375,14 @@ Item {
                     x: aircraftArea.x
                     y: parent.height - 42
                     width: aircraftArea.width
-                    text: modelData.state === "STBY" ? "STBY"
-                          : modelData.state === "READY" ? "READY"
-                          : modelData.state
-                    color: modelData.state === "READY" ? root.green
-                           : modelData.state === "STBY" ? root.cyan
-                           : modelData.state === "WARNING" ? root.red : root.amber
+                    text: cardRoot.cardData.state === "STBY" ? "STBY"
+                          : cardRoot.cardData.state === "READY" ? "READY"
+                          : cardRoot.cardData.state
+                    color: cardRoot.cardData.scenario ? (cardRoot.cardData.stateTone === "active" || cardRoot.cardData.stateTone === "complete" ? root.green
+                           : cardRoot.cardData.stateTone === "blocked" ? root.amber : root.cyan)
+                           : cardRoot.cardData.state === "READY" ? root.green
+                           : cardRoot.cardData.state === "STBY" ? root.cyan
+                           : cardRoot.cardData.state === "WARNING" ? root.red : root.amber
                     font.family: "Roboto"
                     font.pixelSize: Math.max(11, Math.min(13, cardRoot.width / 30))
                     font.bold: false
@@ -386,12 +395,13 @@ Item {
                     id: missionProgressIndicator
                     x: missionRemainingLabel.x + missionRemainingLabel.width + 8
                     y: missionRemainingLabel.y + (missionRemainingLabel.height - height) / 2
-                    width: Math.max(0, parent.width - x - 12) * root.missionProgress(cardRoot.modelData)
+                    width: Math.max(0, parent.width - x - 12) * root.missionProgress(cardRoot.cardData)
                     height: 0.5
                     z: 10
                     radius: 0
                     antialiasing: true
-                    color: root.green
+                    color: cardRoot.cardData.scenario ? (cardRoot.cardData.stateTone === "blocked" ? root.amber
+                           : cardRoot.cardData.stateTone === "planned" ? root.cyan : root.green) : root.green
                 }
 
                 MouseArea {
@@ -410,9 +420,18 @@ Item {
         }
     }
 
+    Text {
+        anchors.centerIn: parent
+        visible: root.virtualMode && !root.virtualDisplayCard
+        text: "V-FLT · БПЛА НЕ НАЗНАЧЕН"
+        color: root.muted
+        font.family: "Roboto"
+        font.pixelSize: 14
+    }
+
     Rectangle {
         id: settingsPopup
-        visible: root.settingsOpen
+        visible: root.settingsOpen && (!root.virtualMode || !!root.virtualDisplayCard)
         z: 500
         width: root.settingsPopupPreferredWidth
         height: Math.min(620, Math.max(360, parent.height * 0.72))
