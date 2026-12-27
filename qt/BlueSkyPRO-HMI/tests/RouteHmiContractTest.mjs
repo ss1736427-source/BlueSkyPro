@@ -54,3 +54,74 @@ check(transitSketch(normalized,'{}')===null);
 `,editor);
 assert.ok(qml.includes("l.id.startsWith('bluesky-')") && qml.includes("if(old!==routePointDisplayKey)source.setData(data)"));
 console.log('1686 indexed route, geometry-preserving transit and display contracts PASS');
+
+// Reference-only V-FLT performance: per-leg speed, time and energy.
+vm.runInContext(`
+const reference = {vehicle:{vehicleId:'SIL-MAVIC-3E',recordOrigin:'SIL_FIXTURE',
+ referenceModelId:'DJI-MAVIC-3E',configurationId:'MAVIC-3E-STANDARD'},
+ passport:{batteryEnergyWh:77,referenceFlightTimeMin:45,maximumHorizontalSpeedMps:15,
+ revision:'MAVIC-3E-STANDARD-PASSPORT-002',sourceReference:'reference'}};
+const perfRoute={...normalized,segments:[
+ {fromWaypointId:'A',toWaypointId:'B',nominalSpeedMps:5},
+ {fromWaypointId:'B',toWaypointId:'C',nominalSpeedMps:2.5}]};
+const perf=estimateVirtualRoutePerformance(perfRoute,reference,null);
+check(perf && perf.evidenceClass==='DERIVED_SCENARIO' && perf.windAssumption==='ZERO_WIND');
+check(perf.rows[0].elapsedS===0 && perf.rows[0].remainingPercent===100);
+check(perf.rows[1].speedMps===5 && perf.rows[2].speedMps===2.5);
+check(Math.abs(perf.durationS - (distance(a,b)/5+distance(b,c)/2.5))<1e-9);
+check(Math.abs(perf.powerW - 77/0.75)<1e-9);
+check(Math.abs(perf.remainingPercent - 100*(1-perf.durationS/2700))<1e-9);
+const capped=estimateVirtualRoutePerformance(perfRoute,reference,2);
+check(capped.terrainCapUsed && capped.durationS>perf.durationS && capped.remainingPercent<perf.remainingPercent);
+check(capped.rows[1].speedMps===2 && capped.rows[2].speedMps===2);
+const longRoute={...perfRoute,waypoints:[a,{...b,latitudeDeg:46.2},{...c,latitudeDeg:46.3}]};
+const long=estimateVirtualRoutePerformance(longRoute,reference,null);
+check(long.requiredPercent>100 && long.remainingPercent===0);
+check(!estimateVirtualRoutePerformance({...perfRoute,generatorId:'PHYSICAL'},reference,null));
+check(!estimateVirtualRoutePerformance(perfRoute,{...reference,vehicle:{...reference.vehicle,recordOrigin:'PHYSICAL_LIVE'}},null));
+check(!estimateVirtualRoutePerformance({...perfRoute,segments:[{fromWaypointId:'B',toWaypointId:'A',nominalSpeedMps:5},perfRoute.segments[1]]},reference,null));
+check(!estimateVirtualRoutePerformance({...perfRoute,segments:[{...perfRoute.segments[0],nominalSpeedMps:0},perfRoute.segments[1]]},reference,null));
+check(perfRoute.waypoints[1].longitudeDeg===7 && perfRoute.routeVersion==='v1');
+`,editor);
+console.log('V-FLT reference performance / terrain cap / depletion / isolation PASS');
+
+// Execute the actual map drag finalization functions with a fake bridge.
+// The restoration must not emit any edit or change the original route revision.
+const dragFns=qml.split('\n').filter(l=>/^\s*"function (routeReturnToOrigin|restoreDraggedRoute|finishRouteDrag)\(/.test(l)).map(l=>JSON.parse(l.trim().replace(/,$/,'')));
+assert.equal(dragFns.length,3);
+const dragCtx=vm.createContext({});
+vm.runInContext(dragFns.join('\n')+`
+let routeInputSignature='v1', routeDrag=null, routeData=null, edits=[], selections=[], redraws=0;
+const map={dragPan:{enable(){}},getCanvas(){return {style:{}}},triggerRepaint(){}};
+const routeControllerBridge={requestWaypointSelection(...args){selections.push(args)},
+ requestPreviewPosition(...args){edits.push(args)},editWaypointPosition(...args){edits.push(args)}};
+function applyRoute(){redraws++;}
+function prepare(touch=false,preview=true){
+ const originalData={features:[{geometry:{coordinates:[7,46]}},{properties:{kind:'intersection'}}]};
+ routeData={features:[{geometry:{coordinates:[7.01,46]}}]};
+ routeDrag={id:'B',version:'v1',preview,editable:true,signature:'v1',
+ original:[7,46],current:[7.01,46],originalData,start:[100,100],touch,
+ panWasEnabled:true,snapped:false,moved:true};
+}
+function check(value){if(!value)throw Error('route snap regression');}
+check(routeReturnToOrigin([100,100],106,100,false));
+check(!routeReturnToOrigin([100,100],107,100,false));
+check(routeReturnToOrigin([100,100],112,100,true));
+check(!routeReturnToOrigin([100,100],113,100,true));
+prepare();const rev=routeDrag.version;
+restoreDraggedRoute(routeDrag);
+check(routeDrag.current[0]===7 && routeData.features[1].properties.kind==='intersection');
+finishRouteDrag(false);
+check(edits.length===0 && selections.length===1 && routeInputSignature===rev);
+prepare();finishRouteDrag(false,{x:105,y:100});
+check(edits.length===0 && routeData.features.length===2);
+prepare(true);finishRouteDrag(false,{x:112,y:100});
+check(edits.length===0);
+prepare();finishRouteDrag(true);check(edits.length===0 && routeData.features.length===2);
+prepare();finishRouteDrag(false,{x:130,y:100});
+check(edits.length===1 && edits[0][0]==='v1' && edits[0][1]==='B' && edits[0][3]===7.01);
+prepare(false,false);finishRouteDrag(false,{x:104,y:100});check(edits.length===1);
+prepare();routeInputSignature='v2';finishRouteDrag(false,{x:130,y:100});
+check(edits.length===1 && routeInputSignature==='v2');
+`,dragCtx);
+console.log('route snap, cancellation, exact restoration and intentional edit PASS');

@@ -867,6 +867,21 @@ Item {
 
     property var simulationPreview: null
     property var transitSketch: null
+    property var virtualPerformanceReference: null
+    // A scenario estimate, never passed to the canonical controller or readiness gates.
+    readonly property var virtualRoutePerformance: {
+        var preview = root.simulationPreview
+        if (!preview || String(preview.missionId) !== root.missionId) return null
+        var following = root.terrainFollowingProfile
+        var currentTerrain = following && following.status === "CANDIDATE"
+                && root.visualTerrainProfileRouteId === String(preview.routeId)
+                && root.visualTerrainProfileRouteVersion === String(preview.routeVersion)
+                && root.visualTerrainProfileInputVersion === String(preview.calculationInputVersion)
+                && root.visualTerrainProfileMissionId === String(preview.missionId)
+        return SilEditor.estimateVirtualRoutePerformance(preview, root.virtualPerformanceReference,
+                                                         currentTerrain ? following.speedMps : null)
+    }
+    onVirtualRoutePerformanceChanged: Qt.callLater(root.rebuildTableRows)
     property var simulationLateralAlternatives: []
     property string lateralStatus: ""
     property string lateralAttemptedVersion: ""
@@ -1362,7 +1377,7 @@ Item {
         { label: "V_ПУТ\nм/с", w: 0.075, key: "groundspeed" },
         { label: "ВРЕМЯ\nмин", w: 0.075, key: "time" },
         { label: "Δh\nм", w: 0.06, key: "deltaHeight" },
-        { label: "ЭНЕРГИЯ\n%", w: 0.07, key: "energy" },
+        { label: "ОСТ. ЭНЕРГИИ\n%", w: 0.07, key: "energy" },
         { label: "ПРИМЕЧАНИЕ", w: 0.15, key: "note" }
     ]
     property var columnOrder: ["number", "type", "point", "course", "distance", "altitude",
@@ -1446,6 +1461,8 @@ Item {
         var rows = []
         var mandatory = root.mandatoryPoints.slice(0)
         var denominator = Math.max(1, routeModel.count - 1)
+        var performance = root.virtualRoutePerformance
+        var estimated = performance && performance.rows.length === routeModel.count
 
         // Route-bound mandatory points retain the identity and sequence slot
         // of their route waypoint. Standalone mandatory points are inserted
@@ -1464,6 +1481,8 @@ Item {
             var advisory = root.simulationPreview && plan && plan.status === "CANDIDATE"
             var elevation = advisory ? root.previewFollowingElevation(progress) : NaN
             var previousElevation = advisory && i > 0 ? root.previewFollowingElevation(root.routeProgressAt(i-1)) : NaN
+            var estimate = estimated && String(performance.rows[i].waypointId) === String(source.pointName)
+                    ? performance.rows[i] : null
             rows.push({
                 progress: bound ? Number(bound.progress) : progress,
                 order: i,
@@ -1473,13 +1492,14 @@ Item {
                 course: source.course,
                 distance: bound ? distanceAtProgress(bound.progress).toFixed(3) : source.distance,
                 altitude: bound ? String(bound.altitude) : source.altitude,
-                airspeed: source.airspeed,
-                groundspeed: advisory ? plan.speedMps.toFixed(1) : source.groundspeed,
-                time: advisory ? (root.previewDistances[i]/plan.speedMps/60).toFixed(2) : source.time,
+                airspeed: estimate ? estimate.speedMps.toFixed(1) : source.airspeed,
+                groundspeed: estimate ? estimate.speedMps.toFixed(1) : (advisory ? plan.speedMps.toFixed(1) : source.groundspeed),
+                time: estimate ? (estimate.elapsedS/60).toFixed(2) : (advisory ? (root.previewDistances[i]/plan.speedMps/60).toFixed(2) : source.time),
                 deltaHeight: Number.isFinite(elevation) && Number.isFinite(previousElevation)
                     ? (elevation-previousElevation).toFixed(1) : source.deltaHeight,
-                energy: source.energy,
-                note: advisory ? "SIL · без ветра / предварительно" : (bound !== null || Boolean(source.mandatory)) ? "Обязательная точка" : source.note,
+                energy: estimate ? estimate.remainingPercent.toFixed(1) : source.energy,
+                note: estimate ? (estimate.requiredPercent >= 100 ? "SIL · расчёт / дефицит энергии" : "SIL · расчёт / без ветра")
+                    : advisory ? "SIL · без ветра / предварительно" : (bound !== null || Boolean(source.mandatory)) ? "Обязательная точка" : source.note,
                 isMandatory: bound !== null || Boolean(source.mandatory),
                 mandatoryId: bound ? bound.id : "",
                 routeIndex: i
@@ -2383,7 +2403,9 @@ Item {
                                                 anchors.margins: 4
                                                 text: root.columnValue(routeRowDelegate.rowIndex, modelData.key)
                                                 color: modelData.key === "energy"
-                                                       ? (Number(root.columnValue(routeRowDelegate.rowIndex, modelData.key)) > 70 ? "#64FF00" : "#FFD339")
+                                                       ? (!Number.isFinite(Number(root.columnValue(routeRowDelegate.rowIndex, modelData.key))) ? root.muted
+                                                          : Number(root.columnValue(routeRowDelegate.rowIndex, modelData.key)) <= 0 ? "#FF3548"
+                                                          : Number(root.columnValue(routeRowDelegate.rowIndex, modelData.key)) > 70 ? "#64FF00" : "#FFD339")
                                                        : (modelData.key === "type" && root.tableRows[routeRowDelegate.rowIndex].isMandatory ? "#155BFF" : root.textColor)
                                                 font.family: "Roboto"
                                                 font.pixelSize: 10
@@ -2569,10 +2591,26 @@ Item {
                                 font.pixelSize: 9
                                 elide: Text.ElideRight
                             }
+                            Text {
+                                width: parent.width
+                                visible: !!root.virtualRoutePerformance
+                                text: {
+                                    var p = root.virtualRoutePerformance
+                                    return p ? "SIL · РАСЧЁТ БЕЗ ВЕТРА / ТОЛЬКО МАРШРУТ · "
+                                            + (p.durationS/60).toFixed(1) + " мин · " + p.consumptionWh.toFixed(1)
+                                            + " Вт·ч / " + p.requiredPercent.toFixed(1) + "% · "
+                                            + (p.requiredPercent >= 100 ? "ДЕФИЦИТ ЭНЕРГИИ / АКБ 0%" : "ОСТАТОК " + p.remainingPercent.toFixed(1) + "%")
+                                            + " · БЕЗ РЕЗЕРВА И ПОСАДКИ" : ""
+                                }
+                                color: root.virtualRoutePerformance && root.virtualRoutePerformance.requiredPercent >= 100 ? "#FF3548" : root.muted
+                                font.family: "Roboto"
+                                font.pixelSize: 10
+                                elide: Text.ElideRight
+                            }
                             Canvas {
                                 id: profileCanvas
                                 width: parent.width
-                                height: parent.height - 72
+                                height: Math.max(0, parent.height - 72 - (root.virtualRoutePerformance ? 16 : 0))
                                 onWidthChanged: requestPaint()
                                 onHeightChanged: requestPaint()
                                 Connections {
@@ -2998,6 +3036,8 @@ Item {
                                     property int dragRouteIndex: -1
                                     property string dragRouteVersion: ""
                                     property real startMouseY: 0
+                                    property real dragStartAltitude: 0
+                                    property string dragWaypointId: ""
                                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                                     function requestMandatory(kind, index, progress) {
                                         if (!root.simulationPreview) return
@@ -3026,14 +3066,23 @@ Item {
                                         dragRouteVersion = String(root.simulationPreview ? root.simulationPreview.routeVersion
                                                                   : root.routeController ? root.routeController.routeVersion : "")
                                         startMouseY = mouse.y
+                                        dragStartAltitude = Number(routeModel.get(hit).altitude)
+                                        dragWaypointId = String(routeModel.get(hit).pointName)
                                     }
                                     onReleased: {
                                         var currentVersion = String(root.simulationPreview ? root.simulationPreview.routeVersion
                                                                     : root.routeController ? root.routeController.routeVersion : "")
-                                        if (dragRouteIndex >= 0 && dragRouteVersion === currentVersion && Math.abs(mouse.y-startMouseY) > 3) {
-                                            var altitude = Number(routeModel.get(dragRouteIndex).altitude)
+                                        // Ignore a click or a drag returned to the original capture
+                                        // position. Preserve the precise original altitude and revision.
+                                        if (dragRouteIndex >= 0 && dragRouteIndex < routeModel.count
+                                                && dragRouteVersion === currentVersion
+                                                && String(routeModel.get(dragRouteIndex).pointName) === dragWaypointId
+                                                && Math.abs(mouse.y-startMouseY) > 6) {
+                                            var altitude = dragStartAltitude
                                                 + (startMouseY-mouse.y)/Math.max(1,plotBottom-plotTop)*root.profileAltitudeScaleMax()
-                                            root.editProfileAltitude(dragRouteIndex,Math.round(Math.max(0,Math.min(5000,altitude))))
+                                            var nextAltitude = Math.round(Math.max(0,Math.min(5000,altitude)))
+                                            if (Number.isFinite(nextAltitude) && Math.abs(nextAltitude-dragStartAltitude) > 1e-6)
+                                                root.editProfileAltitude(dragRouteIndex,nextAltitude)
                                         }
                                         dragRouteIndex = -1
                                     }

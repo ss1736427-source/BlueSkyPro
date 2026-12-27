@@ -838,6 +838,7 @@ Item {
             routeController: canonicalRouteController
             simulationPreview: root.silPreview
             transitSketch: root.silTransitSketch
+            virtualPerformanceReference: root.silPreview ? root.virtualMapping : null
             simulationLateralAlternatives: root.silPreview && !root.silPreview.manualDraft
                     && !root.silAutomaticAlternative ? (root.manualMt01Result.simulationLateralAlternatives || []) : []
             onLateralAlternativeAccepted: function(baseVersion, alternative) { root.acceptSilAlternative(baseVersion, alternative) }

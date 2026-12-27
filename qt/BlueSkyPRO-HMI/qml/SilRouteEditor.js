@@ -156,3 +156,62 @@ function transitSketch(route, missionJson) {
     return {origin: [o.longitudeDeg,o.latitudeDeg], departureM:departureM, returnM:returnM,
             evidenceClass:"UNVALIDATED_RETURN_TO_TAKEOFF_ASSUMPTION"}
 }
+
+
+// Representative, no-wind route estimate. The only supported passport fixture
+// is the bound MT-01 Mavic 3E; it is never an approved vehicle/energy model.
+// Constant speed on each leg, capped by a matching terrain-following candidate;
+// average reference consumption = battery Wh / published reference duration.
+// No transit sketch, takeoff/landing, dwell, payload, wind or battery ageing.
+// A depleted battery remains depleted; excess energy demand is not hidden.
+function estimateVirtualRoutePerformance(route, reference, terrainSpeedMps) {
+    if (!route || route.generatorId !== "MT01-SIL-PREVIEW" || !reference
+            || !reference.vehicle || !reference.passport
+            || reference.vehicle.vehicleId !== "SIL-MAVIC-3E"
+            || reference.vehicle.recordOrigin !== "SIL_FIXTURE"
+            || reference.vehicle.configurationId !== "MAVIC-3E-STANDARD"
+            || reference.vehicle.referenceModelId !== "DJI-MAVIC-3E")
+        return null
+    var passport = reference.passport
+    var battery = Number(passport.batteryEnergyWh)
+    var duration = Number(passport.referenceFlightTimeMin) * 60
+    var maximum = Number(passport.maximumHorizontalSpeedMps)
+    if (!(battery > 0) || !Number.isFinite(battery) || !(duration > 0) || !Number.isFinite(duration)
+            || !(maximum > 0) || !Number.isFinite(maximum)) return null
+    var points = toArray(route.waypoints), segments = toArray(route.segments)
+    if (!points || !segments || points.length < 2 || segments.length !== points.length-1) return null
+    var cap = Number(terrainSpeedMps)
+    var useTerrainCap = terrainSpeedMps !== null && terrainSpeedMps !== undefined
+        && Number.isFinite(cap) && cap > 0
+    var powerW = battery * 3600 / duration
+    var rows = [], elapsed = 0, distanceM = 0
+    function row(id, speed) {
+        var consumptionWh = powerW * elapsed / 3600
+        return {waypointId:String(id), speedMps:speed, elapsedS:elapsed,
+                distanceM:distanceM, consumptionWh:consumptionWh,
+                remainingPercent:Math.max(0, 100*(1-consumptionWh/battery)),
+                requiredPercent:100*consumptionWh/battery}
+    }
+    for (var i = 0; i < segments.length; ++i) {
+        var a = points[i], b = points[i+1], leg = segments[i]
+        if (!a.waypointId || !b.waypointId || String(leg.fromWaypointId) !== String(a.waypointId)
+                || String(leg.toWaypointId) !== String(b.waypointId)) return null
+        var nominal = Number(leg.nominalSpeedMps), length = distance(a,b)
+        if (!Number.isFinite(nominal) || nominal <= 0 || !Number.isFinite(length) || length <= 0) return null
+        var speed = Math.min(nominal, maximum, useTerrainCap ? cap : maximum)
+        if (i === 0) rows.push(row(a.waypointId, speed))
+        elapsed += length/speed
+        distanceM += length
+        if (!Number.isFinite(elapsed) || !Number.isFinite(distanceM)) return null
+        rows.push(row(b.waypointId, speed))
+    }
+    var last = rows[rows.length-1]
+    return {modelId:"MAVIC-3E-SIL-REFERENCE-ENERGY-001",
+            evidenceClass:"DERIVED_SCENARIO", routeId:String(route.routeId),
+            routeVersion:String(route.routeVersion), inputVersion:String(route.calculationInputVersion),
+            missionId:String(route.missionId), passportRevision:String(passport.revision || ""),
+            sourceReference:String(passport.sourceReference || ""), windAssumption:"ZERO_WIND",
+            batteryWh:battery, powerW:powerW, terrainCapUsed:useTerrainCap,
+            durationS:elapsed, distanceM:distanceM, consumptionWh:last.consumptionWh,
+            requiredPercent:last.requiredPercent, remainingPercent:last.remainingPercent, rows:rows}
+}
