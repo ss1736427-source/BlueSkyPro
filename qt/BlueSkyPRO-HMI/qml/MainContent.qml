@@ -208,7 +208,7 @@ Item {
             && String(p.missionId) === String(root.missionId)
             && String(p.missionVersion) === String(root.manualMissionVersion)
             && root.manualMt01Result.releaseTarget === "SIMULATOR_ONLY"
-            && root.manualMt01Result.esorvdSubmissionAllowed === false ? p : null
+            && root.manualMt01Result.esorvdSubmissionAllowed === false ? SilEditor.normalizeRoute(p) : null
     }
     property var silAutomaticAlternative: null
     property string silAutomaticSourceVersion: ""
@@ -232,12 +232,13 @@ Item {
         for (var i = 0; i < options.length; ++i) {
             if (SilEditor.sameRevision(options[i], alternative)) {
                 root.silAutomaticSourceVersion = String(root.silInitialPreview.routeVersion)
-                root.silAutomaticAlternative = options[i]
+                root.silAutomaticAlternative = SilEditor.normalizeRoute(options[i])
                 return
             }
         }
     }
 
+    readonly property var silTransitSketch: SilEditor.transitSketch(root.silPreview, root.manualMissionModelJson)
     property var silDraft: null
     property var silDraftBase: null
     property int silEditSequence: 0
@@ -790,6 +791,7 @@ Item {
                         var screen = missionProfileWindow.visualTerrainScreen
                         return {waypointId:String(p.waypointId), longitudeDeg:p.longitudeDeg, latitudeDeg:p.latitudeDeg,
                                 preview:true, routeVersion:String(root.silPreview.routeVersion),
+                                transitOrigin:i === 0 && root.silTransitSketch ? root.silTransitSketch.origin : null,
                                 selected:String(p.waypointId) === root.selectedRouteWaypointId,
                                 editable:i > 0 && i < root.silPreview.waypoints.length-1,
                                 terrainConflict: screen ? (screen.conflictSegments[i - 1] || "") : ""}
@@ -835,6 +837,7 @@ Item {
             visible: root.missionProfileOpen && root.activeTool !== "ADMIN"
             routeController: canonicalRouteController
             simulationPreview: root.silPreview
+            transitSketch: root.silTransitSketch
             simulationLateralAlternatives: root.silPreview && !root.silPreview.manualDraft
                     && !root.silAutomaticAlternative ? (root.manualMt01Result.simulationLateralAlternatives || []) : []
             onLateralAlternativeAccepted: function(baseVersion, alternative) { root.acceptSilAlternative(baseVersion, alternative) }

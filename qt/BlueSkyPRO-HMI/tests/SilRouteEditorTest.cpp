@@ -1,6 +1,7 @@
 #include <QCoreApplication>
 #include <QFile>
 #include <QJSEngine>
+#include <QVariantList>
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
@@ -14,6 +15,17 @@ int main(int argc, char **argv)
     QJSEngine engine;
     auto loaded = engine.evaluate(QString::fromUtf8(file.readAll()));
     assert(!loaded.isError());
+    const QVariantList variantPoints{
+        QVariantMap{{QStringLiteral("waypointId"), QStringLiteral("A")}},
+        QVariantMap{{QStringLiteral("waypointId"), QStringLiteral("B")}}
+    };
+    engine.globalObject().setProperty(QStringLiteral("variantPoints"),
+                                     engine.toScriptValue(variantPoints));
+    const auto variantTest = engine.evaluate(QStringLiteral(
+        "var normalized=normalizeRoute({routeId:'r',waypoints:variantPoints});"
+        "!!normalized && Array.isArray(normalized.waypoints) && "
+        "normalized.waypoints[1].waypointId==='B'"));
+    assert(!variantTest.isError() && variantTest.toBool());
     const auto test = engine.evaluate(QStringLiteral(R"JS(
 const base={generatorId:'MT01-SIL-PREVIEW',routeId:'r',routeVersion:'v1',
  calculationInputVersion:'i1',missionId:'m',missionVersion:'1',

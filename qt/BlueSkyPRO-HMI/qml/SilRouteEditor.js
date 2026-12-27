@@ -1,5 +1,41 @@
 // Isolated V-FLT draft editing. Never pass this projection to RouteController's
 // canonical load/validation API. All edits retain mission identity and require revalidation.
+// QML QVariantList is indexable but is not necessarily a native JS Array.
+function toArray(value) {
+    if (!value || (typeof value !== "object" && !Array.isArray(value))) return null
+    var n = Number(value.length)
+    if (!Number.isInteger(n) || n < 0 || n > 200000) return null
+    var out = []
+    for (var i = 0; i < n; ++i) {
+        if (value[i] === undefined || value[i] === null) return null
+        out.push(value[i])
+    }
+    return out
+}
+
+function normalizeRoute(route) {
+    if (!route) return null
+    var points = toArray(route.waypoints)
+    if (!points || points.length < 2) return null
+    var result = Object.assign({}, route)
+    result.waypoints = points
+    if (route.segments !== undefined) {
+        var segments = toArray(route.segments)
+        if (!segments) return null
+        result.segments = segments
+    }
+    return result
+}
+
+function bearing(a, b) {
+    var rad = Math.PI / 180
+    var lat1 = Number(a.latitudeDeg) * rad, lat2 = Number(b.latitudeDeg) * rad
+    var delta = (Number(b.longitudeDeg) - Number(a.longitudeDeg)) * rad
+    if (distance(a,b) < 0.01) return NaN
+    return (Math.atan2(Math.sin(delta)*Math.cos(lat2),
+        Math.cos(lat1)*Math.sin(lat2)-Math.sin(lat1)*Math.cos(lat2)*Math.cos(delta))/rad+360)%360
+}
+
 function clone(value) { return JSON.parse(JSON.stringify(value)) }
 
 function sameRevision(a, b) {
@@ -34,6 +70,7 @@ function interpolate(a, b, t) {
 }
 
 function edit(route, operation, revision) {
+    route = normalizeRoute(route)
     if (!route || route.generatorId !== "MT01-SIL-PREVIEW"
             || !Array.isArray(route.waypoints) || route.waypoints.length < 2
             || !Array.isArray(route.segments) || route.segments.length+1 !== route.waypoints.length)
@@ -98,4 +135,24 @@ function edit(route, operation, revision) {
     draft.manualDraft = true
     delete draft.speedProfile
     return {route:draft, selected:selected}
+}
+
+
+// Only a non-authoritative connector sketch. The current mission model supplies
+// a planned takeoff but has no separate landing site; return is an explicit
+// assumption, not a flight path, and must not enter RouteController.
+function transitSketch(route, missionJson) {
+    if (!route || route.generatorId !== "MT01-SIL-PREVIEW" || !route.waypoints || route.waypoints.length < 2)
+        return null
+    var model
+    try { model = JSON.parse(missionJson) } catch (e) { return null }
+    var o = model.origin
+    if (!o || o.originKind !== "PLANNED_TAKEOFF" || o.coordinateReferenceSystem !== "EPSG:4326"
+            || !Number.isFinite(o.longitudeDeg) || !Number.isFinite(o.latitudeDeg)
+            || Math.abs(o.longitudeDeg) > 180 || Math.abs(o.latitudeDeg) > 90) return null
+    var first = route.waypoints[0], last = route.waypoints[route.waypoints.length-1]
+    var departureM = distance(o,first), returnM = distance(last,o)
+    if (!Number.isFinite(departureM) || !Number.isFinite(returnM)) return null
+    return {origin: [o.longitudeDeg,o.latitudeDeg], departureM:departureM, returnM:returnM,
+            evidenceClass:"UNVALIDATED_RETURN_TO_TAKEOFF_ASSUMPTION"}
 }

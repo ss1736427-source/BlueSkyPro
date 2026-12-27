@@ -1,6 +1,7 @@
 import QtQuick
 import QtCore
 import "UavReferenceCatalog.js" as UavCatalog
+import "SilRouteEditor.js" as SilEditor
 
 Item {
     id: root
@@ -76,7 +77,7 @@ Item {
         root.visualTerrainProfileInputVersion = ""
         root.visualTerrainProfileMissionId = ""
         root.visualTerrainProfileStatus = "WAITING_FOR_CANONICAL_ROUTE"
-        root.requestVisualTerrainProfile()
+        Qt.callLater(root.requestVisualTerrainProfile)
     }
 
     Timer {
@@ -847,6 +848,8 @@ Item {
     property var routeController: null
     property var terrainDataService: null
     property string terrainApiKey: ""
+    onTerrainApiKeyChanged: Qt.callLater(root.requestVisualTerrainProfile)
+    onTerrainDataServiceChanged: Qt.callLater(root.requestVisualTerrainProfile)
     property var visualTerrainProfileSamples: []
     property string visualTerrainProfileSnapshotId: ""
     property string visualTerrainProfileStatus: "NOT_REQUESTED"
@@ -863,6 +866,7 @@ Item {
     property string terrainProfileSourceLabel: ""
 
     property var simulationPreview: null
+    property var transitSketch: null
     property var simulationLateralAlternatives: []
     property string lateralStatus: ""
     property string lateralAttemptedVersion: ""
@@ -965,6 +969,9 @@ Item {
             if (String(root.tableRows[i].pointName) === root.selectedWaypointId) {
                 routeTable.currentIndex = i
                 routeTable.positionViewAtIndex(i, ListView.Contain)
+                var p = Number(root.tableRows[i].progress)
+                if (Number.isFinite(p) && (root.profileFraction(p) < 0 || root.profileFraction(p) > 1))
+                    root.setProfileView(root.profileZoom, p - 0.5 / root.profileZoom)
                 break
             }
         }
@@ -1082,20 +1089,20 @@ Item {
     }
 
     function requestVisualTerrainProfile() {
-        if (!root.terrainDataService || !root.routeController
-                || typeof root.routeController.routeSnapshot !== "function") {
-            root.visualTerrainProfileSamples = []
-            root.visualTerrainProfileSnapshotId = ""
-            root.visualTerrainProfileStatus = "SERVICE_OR_ROUTE_UNAVAILABLE"
-            return
-        }
-        var snapshot = root.simulationPreview || root.routeController.routeSnapshot()
-        if (!snapshot || !snapshot.routeId || !snapshot.routeVersion
-                || !Array.isArray(snapshot.waypoints) || snapshot.waypoints.length < 2
+        var raw = root.simulationPreview || (root.routeController
+                && typeof root.routeController.routeSnapshot === "function"
+                ? root.routeController.routeSnapshot() : null)
+        var snapshot = SilEditor.normalizeRoute(raw)
+        if (!root.terrainDataService || !snapshot || !snapshot.routeId || !snapshot.routeVersion
+                || !snapshot.calculationInputVersion
                 || String(snapshot.missionId || "") !== String(root.missionId)) {
             root.visualTerrainProfileSamples = []
             root.visualTerrainProfileSnapshotId = ""
-            root.visualTerrainProfileStatus = "WAITING_FOR_CANONICAL_ROUTE"
+            root.visualTerrainProfileStatus = !root.terrainDataService ? "TERRAIN_SERVICE_UNAVAILABLE"
+                : !raw ? "WAITING_FOR_ROUTE"
+                : !snapshot ? "INVALID_ROUTE_WAYPOINTS"
+                : String(raw.missionId || "") !== String(root.missionId) ? "ROUTE_MISSION_MISMATCH"
+                : "ROUTE_LINEAGE_INCOMPLETE"
             return
         }
         var nextRouteId = String(snapshot.routeId)
@@ -1130,6 +1137,7 @@ Item {
         enabled: target !== null
         function onMissionVisualProfileReady(missionId, routeId, routeVersion,
                                              calculationInputVersion, samples) {
+            samples = SilEditor.toArray(samples)
             var pending = root.pendingLateralAlternative
             if (pending && String(missionId) === String(pending.route.missionId)
                     && String(routeId) === String(pending.route.routeId)
@@ -1418,6 +1426,22 @@ Item {
         return Number(point.progress)
     }
 
+    onTerrainFollowingProfileChanged: Qt.callLater(root.rebuildTableRows)
+    function previewFollowingElevation(progress) {
+        var samples = root.visualTerrainProfileSamples
+        if (!root.terrainFollowingProfile || root.terrainFollowingProfile.status !== "CANDIDATE" || samples.length < 2)
+            return NaN
+        var lo = 0, hi = samples.length - 1
+        while (hi-lo > 1) {
+            var mid = Math.floor((lo+hi)/2)
+            if (Number(samples[mid].progress) <= progress) lo = mid
+            else hi = mid
+        }
+        var a = samples[lo], b = samples[hi], span = Number(b.progress)-Number(a.progress)
+        if (!(span > 0) || progress < Number(a.progress)-1e-9 || progress > Number(b.progress)+1e-9) return NaN
+        var t = Math.max(0, Math.min(1, (progress-Number(a.progress))/span))
+        return Number(a.followingElevationM) + t*(Number(b.followingElevationM)-Number(a.followingElevationM))
+    }
     function rebuildTableRows() {
         var rows = []
         var mandatory = root.mandatoryPoints.slice(0)
@@ -1436,6 +1460,10 @@ Item {
                     break
                 }
             }
+            var plan = root.terrainFollowingProfile
+            var advisory = root.simulationPreview && plan && plan.status === "CANDIDATE"
+            var elevation = advisory ? root.previewFollowingElevation(progress) : NaN
+            var previousElevation = advisory && i > 0 ? root.previewFollowingElevation(root.routeProgressAt(i-1)) : NaN
             rows.push({
                 progress: bound ? Number(bound.progress) : progress,
                 order: i,
@@ -1443,14 +1471,15 @@ Item {
                 pointName: source.pointName,
                 coordinates: source.coordinates,
                 course: source.course,
-                distance: bound ? distanceAtProgress(bound.progress).toFixed(1) : source.distance,
-                altitude: bound ? Math.round(Number(bound.altitude)) : source.altitude,
+                distance: bound ? distanceAtProgress(bound.progress).toFixed(3) : source.distance,
+                altitude: bound ? String(bound.altitude) : source.altitude,
                 airspeed: source.airspeed,
-                groundspeed: source.groundspeed,
-                time: source.time,
-                deltaHeight: source.deltaHeight,
+                groundspeed: advisory ? plan.speedMps.toFixed(1) : source.groundspeed,
+                time: advisory ? (root.previewDistances[i]/plan.speedMps/60).toFixed(2) : source.time,
+                deltaHeight: Number.isFinite(elevation) && Number.isFinite(previousElevation)
+                    ? (elevation-previousElevation).toFixed(1) : source.deltaHeight,
                 energy: source.energy,
-                note: (bound !== null || Boolean(source.mandatory)) ? "Обязательная точка" : source.note,
+                note: advisory ? "SIL · без ветра / предварительно" : (bound !== null || Boolean(source.mandatory)) ? "Обязательная точка" : source.note,
                 isMandatory: bound !== null || Boolean(source.mandatory),
                 mandatoryId: bound ? bound.id : "",
                 routeIndex: i
@@ -1483,7 +1512,7 @@ Item {
                 pointName: "Обязательная точка",
                 coordinates: coords,
                 course: "—",
-                distance: distanceAtProgress(mp).toFixed(1),
+                distance: distanceAtProgress(mp).toFixed(3),
                 altitude: Math.round(Number(point.altitude)),
                 airspeed: "—",
                 groundspeed: "—",
@@ -1507,7 +1536,7 @@ Item {
     function distanceAtProgress(progress) {
         if (routeModel.count < 2) return 0
         var p = Math.max(0, Math.min(1, Number(progress)))
-        if (root.previewDistances.length) return p * root.previewDistances[root.previewDistances.length-1]
+        if (root.previewDistances.length) return p * root.previewDistances[root.previewDistances.length-1] / 1000
         var scaled = p * (routeModel.count - 1)
         var index = Math.min(routeModel.count - 2, Math.floor(scaled))
         var fraction = scaled - index
@@ -1607,6 +1636,22 @@ Item {
     // Use the same great-circle distance axis as TerrainRgbRouteSampler.
     // Index spacing would stretch short turn segments and compress long swaths.
     property var previewDistances: []
+    property real profileZoom: 1
+    property real profileViewStart: 0
+    function profileFraction(progress) { return (Number(progress) - root.profileViewStart) * root.profileZoom }
+    function setProfileView(zoom, start) {
+        root.profileZoom = Math.max(1, Math.min(32, zoom))
+        root.profileViewStart = Math.max(0, Math.min(1 - 1 / root.profileZoom, start))
+        profileCanvas.requestPaint()
+    }
+    function changeProfileZoom(factor, fraction) {
+        var old = root.profileZoom, next = Math.max(1, Math.min(32, old * factor))
+        var anchor = root.profileViewStart + fraction / old
+        root.setProfileView(next, anchor - fraction / next)
+    }
+    function panProfile(direction) {
+        root.setProfileView(root.profileZoom, root.profileViewStart + direction * 0.6 / root.profileZoom)
+    }
     function previewAxis(points) {
         var axis = [0], rad = Math.PI / 180
         for (var i = 1; i < points.length; ++i) {
@@ -1642,7 +1687,8 @@ Item {
                 pointName: String(p.waypointId),
                 mandatory: Boolean(p.mandatory),
                 coordinates: Number(p.latitudeDeg).toFixed(6) + ", " + Number(p.longitudeDeg).toFixed(6),
-                course: "—", distance: root.previewDistances[i].toFixed(1), altitude: String(p.altitudeM),
+                course: i > 0 && Number.isFinite(SilEditor.bearing(points[i-1], p)) ? SilEditor.bearing(points[i-1], p).toFixed(1) : "—",
+                distance: (root.previewDistances[i] / 1000).toFixed(3), altitude: String(p.altitudeM),
                 airspeed: "—", groundspeed: "—", time: "—", deltaHeight: "—",
                 energy: "—", note: p.mandatory ? "Обязательная точка" : "Не рассчитано"
             })
@@ -2363,21 +2409,24 @@ Item {
                                                 TextInput {
                                                     anchors.fill: parent
                                                     anchors.margins: 2
-                                                    text: root.columnValue(routeRowDelegate.rowIndex, "altitude")
+                                                    text: Number(root.columnValue(routeRowDelegate.rowIndex, "altitude")).toFixed(1)
                                                     color: root.selectedAltitudeRowIndex === routeRowDelegate.rowIndex ? "#FFFFFF" : root.textColor
                                                     font.family: "Roboto"
                                                     font.pixelSize: 11
                                                     horizontalAlignment: Text.AlignHCenter
                                                     verticalAlignment: Text.AlignVCenter
                                                     selectByMouse: true
-                                                    validator: IntValidator { bottom: 0; top: 5000 }
+                                                    validator: DoubleValidator { bottom: 0; top: 5000; decimals: 2; notation: DoubleValidator.StandardNotation }
+                                                    property bool userEdited: false
+                                                    onTextEdited: userEdited = true
                                                     onActiveFocusChanged: {
                                                         if (activeFocus)
                                                             root.selectedAltitudeRowIndex = routeRowDelegate.rowIndex
                                                     }
                                                     onEditingFinished: {
-                                                        root.setTableAltitude(routeRowDelegate.rowIndex, text)
-                                                        text = Qt.binding(function() { return root.columnValue(routeRowDelegate.rowIndex, "altitude") })
+                                                        if (userEdited && acceptableInput) root.setTableAltitude(routeRowDelegate.rowIndex, text)
+                                                        userEdited = false
+                                                        text = Qt.binding(function() { return Number(root.columnValue(routeRowDelegate.rowIndex, "altitude")).toFixed(1) })
                                                     }
                                                 }
                                             }
@@ -2503,14 +2552,17 @@ Item {
                             Text {
                                 width: parent.width
                                 visible: true
-                                text: root.validatedTerrainProfileSamples.length >= 2
+                                text: (root.validatedTerrainProfileSamples.length >= 2
                                       ? "РЕЛЬЕФ: " + (root.terrainProfileSourceLabel || "DEM")
                                         + " · " + root.terrainProfileVerticalDatum
                                         + " · SNAPSHOT " + root.terrainProfileSnapshotId
                                       : (root.visualTerrainProfileSamples.length >= 2
                                          ? "РЕЛЬЕФ: MAPTILER TERRAIN RGB · VISUAL ONLY · DATUM UNKNOWN · SNAPSHOT "
                                            + root.visualTerrainProfileSnapshotId.slice(-12)
-                                         : "РЕЛЬЕФ: " + root.visualTerrainProfileStatus)
+                                         : "РЕЛЬЕФ: " + root.visualTerrainProfileStatus))
+                                        + (root.transitSketch ? " · ЭСКИЗ: вылет " + (root.transitSketch.departureM/1000).toFixed(2)
+                                            + " км / возврат к взлёту " + (root.transitSketch.returnM/1000).toFixed(2)
+                                            + " км · НЕ ПРОВЕРЕНО" : "")
                                 color: root.validatedTerrainProfileSamples.length >= 2 ? "#8FCB78"
                                        : (root.visualTerrainProfileSamples.length >= 2 ? root.muted : "#FFD339")
                                 font.family: "Roboto"
@@ -2543,6 +2595,9 @@ Item {
                                     ctx.clearRect(0, 0, width, height)
                                     var left = 42, right = width - 12, top = 18, bottom = height - 28
                                     var plotW = right - left, plotH = bottom - top
+                                    if (plotW <= 0 || plotH <= 0) return
+                                    var altitudeScale = root.profileAltitudeScaleMax()
+                                    var xAt = function(p) { return left + plotW * root.profileFraction(p) }
                                     ctx.strokeStyle = "#17384A"
                                     ctx.lineWidth = 1
                                     for (var gy = 0; gy <= 4; gy++) {
@@ -2556,6 +2611,7 @@ Item {
                                     // Terrain uses the right-hand elevation scale. For a virtual AGL
                                     // preview the sampled trajectory is also drawn in that same scale,
                                     // with advisory conflicts only. The AGL editing scale stays separate.
+                                    ctx.save(); ctx.beginPath(); ctx.rect(left, top, plotW, plotH); ctx.clip()
                                     var terrain = root.validatedTerrainProfileSamples.length >= 2
                                             ? root.validatedTerrainProfileSamples
                                             : root.visualTerrainProfileSamples
@@ -2588,17 +2644,17 @@ Item {
                                             return bottom - ((value - terrainMin) / (terrainMax - terrainMin)) * plotH
                                         }
                                         ctx.beginPath()
-                                        ctx.moveTo(left + plotW * terrain[0].progress, bottom)
+                                        ctx.moveTo(xAt(terrain[0].progress), bottom)
                                         for (var t = 0; t < terrain.length; ++t)
-                                            ctx.lineTo(left + plotW * terrain[t].progress,
+                                            ctx.lineTo(xAt(terrain[t].progress),
                                                        terrainY(terrain[t].elevationM))
-                                        ctx.lineTo(left + plotW * terrain[terrain.length - 1].progress, bottom)
+                                        ctx.lineTo(xAt(terrain[terrain.length - 1].progress), bottom)
                                         ctx.closePath()
                                         ctx.fillStyle = "rgba(72,132,66,0.30)"
                                         ctx.fill()
                                         ctx.beginPath()
                                         for (var tl = 0; tl < terrain.length; ++tl) {
-                                            var terrainX = left + plotW * terrain[tl].progress
+                                            var terrainX = xAt(terrain[tl].progress)
                                             var terrainLineY = terrainY(terrain[tl].elevationM)
                                             if (tl === 0) ctx.moveTo(terrainX, terrainLineY)
                                             else ctx.lineTo(terrainX, terrainLineY)
@@ -2613,8 +2669,8 @@ Item {
                                             for (var vi = 1; vi < terrain.length; ++vi) {
                                                 var a = terrain[vi - 1], b = terrain[vi]
                                                 ctx.beginPath()
-                                                ctx.moveTo(left + plotW * a.progress, terrainY(a.visualTrajectoryElevationM))
-                                                ctx.lineTo(left + plotW * b.progress, terrainY(b.visualTrajectoryElevationM))
+                                                ctx.moveTo(xAt(a.progress), terrainY(a.visualTrajectoryElevationM))
+                                                ctx.lineTo(xAt(b.progress), terrainY(b.visualTrajectoryElevationM))
                                                 ctx.strokeStyle = a.visualIntersection || b.visualIntersection
                                                         ? "#FF3548"
                                                         : a.visualBelowMinimum || b.visualBelowMinimum ? "#FFD339" : "#B5E5FF"
@@ -2624,27 +2680,26 @@ Item {
                                             ctx.setLineDash([])
                                             if (following) {
                                                 ctx.beginPath()
-                                                ctx.moveTo(left + plotW * terrain[0].progress,
+                                                ctx.moveTo(xAt(terrain[0].progress),
                                                            terrainY(terrain[0].followingElevationM))
                                                 for (var fi = 1; fi < terrain.length; ++fi) {
                                                     var f0 = terrain[fi - 1], f1 = terrain[fi]
-                                                    var dx = plotW * (f1.progress - f0.progress)
+                                                    var dx = plotW * root.profileZoom * (f1.progress - f0.progress)
                                                     var ds = f1.distanceM - f0.distanceM
-                                                    var x0 = left + plotW * f0.progress
+                                                    var x0 = xAt(f0.progress)
                                                     ctx.bezierCurveTo(x0 + dx/3, terrainY(f0.followingElevationM + f0.followingSlope*ds/3),
                                                                       x0 + 2*dx/3, terrainY(f1.followingElevationM - f1.followingSlope*ds/3),
                                                                       x0 + dx, terrainY(f1.followingElevationM))
                                                 }
-                                                ctx.strokeStyle = "#55C9C7"
-                                                ctx.lineWidth = 0.8
+                                                ctx.strokeStyle = "#6CDDD9"
+                                                ctx.lineWidth = 1.15
                                                 ctx.stroke()
                                             }
                                         }
                                         ctx.fillStyle = "#8FCB78"
                                         ctx.font = "10px sans-serif"
                                         ctx.textAlign = "right"
-                                        ctx.fillText(Math.round(terrainMax) + " m", right + 30, top + 4)
-                                        ctx.fillText(Math.round(terrainMin) + " m", right + 30, bottom)
+
                                         ctx.textAlign = "start"
                                     }
                                     // Altitude restriction
@@ -2686,11 +2741,11 @@ Item {
                                         profileNodes[pn].routeNumber = pn + 1
                                     ctx.beginPath()
                                     for (var p = 0; p < profileNodes.length; p++) {
-                                        var px = left + plotW * profileNodes[p].progress
-                                        var py = bottom - (profileNodes[p].altitude / root.profileAltitudeScaleMax()) * plotH
+                                        var px = xAt(profileNodes[p].progress)
+                                        var py = bottom - (profileNodes[p].altitude / altitudeScale) * plotH
                                         if (p === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py)
                                     }
-                                    ctx.strokeStyle = "#55C9C7"; ctx.lineWidth = 0.8; ctx.stroke()
+                                    ctx.strokeStyle = "#6CDDD9"; ctx.lineWidth = 1.15; ctx.stroke()
                                     // Keep numbering in the route table; only label selected,
                                     // mandatory and terminal points on the profile.
                                     for (var rn = 0; rn < profileNodes.length; rn++) {
@@ -2699,15 +2754,16 @@ Item {
                                                 && String(routeModel.get(routeNode.waypoint).pointName) === root.selectedWaypointId
                                         if (!selectedNode && !routeNode.mandatory && rn !== 0 && rn !== profileNodes.length - 1)
                                             continue
-                                        var labelX = left + plotW * routeNode.progress
-                                        var labelY = bottom - (routeNode.altitude / root.profileAltitudeScaleMax()) * plotH - 17
+                                        var labelX = xAt(routeNode.progress)
+                                        if (labelX < left || labelX > right) continue
+                                        var labelY = bottom - (routeNode.altitude / altitudeScale) * plotH - 17
                                         ctx.beginPath(); ctx.arc(labelX, labelY, 6, 0, Math.PI * 2)
                                         ctx.fillStyle = routeNode.waypoint !== undefined
                                                 && String(routeModel.get(routeNode.waypoint).pointName) === root.selectedWaypointId
                                                 ? "#176C79" : routeNode.mandatory ? "#155BFF" : "#071321"
                                         ctx.fill()
                                         ctx.strokeStyle = routeNode.mandatory ? "#8DB7FF" : root.cyan
-                                        ctx.lineWidth = 0.8; ctx.stroke()
+                                        ctx.lineWidth = 1.15; ctx.stroke()
                                         ctx.fillStyle = "#FFFFFF"; ctx.font = "10px sans-serif"
                                         ctx.textAlign = "center"; ctx.textBaseline = "middle"
                                         ctx.fillText(String(routeNode.routeNumber), labelX, labelY)
@@ -2725,20 +2781,22 @@ Item {
                                                 break
                                             }
                                         }
-                                        var mx = left + plotW * nodeProgress
-                                        var my = bottom - (nodeAltitude / root.profileAltitudeScaleMax()) * plotH
+                                        var mx = xAt(nodeProgress)
+                                        if (mx < left || mx > right) continue
+                                        var my = bottom - (nodeAltitude / altitudeScale) * plotH
                                         var active = String(routeModel.get(m).pointName) === root.selectedWaypointId
                                         if (!active && m !== 0 && m !== alts.length - 1
                                                 && Math.hypot(mx-lastMarkerX,my-lastMarkerY)<7)
                                             continue
-                                        ctx.beginPath(); ctx.arc(mx, my, active ? 3 : (m===0 || m===alts.length-1 ? 2.5 : 1), 0, Math.PI * 2)
-                                        ctx.fillStyle = active ? "#FFFFFF" : "#55C9C7"; ctx.fill()
+                                        ctx.beginPath(); ctx.arc(mx, my, active ? 3 : (m===0 || m===alts.length-1 ? 2.5 : 1.5), 0, Math.PI * 2)
+                                        ctx.fillStyle = active ? "#FFFFFF" : "#6CDDD9"; ctx.fill()
                                         lastMarkerX = mx; lastMarkerY = my
                                     }
                                     for (var mi2 = 0; mi2 < root.mandatoryPoints.length; mi2++) {
                                         var mandatory = root.mandatoryPoints[mi2]
-                                        var mandatoryX = left + plotW * Number(mandatory.progress)
-                                        var mandatoryY = bottom - (Number(mandatory.altitude) / root.profileAltitudeScaleMax()) * plotH
+                                        var mandatoryX = xAt(Number(mandatory.progress))
+                                        if (mandatoryX < left || mandatoryX > right) continue
+                                        var mandatoryY = bottom - (Number(mandatory.altitude) / altitudeScale) * plotH
                                         ctx.strokeStyle = "#155BFF"; ctx.lineWidth = 2; ctx.setLineDash([4, 3])
                                         ctx.beginPath(); ctx.moveTo(mandatoryX, mandatoryY + 10); ctx.lineTo(mandatoryX, bottom); ctx.stroke()
                                         ctx.setLineDash([])
@@ -2747,36 +2805,28 @@ Item {
                                         ctx.fillStyle = "#FFFFFF"; ctx.font = "bold 11px sans-serif"
                                         ctx.fillText("ОБЯЗАТЕЛЬНАЯ", Math.min(right - 105, mandatoryX + 13), Math.max(top + 13, mandatoryY - 25))
                                     }
+                                    ctx.restore()
+                                    if (terrain.length >= 2) {
+                                        ctx.fillStyle = "#8FCB78"; ctx.font = "10px sans-serif"; ctx.textAlign = "right"
+                                        ctx.fillText(Math.round(terrainMax) + " m", right, top + 10)
+                                        ctx.fillText(Math.round(terrainMin) + " m", right, bottom - 3)
+                                        ctx.textAlign = "start"
+                                    }
                                     ctx.fillStyle = "#DCE8F2"; ctx.font = "11px sans-serif"
                                     ctx.fillText("Маршрут AGL, м", 3, 12)
                                     if (terrain.length >= 2) ctx.fillText(root.validatedTerrainProfileSamples.length >= 2
                                         ? "Рельеф AMSL, м" : "Рельеф · VISUAL ONLY, м", right - 150, 12)
-                                    // Time axis: elapsed mission time, from departure to planned ETA.
-                                    ctx.fillText("Время полёта", Math.max(45, width / 2 - 35), height - 4)
-                                    ctx.fillText("00:00", left - 18, bottom + 14)
-                                    ctx.fillText(String(root.profileAltitudeScaleMax()), left - 32, top + 4)
-                                    var durationMinutes = root.terrainFollowingProfile
-                                            && root.terrainFollowingProfile.status === "CANDIDATE"
-                                            ? root.terrainFollowingProfile.durationS / 60 : 0
-                                    var timeLabel = function(total) {
-                                        var minute = Math.floor(total)
-                                        var hours = Math.floor(minute / 60)
-                                        var minutes = minute % 60
-                                        return (hours < 10 ? "0" : "") + hours + ":" + (minutes < 10 ? "0" : "") + minutes
-                                    }
-                                    ctx.fillText(durationMinutes > 0 ? timeLabel(durationMinutes) : "—", right - 24, bottom + 14)
-                                    for (var ti = 1; ti < 8 && durationMinutes > 0; ti++) {
-                                        var totalMinutes = Math.floor(durationMinutes * ti / 8)
-                                        var hours = Math.floor(totalMinutes / 60)
-                                        var minutes = totalMinutes % 60
-                                        var label = (hours < 10 ? "0" : "") + hours + ":" +
-                                                    (minutes < 10 ? "0" : "") + minutes
-                                        ctx.fillText(label, left + plotW * ti / 8 - 15, bottom + 14)
+                                    ctx.fillText("Дистанция, км", Math.max(45, width / 2 - 35), height - 4)
+                                    ctx.fillText(String(altitudeScale), left - 32, top + 4)
+                                    for (var tick = 0; tick <= 8; ++tick) {
+                                        var at = root.profileViewStart + tick / (8 * root.profileZoom)
+                                        ctx.fillText(root.distanceAtProgress(at).toFixed(2),
+                                            Math.min(right - 25, left + plotW * tick / 8), bottom + 14)
                                     }
 
                                     // Aircraft marker: live telemetry takes priority. In the
                                     // design preview, show a clearly marked sample position.
-                                    if (root.liveFlightActive || root.showAircraftPreview) {
+                                    if (alts.length >= 2 && (root.liveFlightActive || root.showAircraftPreview)) {
                                         var markerDistance = root.liveFlightActive ? root.liveDistanceKm : root.previewDistanceKm
                                         var progress = root.plannedDistanceKm > 0
                                                 ? Math.max(0, Math.min(1, markerDistance / root.plannedDistanceKm)) : 0
@@ -2787,9 +2837,10 @@ Item {
                                         var markerAlt = root.liveFlightActive && root.liveAltitudeM > 0
                                                         ? root.liveAltitudeM
                                                         : (root.liveFlightActive ? routeAlt : root.previewAltitudeM)
-                                        var aircraftX = left + plotW * progress
-                                        var aircraftY = bottom - (markerAlt / root.profileAltitudeScaleMax()) * plotH
+                                        var aircraftX = xAt(progress)
+                                        var aircraftY = bottom - (markerAlt / altitudeScale) * plotH
 
+                                        if (aircraftX < left || aircraftX > right) return
                                         // Halo and vertical leader make the aircraft easy to locate.
                                         ctx.strokeStyle = "#FFFFFF"
                                         ctx.lineWidth = 1
@@ -2844,6 +2895,34 @@ Item {
                                     }
                                 }
 
+                                Row {
+                                    z: 40
+                                    anchors.top: parent.top
+                                    anchors.right: parent.right
+                                    anchors.topMargin: 20
+                                    anchors.rightMargin: 6
+                                    spacing: 3
+                                    Repeater {
+                                        model: ["←", "−", "1:1", "+", "→"]
+                                        delegate: Rectangle {
+                                            width: 36; height: 30
+                                            radius: 3
+                                            color: "#0D2635"
+                                            border.color: "#31566A"
+                                            Text { anchors.centerIn: parent; color: root.cyan; text: modelData; font.pixelSize: 13 }
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                onClicked: {
+                                                    if (modelData === "←") root.panProfile(-1)
+                                                    else if (modelData === "→") root.panProfile(1)
+                                                    else if (modelData === "−") root.changeProfileZoom(0.5, 0.5)
+                                                    else if (modelData === "+") root.changeProfileZoom(2, 0.5)
+                                                    else root.setProfileView(1, 0)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                                 MouseArea {
                                     id: mandatoryPointMouse
                                     // MouseArea is a child of Canvas: use Canvas-local coordinates.
@@ -2862,22 +2941,33 @@ Item {
                                     property real plotTop: 18
                                     property real plotBottom: height - 28
 
+                                    onWheel: {
+                                        if (wheel.x < plotLeft || wheel.x > plotRight || wheel.y < plotTop || wheel.y > plotBottom)
+                                            return
+                                        root.changeProfileZoom(wheel.angleDelta.y > 0 ? 1.5 : 1/1.5,
+                                            (wheel.x-plotLeft) / Math.max(1, plotRight-plotLeft))
+                                        wheel.accepted = true
+                                    }
                                     function mandatoryPointAt(x, y) {
+                                        var altitudeScale = root.profileAltitudeScaleMax()
                                         var best = -1, bestD = 18 * 18
                                         for (var i = 0; i < root.mandatoryPoints.length; i++) {
-                                            var px = plotLeft + Number(root.mandatoryPoints[i].progress) * (plotRight - plotLeft)
-                                            var py = plotBottom - Number(root.mandatoryPoints[i].altitude) / root.profileAltitudeScaleMax() * (plotBottom - plotTop)
+                                            var px = plotLeft + root.profileFraction(root.mandatoryPoints[i].progress) * (plotRight - plotLeft)
+                                            if (px < plotLeft || px > plotRight) continue
+                                            var py = plotBottom - Number(root.mandatoryPoints[i].altitude) / altitudeScale * (plotBottom - plotTop)
                                             var dx = x - px, dy = y - py, d = dx * dx + dy * dy
                                             if (d <= bestD) { best = i; bestD = d }
                                         }
                                         return best
                                     }
                                     function routePointAt(x, y) {
+                                        var altitudeScale = root.profileAltitudeScaleMax()
                                         // Match the visible route nodes with a forgiving touch/mouse hit area.
                                         var best = -1, bestD = Infinity, secondD = Infinity
                                         for (var i = 0; i < routeModel.count; i++) {
-                                            var px = plotLeft + root.routeProgressAt(i) * (plotRight - plotLeft)
-                                            var py = plotBottom - Number(routeModel.get(i).altitude) / root.profileAltitudeScaleMax() * (plotBottom - plotTop)
+                                            var px = plotLeft + root.profileFraction(root.routeProgressAt(i)) * (plotRight - plotLeft)
+                                            if (px < plotLeft || px > plotRight) continue
+                                            var py = plotBottom - Number(routeModel.get(i).altitude) / altitudeScale * (plotBottom - plotTop)
                                             var dx = x - px, dy = y - py, d = Math.hypot(dx,dy)
                                             if (d < bestD) { secondD = bestD; best = i; bestD = d }
                                             else if (d < secondD) secondD = d
@@ -2886,13 +2976,14 @@ Item {
                                     }
 
                                     function nearestRouteProgress(x, y) {
+                                        var altitudeScale = root.profileAltitudeScaleMax()
                                         // Project the pointer onto every visible profile segment.
                                         var bestProgress = -1, bestDistance = 28 * 28
                                         for (var i = 0; i < routeModel.count - 1; i++) {
-                                            var x1 = plotLeft + root.routeProgressAt(i) * (plotRight - plotLeft)
-                                            var x2 = plotLeft + root.routeProgressAt(i+1) * (plotRight - plotLeft)
-                                            var y1 = plotBottom - Number(routeModel.get(i).altitude) / root.profileAltitudeScaleMax() * (plotBottom - plotTop)
-                                            var y2 = plotBottom - Number(routeModel.get(i + 1).altitude) / root.profileAltitudeScaleMax() * (plotBottom - plotTop)
+                                            var x1 = plotLeft + root.profileFraction(root.routeProgressAt(i)) * (plotRight - plotLeft)
+                                            var x2 = plotLeft + root.profileFraction(root.routeProgressAt(i+1)) * (plotRight - plotLeft)
+                                            var y1 = plotBottom - Number(routeModel.get(i).altitude) / altitudeScale * (plotBottom - plotTop)
+                                            var y2 = plotBottom - Number(routeModel.get(i + 1).altitude) / altitudeScale * (plotBottom - plotTop)
                                             var dx = x2 - x1, dy = y2 - y1
                                             var t = Math.max(0, Math.min(1, ((x-x1)*dx + (y-y1)*dy) / Math.max(1, dx*dx + dy*dy)))
                                             var qx = x1 + t*dx, qy = y1 + t*dy
@@ -2970,7 +3061,8 @@ Item {
                                         height: 22
                                         // Interactive handle is aligned to the exact Canvas plot geometry.
                                         z: 20
-                                        x: 42 + Number(modelData.progress) * (profileCanvas.width - 54) - width / 2
+                                        visible: root.profileFraction(modelData.progress) >= 0 && root.profileFraction(modelData.progress) <= 1
+                                        x: 42 + root.profileFraction(modelData.progress) * (profileCanvas.width - 54) - width / 2
                                         y: profileCanvas.height - 28
                                            - (Number(modelData.altitude) / root.profileAltitudeScaleMax()) * (profileCanvas.height - 46)
                                            - height / 2

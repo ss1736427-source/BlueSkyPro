@@ -108,6 +108,9 @@ void FaaNmsClient::setEnvironment(const QString &environment)
     if (m_environment == normalized) return;
     m_environment = normalized;
     ++m_environmentRevision;
+    m_queryAccessToken.clear();
+    m_queryCredentialFingerprint.clear();
+    m_queryTokenAge.invalidate();
     setStatus(QStringLiteral("NOT_TESTED"));
     setLastError({});
     const bool hadMission = m_pendingMissionQuery.has_value();
@@ -318,6 +321,17 @@ void FaaNmsClient::queryNotamsForScope(double latitude, double longitude,
     }
 
     m_queryInProgress = true;
+    const QByteArray fingerprint = QCryptographicHash::hash(
+        clientId.toUtf8() + '\0' + clientSecret.toUtf8(), QCryptographicHash::Sha256);
+    if (!m_queryAccessToken.isEmpty() && m_queryCredentialFingerprint == fingerprint
+        && m_queryTokenAge.isValid()
+        && m_queryTokenAge.elapsed() + 30000 < m_queryTokenLifetimeMs) {
+        requestNotams(m_queryAccessToken, latitude, longitude, radiusNm, missionScope);
+        return;
+    }
+    m_queryAccessToken.clear();
+    m_queryCredentialFingerprint.clear();
+    m_queryTokenAge.invalidate();
     QUrl tokenUrl = baseUrl();
     tokenUrl.setPath(QStringLiteral("/v1/auth/token"));
     QNetworkRequest tokenRequest(tokenUrl);
@@ -338,7 +352,7 @@ void FaaNmsClient::queryNotamsForScope(double latitude, double longitude,
     tokenTimeout->start(15000);
     connect(tokenReply, &QNetworkReply::finished, this,
             [this, tokenReply, tokenTimeout, latitude, longitude, radiusNm, missionScope,
-             revision = m_environmentRevision]() {
+             fingerprint, revision = m_environmentRevision]() {
         tokenTimeout->stop();
         const int http = tokenReply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const auto networkError = tokenReply->error();
@@ -371,6 +385,10 @@ void FaaNmsClient::queryNotamsForScope(double latitude, double longitude,
             finishNotamQuery(false, missionScope, QStringLiteral("FAA NMS OAuth response did not match documented token schema."));
             return;
         }
+        m_queryAccessToken = token;
+        m_queryCredentialFingerprint = fingerprint;
+        m_queryTokenLifetimeMs = static_cast<qint64>(expirySeconds) * 1000;
+        m_queryTokenAge.start();
         requestNotams(token, latitude, longitude, radiusNm, missionScope);
     });
 }
@@ -410,6 +428,11 @@ void FaaNmsClient::requestNotams(const QString &accessToken, double latitude,
         if (revision != m_environmentRevision) {
             finishNotamQuery(false, missionScope, QStringLiteral("FAA_NMS_ENVIRONMENT_CHANGED_DURING_QUERY"));
             return;
+        }
+        if (http == 401 || http == 403) {
+            m_queryAccessToken.clear();
+            m_queryCredentialFingerprint.clear();
+            m_queryTokenAge.invalidate();
         }
         if (networkError != QNetworkReply::NoError || http < 200 || http >= 300) {
             finishNotamQuery(false, missionScope, QStringLiteral("FAA NMS NOTAM query failed (HTTP %1, network error %2%3%4).")

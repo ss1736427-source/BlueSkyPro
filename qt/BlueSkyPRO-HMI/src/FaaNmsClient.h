@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QObject>
+#include <QElapsedTimer>
+#include <QByteArray>
 #include <QUrl>
 #include <QString>
 #include <QVariantList>
@@ -81,6 +83,11 @@ private:
     QString m_lastError;
     QString m_environment = QStringLiteral("STAGING");
     bool m_requestInProgress = false;
+    // Session only: reuse the token, not a different query's NOTAM evidence.
+    QString m_queryAccessToken;
+    QByteArray m_queryCredentialFingerprint;
+    QElapsedTimer m_queryTokenAge;
+    qint64 m_queryTokenLifetimeMs = 0;
     bool m_queryInProgress = false;
     quint64 m_environmentRevision = 0;
     struct QueryArea {
