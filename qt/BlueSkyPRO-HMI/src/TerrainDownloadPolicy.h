@@ -1,5 +1,30 @@
 #pragma once
 
+// Native DEM requests must be identifiable independently of browser map requests.
+inline constexpr const char *terrainNativeUserAgent = "BlueSkyPRO-DEM/1.0";
+
+enum class TerrainCredentialSource { DedicatedEnvironment, DedicatedVault, SharedMapKey, Missing };
+
+constexpr TerrainCredentialSource selectTerrainCredentialSource(
+    bool dedicatedEnvironment, bool dedicatedVault, bool sharedMapKey)
+{
+    if (dedicatedEnvironment) return TerrainCredentialSource::DedicatedEnvironment;
+    if (dedicatedVault) return TerrainCredentialSource::DedicatedVault;
+    if (sharedMapKey) return TerrainCredentialSource::SharedMapKey;
+    return TerrainCredentialSource::Missing;
+}
+
+constexpr const char *terrainCredentialSourceLabel(TerrainCredentialSource source)
+{
+    switch (source) {
+    case TerrainCredentialSource::DedicatedEnvironment: return "DEDICATED_ENV";
+    case TerrainCredentialSource::DedicatedVault: return "DEDICATED_VAULT";
+    case TerrainCredentialSource::SharedMapKey: return "SHARED_MAP";
+    case TerrainCredentialSource::Missing: return "MISSING";
+    }
+    return "MISSING";
+}
+
 // No URLs, credentials or response bodies in diagnostic codes.
 struct TerrainDownloadFailure {
     const char *code;

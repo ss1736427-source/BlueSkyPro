@@ -266,6 +266,7 @@ void TerrainDataService::startTile(const TileRequest &tile)
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::NoLessSafeRedirectPolicy);
     request.setRawHeader("Accept", "image/webp");
+    request.setRawHeader("User-Agent", terrainNativeUserAgent);
     QNetworkReply *reply = m_network.get(request);
     m_active.insert(reply, ActiveRequest{tile, {}});
     QTimer::singleShot(20000, reply, [this, reply]() {

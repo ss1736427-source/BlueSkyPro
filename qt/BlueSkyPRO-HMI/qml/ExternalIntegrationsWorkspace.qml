@@ -416,7 +416,7 @@ Item {
                         {title:"NOTAM / AIP",desc:"Аэронавигационные данные и ограничения.",status:root.notamSourceStatus,kind:"notam",state:root.notamSourceConfigured ? 1 : 2},
                         {title:"Погода (WX)",desc:"Ветер по маршруту и погода в выбранной точке.",status:"NOAA GFS  /  Open-Meteo",kind:"weather",state:1},
                         {title:"Карты и GIS",desc:"Картографические сервисы и спутниковые снимки.",status:"MapTiler · ключ настраивается отдельно",kind:"maps",state:1},
-                        {title:"Рельеф и препятствия",desc:"Цифровая модель рельефа, высоты и препятствия.",status:"Рельеф: тестовый запрос · препятствия: не настроены",kind:"terrain",state:1},
+                        {title:"Рельеф и препятствия",desc:"Цифровая модель рельефа, высоты и препятствия.",status:"MapTiler DEM · отдельный ключ · доступ не проверен",kind:"terrain",state:1},
                         {title:"БПЛА и автопилоты",desc:"MAVLink, телеметрия и управление.",status:"Адаптерный каталог в разработке",kind:"uav",state:0},
                         {title:"Связь и C2",desc:"Каналы связи, телеметрия и спутниковые системы.",status:"Не настроено",kind:"c2",state:0},
                         {title:"Страхование",desc:"Страховые сервисы и проверка покрытия.",status:"Провайдер не подключён",kind:"insurance",state:0},

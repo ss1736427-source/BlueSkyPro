@@ -938,7 +938,8 @@ Item {
             onWaypointSelected: function(version, waypointId, preview) { root.selectRoutePoint(version, waypointId, preview) }
             onPreviewEditRequested: function(version, operation) { root.editSilRoute(version, operation) }
             terrainDataService: typeof terrainDataServiceContext !== "undefined" ? terrainDataServiceContext : null
-            terrainApiKey: typeof mapTilerApiKey !== "undefined" ? mapTilerApiKey : ""
+            terrainApiKey: typeof terrainNativeApiKey !== "undefined" ? terrainNativeApiKey : ""
+            terrainCredentialSource: typeof terrainNativeCredentialSource !== "undefined" ? terrainNativeCredentialSource : "MISSING"
             missionId: root.missionId
             missionModelJson: root.activeMissionModelJson
             coverageBridge: typeof weatherCoverageBridge !== "undefined" ? weatherCoverageBridge : null

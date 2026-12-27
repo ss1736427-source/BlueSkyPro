@@ -861,6 +861,7 @@ Item {
     property var routeController: null
     property var terrainDataService: null
     property string terrainApiKey: ""
+    property string terrainCredentialSource: "MISSING"
     onTerrainApiKeyChanged: Qt.callLater(root.requestVisualTerrainProfile)
     onTerrainDataServiceChanged: Qt.callLater(root.requestVisualTerrainProfile)
     property var visualTerrainProfileSamples: []
@@ -2596,7 +2597,10 @@ Item {
                                       : (root.visualTerrainProfileSamples.length >= 2
                                          ? "РЕЛЬЕФ: MAPTILER TERRAIN RGB · VISUAL ONLY · DATUM UNKNOWN · SNAPSHOT "
                                            + root.visualTerrainProfileSnapshotId.slice(-12)
-                                         : "РЕЛЬЕФ: " + root.visualTerrainProfileStatus))
+                                         : "РЕЛЬЕФ: " + root.visualTerrainProfileStatus
+                                           + ((root.visualTerrainProfileStatus.indexOf("TERRAIN_TILE_AUTHORIZATION_FAILED") >= 0
+                                               || root.visualTerrainProfileStatus === "MAPTILER_CREDENTIAL_NOT_CONFIGURED")
+                                              ? " · ADMIN / DEM: " + root.terrainCredentialSource : "")))
                                         + (root.transitSketch ? " · ЭСКИЗ: вылет " + (root.transitSketch.departureM/1000).toFixed(2)
                                             + " км / возврат к взлёту " + (root.transitSketch.returnM/1000).toFixed(2)
                                             + " км · НЕ ПРОВЕРЕНО" : "")
