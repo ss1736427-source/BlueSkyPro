@@ -16,14 +16,16 @@ export function routeElevationRenderer(gl, mercator) {
     attach(gl.FRAGMENT_SHADER,`#version 300 es
         precision mediump float;
         out vec4 result;
-        void main(){result=vec4(0.196,1.0,1.0,1.0);}`);
+        uniform vec3 routeColor;
+        void main(){result=vec4(routeColor,1.0);}`);
     gl.linkProgram(program);
     if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
     const matrix=gl.getUniformLocation(program,'projection');
+    const color=gl.getUniformLocation(program,'routeColor');
     const vao=gl.createVertexArray(),buffer=gl.createBuffer();
     let source=null,origin=null,count=0;
     return {
-        draw(points,m,size,center) {
+        draw(points,m,size,center,tone="#55C9C7") {
             if(points.length<2||!m)return;
             const oldVao=gl.getParameter(gl.VERTEX_ARRAY_BINDING),oldBuffer=gl.getParameter(gl.ARRAY_BUFFER_BINDING);
             const oldProgram=gl.getParameter(gl.CURRENT_PROGRAM),write=gl.getParameter(gl.DEPTH_WRITEMASK);
@@ -42,6 +44,8 @@ export function routeElevationRenderer(gl, mercator) {
                     source=points;count=points.length;
                 }
                 gl.useProgram(program);gl.depthMask(false);
+                const rgb=parseInt(tone.slice(1),16);
+                gl.uniform3f(color,((rgb>>16)&255)/255,((rgb>>8)&255)/255,(rgb&255)/255);
                 const local=new Float32Array(m);
                 for(let i=0;i<8;i++)local[i]=m[i]*size;
                 const x=(origin.x+Math.round(center-origin.x))*size,y=origin.y*size;

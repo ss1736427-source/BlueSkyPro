@@ -1,0 +1,21 @@
+// Exercise the same pure screen-space functions embedded in the production QML.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const qml=fs.readFileSync(new URL('../qml/MapTilerWebMap.qml',import.meta.url),'utf8');
+const definitions=qml.split('\n').filter(line=>/^\s*"function (routeScreenPoints|nearestRoutePoint)\(/.test(line)).map(line=>JSON.parse(line.trim().replace(/,$/,'')));
+assert.equal(definitions.length,2);
+const context=vm.createContext({});
+vm.runInContext(definitions.join('\n'),context);
+const f=(x,y,kind='waypoint',selected=false)=>({geometry:{type:'Point',coordinates:[x,y]}, properties:{kind,selected}});
+const project=([x,y])=>({x,y});
+const a=f(0,0), b=f(12,0), dense=f(2,0), selected=f(3,0,'waypoint',true);
+assert.equal(context.nearestRoutePoint([a,b],project,0,0,8),a);
+assert.equal(context.nearestRoutePoint([a,b],project,12,0,22),b);
+assert.equal(context.nearestRoutePoint([a,b],project,6,0,22),null);
+assert.equal(context.nearestRoutePoint([a,b],project,40,0,22),null);
+assert.equal(context.nearestRoutePoint([a,f(0,0)],project,0,0,22),null);
+assert.equal(context.routeScreenPoints([a,dense,b],project).length,2);
+assert.equal(context.routeScreenPoints([a,dense,b,selected],project)[0],selected);
+assert.equal(context.routeScreenPoints([a,dense,b],([x,y])=>({x:x*10,y:y*10})).length,3);
+console.log('route HMI screen-space contracts PASS');

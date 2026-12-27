@@ -3,10 +3,13 @@
 #include "MapTilerTerrainRgbDecoder.h"
 #include "TerrainRgbTileMatrix.h"
 #include "TerrainRgbRouteSampler.h"
+#include "TerrainDownloadPolicy.h"
 
 #include <limits>
 
 #include <QDir>
+#include <QDateTime>
+#include <QDebug>
 #include <QFile>
 #include <QFileInfo>
 #include <QNetworkReply>
@@ -28,6 +31,8 @@ TerrainDataService::TerrainDataService(QObject *parent)
     const QString base = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
     m_cacheDirectory = QDir(base).filePath(QStringLiteral("terrain/maptiler-terrain-rgb-v2"));
     QDir().mkpath(m_cacheDirectory);
+    m_retryTimer.setSingleShot(true);
+    connect(&m_retryTimer, &QTimer::timeout, this, &TerrainDataService::pump);
 }
 
 QString TerrainDataService::state() const { return m_state; }
@@ -59,6 +64,11 @@ QString TerrainDataService::cachePath(int zoom, int x, int y) const
 
 bool TerrainDataService::validCachedTile(const QString &path, QImage *decoded) const
 {
+    const QFileInfo info(path);
+    const auto modified = info.lastModified().toUTC();
+    const auto now = QDateTime::currentDateTimeUtc();
+    if (!modified.isValid() || modified > now || modified.addDays(29) <= now)
+        return false;
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly) || file.size() <= 0
         || file.size() > kMaximumPayloadBytes)
@@ -94,8 +104,10 @@ bool TerrainDataService::requestVisualContextTiles(
 
     m_missionId = id;
     m_zoom = zoom;
-    m_apiKey = apiKey;
+    m_apiKey = apiKey.trimmed();
     m_cancelled = false;
+    m_retryNotBeforeMs = 0;
+    m_retryTimer.stop();
     m_completed.clear();
     m_decodedProfileTiles.clear();
     m_completedCount = 0;
@@ -185,6 +197,11 @@ bool TerrainDataService::requestVisualProfileForRoute(
     west = std::max(-180.0, west - lonMargin);
     east = std::min(180.0, east + lonMargin);
 
+    // Do not replace the in-flight route identity on a rejected busy request.
+    if (!m_active.isEmpty() || !m_queue.isEmpty()) {
+        setError(QStringLiteral("TERRAIN_ACQUISITION_ALREADY_ACTIVE"));
+        return false;
+    }
     ++m_profileGeneration;
     m_pendingRouteSnapshot = routeSnapshot;
     m_visualProfileRequested = true;
@@ -212,6 +229,14 @@ void TerrainDataService::failVisualProfile(const QString &reason)
 
 void TerrainDataService::pump()
 {
+    if (m_cancelled)
+        return;
+    const qint64 delay = m_retryNotBeforeMs - QDateTime::currentMSecsSinceEpoch();
+    if (!m_queue.isEmpty() && delay > 0) {
+        m_retryTimer.start(static_cast<int>(delay));
+        return;
+    }
+    m_retryTimer.stop();
     while (!m_cancelled && m_active.size() < kMaximumConcurrent && !m_queue.isEmpty()) {
         const TileRequest tile = m_queue.dequeue();
         startTile(tile);
@@ -243,9 +268,12 @@ void TerrainDataService::startTile(const TileRequest &tile)
     request.setRawHeader("Accept", "image/webp");
     QNetworkReply *reply = m_network.get(request);
     m_active.insert(reply, ActiveRequest{tile, {}});
-    QTimer::singleShot(20000, reply, [reply]() {
-        if (!reply->isFinished())
+    QTimer::singleShot(20000, reply, [this, reply]() {
+        auto it = m_active.find(reply);
+        if (it != m_active.end() && !reply->isFinished()) {
+            it->timedOut = true;
             reply->abort();
+        }
     });
     connect(reply, &QIODevice::readyRead, this, [this, reply]() {
         auto it = m_active.find(reply);
@@ -253,6 +281,7 @@ void TerrainDataService::startTile(const TileRequest &tile)
             return;
         const QByteArray chunk = reply->readAll();
         if (it->payload.size() + chunk.size() > kMaximumPayloadBytes) {
+            it->oversized = true;
             reply->abort();
             return;
         }
@@ -276,10 +305,22 @@ void TerrainDataService::finishTile(QNetworkReply *reply)
     const QByteArray tail = reply->readAll();
     if (active.payload.size() + tail.size() <= kMaximumPayloadBytes)
         active.payload.append(tail);
-    const bool networkOk = reply->error() == QNetworkReply::NoError
-        && status >= 200 && status < 300
-        && !active.payload.isEmpty()
-        && active.payload.size() <= kMaximumPayloadBytes;
+    else
+        active.oversized = true;
+    const auto networkError = reply->error();
+    const auto contentType = reply->header(QNetworkRequest::ContentTypeHeader).toString()
+        .section(QLatin1Char(';'), 0, 0).trimmed().toLower();
+    const QString contentTypeClass = contentType.isEmpty() ? QStringLiteral("MISSING")
+        : contentType == QStringLiteral("image/webp") ? QStringLiteral("WEBP")
+        : QStringLiteral("OTHER");
+    const bool transient = networkError == QNetworkReply::TimeoutError
+        || networkError == QNetworkReply::TemporaryNetworkFailureError
+        || networkError == QNetworkReply::RemoteHostClosedError
+        || networkError == QNetworkReply::ConnectionRefusedError;
+    const auto downloadFailure = terrainDownloadFailure(
+        status, networkError != QNetworkReply::NoError, transient,
+        active.timedOut, active.oversized, active.payload.isEmpty());
+    const bool networkOk = downloadFailure.code == nullptr;
     reply->deleteLater();
 
     if (m_cancelled)
@@ -334,11 +375,23 @@ void TerrainDataService::finishTile(QNetworkReply *reply)
         });
         ++m_completedCount;
         emit progressChanged();
-    } else if (active.tile.retry < 1) {
+    } else if (active.tile.retry < 1 && downloadFailure.retryable) {
         ++active.tile.retry;
         m_queue.enqueue(active.tile);
+        // Back off across the terrain queue, including rate-limited responses.
+        m_retryNotBeforeMs = QDateTime::currentMSecsSinceEpoch() + 2000;
     } else {
-        setError(networkOk ? decodeError : QStringLiteral("TERRAIN_TILE_DOWNLOAD_FAILED"));
+        const QString reason = networkOk
+            ? QStringLiteral("TERRAIN_TILE_DECODE_FAILED: ") + decodeError
+            : QString::fromLatin1(downloadFailure.code);
+        // Never include a URL, query string, response body or credential.
+        qWarning().noquote() << "DEM" << reason
+            << "HTTP" << status << "network" << static_cast<int>(networkError)
+            << "response" << contentTypeClass
+            << "XYZ" << m_zoom << active.tile.x << active.tile.y;
+        setError(reason + QStringLiteral(" [HTTP %1; NET %2; XYZ %3/%4/%5]")
+            .arg(status).arg(static_cast<int>(networkError))
+            .arg(m_zoom).arg(active.tile.x).arg(active.tile.y));
         setState(QStringLiteral("FAILED"));
         m_queue.clear();
         m_cancelled = true;
@@ -414,6 +467,7 @@ void TerrainDataService::cancelMission(const QString &missionId)
     if (missionId.trimmed().isEmpty() || missionId.trimmed() != m_missionId)
         return;
     m_cancelled = true;
+    m_retryTimer.stop();
     ++m_profileGeneration;
     m_visualProfileRequested = false;
     m_pendingRouteSnapshot.clear();

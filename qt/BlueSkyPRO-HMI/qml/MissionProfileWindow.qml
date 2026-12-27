@@ -2635,8 +2635,8 @@ Item {
                                                                       x0 + 2*dx/3, terrainY(f1.followingElevationM - f1.followingSlope*ds/3),
                                                                       x0 + dx, terrainY(f1.followingElevationM))
                                                 }
-                                                ctx.strokeStyle = root.cyan
-                                                ctx.lineWidth = 3
+                                                ctx.strokeStyle = "#55C9C7"
+                                                ctx.lineWidth = 0.8
                                                 ctx.stroke()
                                             }
                                         }
@@ -2690,24 +2690,30 @@ Item {
                                         var py = bottom - (profileNodes[p].altitude / root.profileAltitudeScaleMax()) * plotH
                                         if (p === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py)
                                     }
-                                    ctx.strokeStyle = root.cyan; ctx.lineWidth = 3; ctx.stroke()
-                                    // Number every route node in the same sequence as the table.
+                                    ctx.strokeStyle = "#55C9C7"; ctx.lineWidth = 0.8; ctx.stroke()
+                                    // Keep numbering in the route table; only label selected,
+                                    // mandatory and terminal points on the profile.
                                     for (var rn = 0; rn < profileNodes.length; rn++) {
                                         var routeNode = profileNodes[rn]
+                                        var selectedNode = routeNode.waypoint !== undefined
+                                                && String(routeModel.get(routeNode.waypoint).pointName) === root.selectedWaypointId
+                                        if (!selectedNode && !routeNode.mandatory && rn !== 0 && rn !== profileNodes.length - 1)
+                                            continue
                                         var labelX = left + plotW * routeNode.progress
                                         var labelY = bottom - (routeNode.altitude / root.profileAltitudeScaleMax()) * plotH - 17
-                                        ctx.beginPath(); ctx.arc(labelX, labelY, 8, 0, Math.PI * 2)
+                                        ctx.beginPath(); ctx.arc(labelX, labelY, 6, 0, Math.PI * 2)
                                         ctx.fillStyle = routeNode.waypoint !== undefined
                                                 && String(routeModel.get(routeNode.waypoint).pointName) === root.selectedWaypointId
                                                 ? "#176C79" : routeNode.mandatory ? "#155BFF" : "#071321"
                                         ctx.fill()
                                         ctx.strokeStyle = routeNode.mandatory ? "#8DB7FF" : root.cyan
-                                        ctx.lineWidth = 1.5; ctx.stroke()
-                                        ctx.fillStyle = "#FFFFFF"; ctx.font = "bold 10px sans-serif"
+                                        ctx.lineWidth = 0.8; ctx.stroke()
+                                        ctx.fillStyle = "#FFFFFF"; ctx.font = "10px sans-serif"
                                         ctx.textAlign = "center"; ctx.textBaseline = "middle"
                                         ctx.fillText(String(routeNode.routeNumber), labelX, labelY)
                                     }
                                     ctx.textAlign = "start"; ctx.textBaseline = "alphabetic"
+                                    var lastMarkerX = -Infinity, lastMarkerY = -Infinity
                                     for (var m = 0; m < alts.length; m++) {
                                         var nodeProgress = root.routeProgressAt(m)
                                         var nodeAltitude = alts[m]
@@ -2721,9 +2727,13 @@ Item {
                                         }
                                         var mx = left + plotW * nodeProgress
                                         var my = bottom - (nodeAltitude / root.profileAltitudeScaleMax()) * plotH
-                                        ctx.beginPath(); ctx.arc(mx, my, 4, 0, Math.PI * 2)
-                                        ctx.fillStyle = "#EAF7FF"; ctx.fill()
-                                        ctx.strokeStyle = root.cyan; ctx.lineWidth = 2; ctx.stroke()
+                                        var active = String(routeModel.get(m).pointName) === root.selectedWaypointId
+                                        if (!active && m !== 0 && m !== alts.length - 1
+                                                && Math.hypot(mx-lastMarkerX,my-lastMarkerY)<7)
+                                            continue
+                                        ctx.beginPath(); ctx.arc(mx, my, active ? 3 : (m===0 || m===alts.length-1 ? 2.5 : 1), 0, Math.PI * 2)
+                                        ctx.fillStyle = active ? "#FFFFFF" : "#55C9C7"; ctx.fill()
+                                        lastMarkerX = mx; lastMarkerY = my
                                     }
                                     for (var mi2 = 0; mi2 < root.mandatoryPoints.length; mi2++) {
                                         var mandatory = root.mandatoryPoints[mi2]
@@ -2864,14 +2874,15 @@ Item {
                                     }
                                     function routePointAt(x, y) {
                                         // Match the visible route nodes with a forgiving touch/mouse hit area.
-                                        var best = -1, bestD = 28 * 28
+                                        var best = -1, bestD = Infinity, secondD = Infinity
                                         for (var i = 0; i < routeModel.count; i++) {
                                             var px = plotLeft + root.routeProgressAt(i) * (plotRight - plotLeft)
                                             var py = plotBottom - Number(routeModel.get(i).altitude) / root.profileAltitudeScaleMax() * (plotBottom - plotTop)
-                                            var dx = x - px, dy = y - py, d = dx * dx + dy * dy
-                                            if (d <= bestD) { best = i; bestD = d }
+                                            var dx = x - px, dy = y - py, d = Math.hypot(dx,dy)
+                                            if (d < bestD) { secondD = bestD; best = i; bestD = d }
+                                            else if (d < secondD) secondD = d
                                         }
-                                        return best
+                                        return bestD <= 22 && secondD-bestD > 0.5 ? best : -1
                                     }
 
                                     function nearestRouteProgress(x, y) {

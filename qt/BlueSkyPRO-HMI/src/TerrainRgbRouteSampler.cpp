@@ -100,7 +100,7 @@ bool sampleWorldPixel(int zoom, int tileSize, const QHash<QString, QImage> &tile
     if (it == tiles.cend() || it->isNull())
         return false;
     const QRgb pixel = it->pixel(pixelX, pixelY);
-    if (qAlpha(pixel) == 0)
+    if (qAlpha(pixel) != 255)
         return false;
     *elevation = MapTilerTerrainRgbDecoder::decodeElevation(
         qRed(pixel), qGreen(pixel), qBlue(pixel));

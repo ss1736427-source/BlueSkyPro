@@ -6,6 +6,7 @@
 #include <QNetworkAccessManager>
 #include <QObject>
 #include <QQueue>
+#include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
 
@@ -60,6 +61,8 @@ private:
     struct ActiveRequest {
         TileRequest tile;
         QByteArray payload;
+        bool timedOut{false};
+        bool oversized{false};
     };
 
     void setState(const QString &value);
@@ -73,6 +76,7 @@ private:
     void failVisualProfile(const QString &reason);
 
     QNetworkAccessManager m_network;
+    QTimer m_retryTimer;
     QQueue<TileRequest> m_queue;
     QHash<QNetworkReply *, ActiveRequest> m_active;
     // Keep decoded images only for route-profile sampling to avoid a second decode.
@@ -86,6 +90,7 @@ private:
     QVariantMap m_pendingRouteSnapshot;
     bool m_visualProfileRequested{false};
     quint64 m_profileGeneration{0};
+    qint64 m_retryNotBeforeMs{0};
     int m_zoom{0};
     int m_completedCount{0};
     int m_totalCount{0};

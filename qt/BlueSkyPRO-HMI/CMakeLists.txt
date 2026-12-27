@@ -215,6 +215,18 @@ target_compile_options(maptiler_terrain_rgb_decoder_test PRIVATE
     "$<$<CXX_COMPILER_ID:MSVC>:/UNDEBUG>"
 )
 add_test(NAME maptiler_terrain_rgb_decoder_contract COMMAND maptiler_terrain_rgb_decoder_test)
+add_executable(terrain_download_policy_test tests/TerrainDownloadPolicyTest.cpp)
+target_compile_features(terrain_download_policy_test PRIVATE cxx_std_17)
+target_compile_options(terrain_download_policy_test PRIVATE
+    "$<$<CXX_COMPILER_ID:MSVC>:/UNDEBUG>"
+    "$<$<CXX_COMPILER_ID:GNU,Clang>:-UNDEBUG>")
+add_test(NAME terrain_download_policy_contract COMMAND terrain_download_policy_test)
+find_program(BLUESKY_NODE_EXECUTABLE NAMES node nodejs)
+if(BLUESKY_NODE_EXECUTABLE)
+    add_test(NAME route_hmi_screen_contract COMMAND "${BLUESKY_NODE_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/RouteHmiContractTest.mjs")
+endif()
+
 
 add_executable(terrain_data_service_contract_test
     tests/TerrainDataServiceContractTest.cpp
