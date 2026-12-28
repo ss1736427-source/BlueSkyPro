@@ -173,6 +173,15 @@ endif()
 
 enable_testing()
 
+# HMI CI disables standalone planning tests; run the same decoder contract here.
+add_executable(maptiler_buildings_decoder_test ../../04_SOFTWARE/PLANNING/maptiler_buildings_decoder_test.cpp)
+target_link_libraries(maptiler_buildings_decoder_test PRIVATE bluesky_planning)
+target_compile_options(maptiler_buildings_decoder_test PRIVATE
+    "$<$<CXX_COMPILER_ID:GNU,Clang>:-UNDEBUG>"
+    "$<$<CXX_COMPILER_ID:MSVC>:/UNDEBUG>"
+)
+add_test(NAME maptiler_buildings_decoder_contract COMMAND maptiler_buildings_decoder_test)
+
 add_executable(geotiff_terrain_reader_test
     tests/GeoTiffTerrainReaderTest.cpp
     src/GeoTiffTerrainReader.cpp
