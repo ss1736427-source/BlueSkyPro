@@ -95,6 +95,80 @@ check(transitSketch(normalized,'{}')===null);
 assert.ok(qml.includes("l.id.startsWith('bluesky-')") && qml.includes("if(old!==routePointDisplayKey)source.setData(data)"));
 console.log('1686 indexed route, geometry-preserving transit and display contracts PASS');
 
+ // Elevated route display uses completed VISUAL_ONLY samples, including a
+ // rejected plan's original profile; nothing here changes admission.
+ vm.runInContext(`
+ const sid='MAPTILER-VISUAL-SHA256:test';
+ const profile={status:'READY_VISUAL_ONLY',missionId:'m',routeId:'r',routeVersion:'v1',inputVersion:'i1',
+   snapshotId:sid,followingStatus:'DURATION_CONFLICT',samples:[
+    {longitudeDeg:7,latitudeDeg:46,elevationM:1000,visualTrajectoryElevationM:1094,evidenceClass:'VISUAL_ONLY',snapshotId:sid},
+    {longitudeDeg:7,latitudeDeg:46.001,elevationM:1120,visualTrajectoryElevationM:1214,evidenceClass:'VISUAL_ONLY',snapshotId:sid}]};
+ const visualOriginal=visualRouteElevationPayload(normalized,profile);
+ check(visualOriginal.mode==='ORIGINAL_PREVIEW' && visualOriginal.points.length===2);
+ check(visualOriginal.points[0][2]===1094 && visualOriginal.points[1][2]===1214);
+ check(visualOriginal.key===elevationRevisionKey(normalized));
+ const candidateProfile={...profile,followingStatus:'CANDIDATE',samples:profile.samples.map((p,i)=>({...p,
+  terrainFollowingStatus:'CANDIDATE',followingElevationM:1100+i*125}))};
+ const elevatedCandidate=visualRouteElevationPayload(normalized,candidateProfile);
+ check(elevatedCandidate.mode==='FOLLOWING_CANDIDATE' && elevatedCandidate.points[1][2]===1225);
+ check(!visualRouteElevationPayload(normalized,{...profile,inputVersion:'stale'}).points.length);
+ check(!visualRouteElevationPayload({...normalized,missionId:'m2'},profile).points.length);
+ check(!visualRouteElevationPayload(normalized,{...profile,status:'ACQUIRING_VISUAL_TERRAIN'}).points.length);
+ check(!visualRouteElevationPayload(normalized,{...profile,samples:[profile.samples[0],{...profile.samples[1],snapshotId:'wrong'}]}).points.length);
+ check(!visualRouteElevationPayload(normalized,{...candidateProfile,samples:profile.samples}).points.length);
+ check(!visualRouteElevationPayload(normalized,{...profile,samples:profile.samples.map(p=>({...p,visualTrajectoryElevationM:null}))}).points.length);
+ check(!visualRouteElevationPayload({...normalized,generatorId:'PHYSICAL'},profile).points.length);
+ check(normalized.waypoints[0].altitudeM===50 && normalized.routeVersion==='v1');
+ `,editor);
+ const {routeElevationMesh,routeElevationMatrix}=await import('../qml/RouteElevation.mjs');
+ const calls=[];
+ const mercator={fromLngLat([lon,lat],z){calls.push(z);return {x:(lon+180)/360,y:(90-lat)/180,z:z/30000000};}};
+ const points=[[7,46,1000],[7.001,46,1094]];
+ const mesh=routeElevationMesh(points,mercator);
+ assert.deepEqual(calls,[1000,1094]);
+ assert.ok(Math.abs(mesh.vertices[2]-1000/30000000)<1e-10);
+ assert.ok(Math.abs(mesh.vertices[5]-1094/30000000)<1e-10);
+ assert.ok(mesh.vertices[5]>mesh.vertices[2]);
+ const matrix=routeElevationMatrix([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],mesh.origin,mesh.origin.x);
+ assert.equal(matrix[0],1); assert.equal(matrix[10],1);
+ assert.ok(Math.abs(matrix[12]-mesh.origin.x)<1e-7);
+ assert.ok(qml.includes('args.defaultProjectionData&&args.defaultProjectionData.mainMatrix'));
+ assert.ok(qml.includes('routeKeyForElevation&&elevatedRouteKey===routeKeyForElevation'));
+ // Exercise the real map layer functions without loading a remote basemap.
+ const elevationFns=qml.split('\n').filter(l=>/^\s*"(let elevatedRoute=|function (elevatedRouteCurrent|syncRouteElevationPresentation|scheduleRouteElevationPresentation|ensureElevatedRoute)\(|window.blueskySetRouteElevation=function)/.test(l)).map(l=>JSON.parse(l.trim().replace(/,$/,'')));
+ assert.equal(elevationFns.length,6);
+ const mapElevationContext=vm.createContext({});
+ vm.runInContext(`
+ let terrainOn=true,routeDrag=null,routeTone='#6CDDD9',called=0,layer=null;
+ let routeData={features:[{properties:{kind:'route'}}]};
+ const element={hidden:true,textContent:''},paint={'bluesky-route-line':{'line-opacity':1},'bluesky-route-direction':{'icon-opacity':1}};
+ const raf=[];const requestAnimationFrame=f=>raf.push(f);
+ function flush(){while(raf.length)raf.shift()();}
+ const window={},document={getElementById:()=>element};
+ const maplibregl={MercatorCoordinate:{}};
+ const routeElevationRenderer=()=>({draw(){called++;return true},dispose(){}});
+ const map={getTerrain:()=>terrainOn?{}:null,getProjection:()=>({type:'mercator'}),
+  getCenter:()=>({lng:7}),isStyleLoaded:()=>true,
+  getLayer(id){return id==='bluesky-route-elevated'?layer:paint[id]},
+  addLayer(l){layer=l;l.onAdd(map,{})},triggerRepaint(){},
+  getPaintProperty(id,p){return paint[id][p]},setPaintProperty(id,p,v){paint[id][p]=v}};
+ const check=x=>{if(!x)throw Error('3D elevation presentation regression')};
+ `+elevationFns.join('\n')+`
+ const payload={version:'v1',key:'m/r/v1/i1',mode:'ORIGINAL_PREVIEW',points:[[7,46,1094],[7.01,46,1214]]};
+ routeVersionForElevation='v1';routeKeyForElevation=payload.key;
+ window.blueskySetRouteElevation(payload);flush();
+ check(paint['bluesky-route-line']['line-opacity']===1 && element.textContent.includes('ПРОЕКЦИЯ'));
+ layer.render({}, {defaultProjectionData:{mainMatrix:Array(16).fill(1)}});flush();
+ check(called===1 && paint['bluesky-route-line']['line-opacity']===0.22 && element.textContent.includes('НЕ ДОПУСК'));
+ routeKeyForElevation='m/r/v1/stale';layer.render({}, {defaultProjectionData:{mainMatrix:Array(16).fill(1)}});flush();
+ check(called===1 && paint['bluesky-route-line']['line-opacity']===1);
+ routeKeyForElevation=payload.key;layer.render({}, {defaultProjectionData:{mainMatrix:Array(16).fill(1)}});flush();
+ terrainOn=false;layer.render({}, {defaultProjectionData:{mainMatrix:Array(16).fill(1)}});flush();
+ check(element.hidden && paint['bluesky-route-line']['line-opacity']===1);
+ `,mapElevationContext);
+ console.log('3D route elevation / original blocked preview / Mercator altitude / stale and projection isolation PASS');
+
+
 // Reference-only V-FLT performance: per-leg speed, time and energy.
 vm.runInContext(`
 const reference = {vehicle:{vehicleId:'SIL-MAVIC-3E',recordOrigin:'SIL_FIXTURE',

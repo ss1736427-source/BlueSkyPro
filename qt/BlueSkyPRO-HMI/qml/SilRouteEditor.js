@@ -280,6 +280,43 @@ function localPreviewTerrainReason(diagnostic) {
     }
 }
 
+// Display-only heights from the native DEM profile; no route admission.
+function elevationRevisionKey(route) {
+    if (!route || route.generatorId !== "MT01-SIL-PREVIEW"
+            || !route.missionId || !route.routeId || !route.routeVersion || !route.calculationInputVersion)
+        return ""
+    return JSON.stringify([String(route.missionId),String(route.routeId),
+                           String(route.routeVersion),String(route.calculationInputVersion)])
+}
+function visualRouteElevationPayload(route, profile) {
+    var empty = {version:"",key:"",mode:"",points:[]}
+    var key = elevationRevisionKey(route)
+    if (!key || !profile || profile.status !== "READY_VISUAL_ONLY"
+            || String(profile.missionId) !== String(route.missionId)
+            || String(profile.routeId) !== String(route.routeId)
+            || String(profile.routeVersion) !== String(route.routeVersion)
+            || String(profile.inputVersion) !== String(route.calculationInputVersion)
+            || !String(profile.snapshotId || "").startsWith("MAPTILER-VISUAL-SHA256:"))
+        return empty
+    var samples = toArray(profile.samples)
+    if (!samples || samples.length < 2 || samples.length > 100000) return empty
+    var candidate = profile.followingStatus === "CANDIDATE"
+    var altitudeField = candidate ? "followingElevationM" : "visualTrajectoryElevationM"
+    var points = []
+    for (var i=0; i<samples.length; ++i) {
+        var p = samples[i]
+        if (p.evidenceClass !== "VISUAL_ONLY" || String(p.snapshotId) !== String(profile.snapshotId)
+                || !Number.isFinite(p.longitudeDeg) || Math.abs(p.longitudeDeg)>180
+                || !Number.isFinite(p.latitudeDeg) || Math.abs(p.latitudeDeg)>85.051129
+                || !Number.isFinite(p[altitudeField])
+                || (candidate && p.terrainFollowingStatus !== "CANDIDATE"))
+            return empty
+        points.push([p.longitudeDeg,p.latitudeDeg,p[altitudeField]])
+    }
+    return {version:String(route.routeVersion),key:key,
+            mode:candidate?"FOLLOWING_CANDIDATE":"ORIGINAL_PREVIEW",points:points}
+}
+
 // This is a local visualization eligibility check, NOT READY/RELEASED,
 // simulator admission, a package, or an execution command.
 function localPreviewState(route, performance, schedule, terrainSnapshotId, terrainCurrent, terrainDiagnostic) {

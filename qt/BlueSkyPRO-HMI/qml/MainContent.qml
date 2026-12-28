@@ -334,6 +334,7 @@ Item {
     property string silEditStatus: ""
     readonly property var silPreview: SilEditor.sameRevision(root.silDraftBase, root.silBasePreview)
                                               && root.silDraft ? root.silDraft : root.silBasePreview
+    readonly property string silElevationKey: SilEditor.elevationRevisionKey(root.silPreview)
     onSilBasePreviewChanged: {
         if (!SilEditor.sameRevision(root.silDraftBase, root.silBasePreview)) {
             root.silDraft = null
@@ -885,6 +886,7 @@ Item {
                         var screen = missionProfileWindow.visualTerrainScreen
                         return {waypointId:String(p.waypointId), longitudeDeg:p.longitudeDeg, latitudeDeg:p.latitudeDeg,
                                 preview:true, routeVersion:String(root.silPreview.routeVersion),
+                                elevationKey:root.silElevationKey,
                                 transitOrigin:i === 0 && root.silTransitSketch ? root.silTransitSketch.origin : null,
                                 selected:String(p.waypointId) === root.selectedRouteWaypointId,
                                 editable:i > 0 && i < root.silPreview.waypoints.length-1,
@@ -896,14 +898,17 @@ Item {
                 : []
             localReplayPosition: root.localReplayPosition
             routeElevationCoordinates: {
-                var preview = root.silPreview
                 var plan = missionProfileWindow.terrainFollowingProfile
-                if (!preview || !plan || plan.status !== "CANDIDATE"
-                        || String(preview.routeVersion) !== missionProfileWindow.visualTerrainProfileRouteVersion)
-                    return {version:"",points:[]}
-                return {version:String(preview.routeVersion),points:missionProfileWindow.visualTerrainProfileSamples.map(function(p) {
-                    return [Number(p.longitudeDeg), Number(p.latitudeDeg), Number(p.followingElevationM)]
-                })}
+                return SilEditor.visualRouteElevationPayload(root.silPreview, {
+                    status:missionProfileWindow.visualTerrainProfileStatus,
+                    missionId:missionProfileWindow.visualTerrainProfileMissionId,
+                    routeId:missionProfileWindow.visualTerrainProfileRouteId,
+                    routeVersion:missionProfileWindow.visualTerrainProfileRouteVersion,
+                    inputVersion:missionProfileWindow.visualTerrainProfileInputVersion,
+                    snapshotId:missionProfileWindow.visualTerrainProfileSnapshotId,
+                    followingStatus:plan ? plan.status : "",
+                    samples:missionProfileWindow.visualTerrainProfileSamples
+                })
             }
             manualTemplateIds: root.manualSelectedTemplateIds
             selectedNotamId: rightPanel.selectedNotamId
