@@ -1,5 +1,5 @@
 # P0 — DEM recovery
-Status: BUILD_1692_CI_PASS / NL_KEY_USER_AGENT_MISMATCH_CONFIRMED / POST_CHANGE_HTTP_TEST_PENDING
+Status: BUILD_1692_CI_PASS / AUTHORIZATION_FIXED_FOR_NL_KEY / LIVE_TRANSPORT_PASS / APP_DECODE_AND_PROFILE_PENDING
 Evidence: TERRAIN_TILE_DOWNLOAD_FAILED during MT-01 V-FLT; horizontal route exists, terrain and altitude profile unavailable.
 Check current DEM provider and native 30 m resolution, authorization, HTTP status and response type, XYZ coordinates, decoding and no-data handling, cache validity. Never log credentials or substitute zero heights. Preserve horizontal geometry, NOTAM/weather logic and all safety gates. Acceptance: complete valid DEM coverage along route, terrain profile and altitude trajectory, verified failure blocking; CI and practical MT-01 test required.
 
@@ -42,3 +42,16 @@ Check current DEM provider and native 30 m resolution, authorization, HTTP statu
 - Current key's edit form shows Allowed User-Agent exactly `2`; Allowed HTTP origins empty. The diagnostic and native DEM service send `BlueSkyPRO-DEM/1.0`, which contains no `2`. MapTiler's documented case-sensitive substring matching therefore rejects these clients. This establishes a concrete configuration error for the current NL credential, consistent with its 84-byte HTTP 403 response; it does not establish the earlier original key's cause.
 - For the NL key intended exclusively for native DEM: replace `2` with `BlueSkyPRO-DEM/1.0` (or review existing consumers before changing a shared key), leave HTTP origins empty, save, wait the displayed five-minute propagation period, and re-run transport probes. No change to original web key. Only after 200 and WebP signature, configure the same verified credential in BlueSky ADMIN DEM, restart, validate decoding/coverage/profile, and retain flight safety gates. Key values deliberately omitted; recommend rotation of exposed keys after coordinating consumers.
 - Provider settings not yet changed/verified; no app code changes necessary for this mismatch.
+
+## Post-correction live transport PASS (28.12.2026)
+User's independent Windows PowerShell probe, clipboard mode, KEY_LENGTH 20, same native User-Agent and same XYZ after correcting the NL key configuration:
+| Request | HTTP | Content type | Bytes | Check |
+|---|---:|---|---:|---|
+| SATELLITE_METADATA | 200 | application/json | 1766 | TILEJSON_OK |
+| DEM_METADATA | 200 | application/json | 1749 | TILEJSON_OK |
+| DEM_TILE_14_8550_5792 | 200 | image/webp | 74674 | WEBP_SIGNATURE_OK |
+
+- Result confirms the previously observed HTTP 403 for the NL credential was resolved by the matching User-Agent configuration. The exact previously rejected tile is now returned as WebP. No credential stored in Git.
+- Transport acceptance PASS for the three probes. This is not yet an app decoder or complete-route DEM acceptance: WebP signature is not a pixel/elevation validation; coverage/cache, vertical datum/provenance, route/profile synchronization, terrain-following, obstacles/NOTAM/weather and safety gates remain separate.
+- Next practical check: enter the exact tested credential in ADMIN → External integrations → DEM 30 m / MAPTILER, save, restart and repeat MT-01 V-FLT, preferably on the same AOI/route. Verify profile reports the actual DEM state, nonflat terrain where appropriate, Δh/altitude reference and complete coverage, 2D/3D consistency and no unexpected horizontal geometry changes; record failure diagnostics if any. Keep existing no-release/energy and other validation gates; do not use estimated values as real flight evidence.
+- No application source change was required for the demonstrated provider configuration mismatch; full application practical acceptance remains pending.
