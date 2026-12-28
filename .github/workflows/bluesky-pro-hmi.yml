@@ -60,6 +60,10 @@ jobs:
         working-directory: qt/BlueSkyPRO-HMI
         run: ctest --test-dir build --output-on-failure
 
+      - name: Verify elevated route in actual MapLibre WebGL
+        working-directory: qt/BlueSkyPRO-HMI
+        run: node tests/RouteElevationWebGlTest.mjs build/maplibre-npm/package/dist google-chrome
+
 
   weather-engine-linux:
     runs-on: ubuntu-24.04

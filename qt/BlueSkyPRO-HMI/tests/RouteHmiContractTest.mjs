@@ -111,12 +111,12 @@ console.log('1686 indexed route, geometry-preserving transit and display contrac
   terrainFollowingStatus:'CANDIDATE',followingElevationM:1100+i*125}))};
  const elevatedCandidate=visualRouteElevationPayload(normalized,candidateProfile);
  check(elevatedCandidate.mode==='FOLLOWING_CANDIDATE' && elevatedCandidate.points[1][2]===1225);
- check(!visualRouteElevationPayload(normalized,{...profile,inputVersion:'stale'}).points.length);
+ check(visualRouteElevationPayload(normalized,{...profile,inputVersion:'stale'}).reason==='PROFILE_REVISION_MISMATCH');
  check(!visualRouteElevationPayload({...normalized,missionId:'m2'},profile).points.length);
- check(!visualRouteElevationPayload(normalized,{...profile,status:'ACQUIRING_VISUAL_TERRAIN'}).points.length);
+ check(visualRouteElevationPayload(normalized,{...profile,status:'ACQUIRING_VISUAL_TERRAIN'}).reason==='PROFILE_NOT_READY');
  check(!visualRouteElevationPayload(normalized,{...profile,samples:[profile.samples[0],{...profile.samples[1],snapshotId:'wrong'}]}).points.length);
  check(!visualRouteElevationPayload(normalized,{...candidateProfile,samples:profile.samples}).points.length);
- check(!visualRouteElevationPayload(normalized,{...profile,samples:profile.samples.map(p=>({...p,visualTrajectoryElevationM:null}))}).points.length);
+ check(visualRouteElevationPayload(normalized,{...profile,samples:profile.samples.map(p=>({...p,visualTrajectoryElevationM:null}))}).reason==='PROFILE_HEIGHT_INVALID');
  check(!visualRouteElevationPayload({...normalized,generatorId:'PHYSICAL'},profile).points.length);
  check(normalized.waypoints[0].altitudeM===50 && normalized.routeVersion==='v1');
  `,editor);
@@ -135,38 +135,82 @@ console.log('1686 indexed route, geometry-preserving transit and display contrac
  assert.ok(qml.includes('args.defaultProjectionData&&args.defaultProjectionData.mainMatrix'));
  assert.ok(qml.includes('routeKeyForElevation&&elevatedRouteKey===routeKeyForElevation'));
  // Exercise the real map layer functions without loading a remote basemap.
- const elevationFns=qml.split('\n').filter(l=>/^\s*"(let elevatedRoute=|function (elevatedRouteCurrent|syncRouteElevationPresentation|scheduleRouteElevationPresentation|ensureElevatedRoute)\(|window.blueskySetRouteElevation=function)/.test(l)).map(l=>JSON.parse(l.trim().replace(/,$/,'')));
- assert.equal(elevationFns.length,6);
+ const elevationLines=qml.split('\n');
+ const elevationStart=elevationLines.findIndex(l=>l.includes('"let elevatedRoute=[]'));
+ const elevationEnd=elevationLines.findIndex(l=>l.includes('"let localReplayMarker=') && elevationLines.indexOf(l)>elevationStart);
+ assert.ok(elevationStart>=0 && elevationEnd>elevationStart);
+ const elevationFns=elevationLines.slice(elevationStart,elevationEnd).concat(
+  elevationLines.filter(l=>l.includes('"window.blueskySetRouteElevation=function')))
+  .map(l=>JSON.parse(l.trim().replace(/,$/,'')));
+ // Model separate MapLibre style-JSON and tile/source readiness. The old
+ // isStyleLoaded-only path stranded the layer if the DEM result arrived in
+ // the middle of a setData or tile request and no new route was submitted.
  const mapElevationContext=vm.createContext({});
  vm.runInContext(`
  let terrainOn=true,routeDrag=null,routeTone='#6CDDD9',called=0,layer=null;
+ let styleCreated=false,allSourcesReady=false,layerCreates=0,projectionType='mercator',failInit=false,failDraw=false;
  let routeData={features:[{properties:{kind:'route'}}]};
- const element={hidden:true,textContent:''},paint={'bluesky-route-line':{'line-opacity':1},'bluesky-route-direction':{'icon-opacity':1}};
- const raf=[];const requestAnimationFrame=f=>raf.push(f);
+ const element={hidden:true,textContent:'',title:''},paint={'bluesky-route-line':{'line-opacity':1},'bluesky-route-direction':{'icon-opacity':1}};
+ const raf=[],handlers={};const requestAnimationFrame=f=>raf.push(f);
  function flush(){while(raf.length)raf.shift()();}
- const window={},document={getElementById:()=>element};
+ function emit(name){for(const f of handlers[name]||[])f();}
+ const window={},document={getElementById:()=>element},console={warn(){}};
  const maplibregl={MercatorCoordinate:{}};
- const routeElevationRenderer=()=>({draw(){called++;return true},dispose(){}});
- const map={getTerrain:()=>terrainOn?{}:null,getProjection:()=>({type:'mercator'}),
-  getCenter:()=>({lng:7}),isStyleLoaded:()=>true,
+ const routeElevationRenderer=()=>{if(failInit)throw Error('GPU');return {draw(){called++;return !failDraw},dispose(){}}};
+ const map={getTerrain:()=>terrainOn?{}:null,getProjection:()=>({type:projectionType}),
+  getCenter:()=>({lng:7}),isStyleLoaded:()=>allSourcesReady,
+  on(name,f){(handlers[name]||=[]).push(f)},
   getLayer(id){return id==='bluesky-route-elevated'?layer:paint[id]},
-  addLayer(l){layer=l;l.onAdd(map,{})},triggerRepaint(){},
+  addLayer(l){if(!styleCreated)throw Error('Style is not done loading');if(layer)throw Error('duplicate layer');layer=l;layerCreates++;l.onAdd(map,{})},triggerRepaint(){},
   getPaintProperty(id,p){return paint[id][p]},setPaintProperty(id,p,v){paint[id][p]=v}};
- const check=x=>{if(!x)throw Error('3D elevation presentation regression')};
+ const check=(x,message)=>{if(!x)throw Error(message||'3D elevation presentation regression')};
  `+elevationFns.join('\n')+`
- const payload={version:'v1',key:'m/r/v1/i1',mode:'ORIGINAL_PREVIEW',points:[[7,46,1094],[7.01,46,1214]]};
+ const payload={version:'v1',key:'m/r/v1/i1',mode:'ORIGINAL_PREVIEW',points:[[7,46,1094],[7.01,46,1214]],reason:'OK'};
+ const frame={defaultProjectionData:{mainMatrix:Array(16).fill(1)}};
  routeVersionForElevation='v1';routeKeyForElevation=payload.key;
+ // DEM arrives BEFORE the initial style load, then source tiles keep loading.
  window.blueskySetRouteElevation(payload);flush();
- check(paint['bluesky-route-line']['line-opacity']===1 && element.textContent.includes('ПРОЕКЦИЯ'));
- layer.render({}, {defaultProjectionData:{mainMatrix:Array(16).fill(1)}});flush();
+ check(layer===null && element.title.startsWith('WAIT_STYLE'),'pending style must be explicit');
+ styleCreated=true;emit('style.load');flush();
+ check(layer!==null && !allSourcesReady && layerCreates===1,'create 3D layer on style.load without waiting for tiles');
+ check(paint['bluesky-route-line']['line-opacity']===1 && element.title.startsWith('WAIT_DRAW'));
+ layer.render({},frame);flush();
  check(called===1 && paint['bluesky-route-line']['line-opacity']===0.22 && element.textContent.includes('НЕ ДОПУСК'));
- routeKeyForElevation='m/r/v1/stale';layer.render({}, {defaultProjectionData:{mainMatrix:Array(16).fill(1)}});flush();
- check(called===1 && paint['bluesky-route-line']['line-opacity']===1);
- routeKeyForElevation=payload.key;layer.render({}, {defaultProjectionData:{mainMatrix:Array(16).fill(1)}});flush();
- terrainOn=false;layer.render({}, {defaultProjectionData:{mainMatrix:Array(16).fill(1)}});flush();
+ // Tile loads and idle must not re-add an existing layer.
+ allSourcesReady=true;emit('load');emit('idle');flush();check(layerCreates===1);
+ routeKeyForElevation='m/r/v1/stale';layer.render({},frame);flush();
+ check(called===1 && paint['bluesky-route-line']['line-opacity']===1 && element.title.startsWith('REVISION_MISMATCH'));
+ routeKeyForElevation=payload.key;layer.render({},frame);flush();
+ routeDrag={snapped:false};layer.render({},frame);flush();check(element.title.startsWith('EDITING'));
+ routeDrag=null;layer.render({},frame);flush();
+ terrainOn=false;layer.render({},frame);flush();
  check(element.hidden && paint['bluesky-route-line']['line-opacity']===1);
+ terrainOn=true;
+ // DEM result AFTER style.load when GeoJSON setData / tiles are loading.
+ layer.onRemove();layer=null;styleCreated=false;allSourcesReady=false;
+ window.blueskySetRouteElevation({reason:'PROFILE_NOT_READY'});flush();
+ styleCreated=true;emit('style.load');check(layer===null);
+ window.blueskySetRouteElevation(payload);flush();
+ check(layerCreates===2 && !allSourcesReady,'payload must create layer with sources busy after style.load');
+ layer.render({},frame);flush();check(element.title.startsWith('DRAWN'));
+ // Full style reload, including recovery from a missed style.load event at idle.
+ layer.onRemove();layer=null;styleCreated=false;allSourcesReady=false;
+ window.blueskySetRouteElevation(payload);flush();check(layer===null);
+ styleCreated=true;allSourcesReady=true;emit('idle');flush();check(layerCreates===3);
+ layer.render({},{});flush();check(element.title.startsWith('MATRIX_INVALID'));
+ projectionType='globe';layer.render({},frame);flush();check(element.title.startsWith('PROJECTION_UNSUPPORTED'));
+ projectionType='mercator';failDraw=true;layer.render({},frame);flush();
+ check(element.title.startsWith('DRAW_FAILED') && paint['bluesky-route-line']['line-opacity']===1);
+ failDraw=false;layer.render({},frame);flush();check(element.title.startsWith('DRAWN'));
+ window.blueskySetRouteElevation({reason:'PROFILE_HEIGHT_INVALID'});flush();
+ check(element.title.startsWith('PROFILE_HEIGHT_INVALID'));
+ // A failed WebGL initialization stays an explicit failure, never false DRAWN.
+ layer.onRemove();layer=null;failInit=true;window.blueskySetRouteElevation(payload);flush();emit('idle');flush();
+ check(element.title.startsWith('GPU_INIT_FAILED') && paint['bluesky-route-line']['line-opacity']===1);
  `,mapElevationContext);
- console.log('3D route elevation / original blocked preview / Mercator altitude / stale and projection isolation PASS');
+ assert.equal((qml.match(/resetRouteElevationStyle\(\);map\.setStyle\(/g)||[]).length,
+              (qml.match(/map\.setStyle\(/g)||[]).length);
+ console.log('3D route elevation / style vs source readiness / idle recovery / exact diagnostics / isolation PASS');
 
 
 // Reference-only V-FLT performance: per-leg speed, time and energy.
