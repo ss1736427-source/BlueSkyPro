@@ -8,7 +8,7 @@ Use existing MapTiler key and BlueSkyPRO- User-Agent; never store credentials in
 
 ## OBS-01 implementation progress
 - Native C++ decoder in `04_SOFTWARE/PLANNING/maptiler_buildings_decoder.*`: uncompressed MVT z14/z15 `building` polygons and multipolygons, ring coordinates in WGS84, optional 64-bit fragment IDs, approximate height and base height. Non-building layers excluded. Unknown heights remain unknown. Malformed payloads reject the entire tile. An absent building layer is distinct from a present empty layer.
-- Synthetic MVT contract test added to standalone planning and HMI CTest; local standalone C++ compile/test passed. Real provider tile decode and CI require verification. No topological validation, conservative DEM bound, coverage, live download, cache, route integration or flight clearance is asserted.
+- Synthetic MVT contract test added to standalone planning and HMI CTest; local standalone C++ compile/test passed. CI #1703: the synthetic decoder contract passed Linux and Windows; real provider tile decoding/acquisition still requires verification. No topological validation, conservative DEM bound, coverage, live download, cache, route integration or flight clearance is asserted.
 - Next: implement live acquisition with the existing MapTiler credential, source tiles independent of viewport, bounded tile requests and coverage/freshness tracking. Keep raw fragments until topology/identity reconciliation. Do not infer verified obstacle heights from display attributes.
 - Schema: https://docs.maptiler.com/schema/buildings/ (approximate height attributes).
 - Data attribution: © MapTiler © OpenStreetMap contributors.

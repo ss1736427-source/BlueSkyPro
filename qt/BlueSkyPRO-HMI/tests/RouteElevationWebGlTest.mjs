@@ -128,9 +128,28 @@ const server=http.createServer((req,res)=>{
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const profile=fs.mkdtempSync(path.join(os.tmpdir(),'bluesky-webgl-'));
+// Chromium launches subprocesses which can still write the profile after the
+// browser parent exits. Give this test its own POSIX process group.
+const ownProcessGroup=process.platform!=='win32';
 let child,timeout,stderr='';
+function signalBrowser(signal){
+    if(!child?.pid)return;
+    if(ownProcessGroup){
+        try{process.kill(-child.pid,signal);}catch(error){if(error.code!=='ESRCH')throw error;}
+    }else if(child.exitCode===null&&child.signalCode===null){child.kill(signal);}
+}
+async function stopBrowser(){
+    if(!child?.pid)return;
+    const exited=child.exitCode!==null||child.signalCode!==null?Promise.resolve():new Promise(resolve=>child.once('exit',resolve));
+    signalBrowser('SIGTERM');
+    await Promise.race([exited,new Promise(resolve=>setTimeout(resolve,1500))]);
+    // The parent exit is not proof the Chromium subprocesses have stopped.
+    signalBrowser('SIGKILL');
+    await Promise.race([exited,new Promise(resolve=>setTimeout(resolve,1500))]);
+    if(child.exitCode===null&&child.signalCode===null)throw new Error('Browser did not exit after termination');
+}
 try{
-    child=spawn(browser,['--headless','--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-background-networking','--no-first-run',`--user-data-dir=${profile}`,'--window-size=900,700',`http://127.0.0.1:${server.address().port}/`],{stdio:['ignore','ignore','pipe']});
+    child=spawn(browser,['--headless','--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-background-networking','--no-first-run',`--user-data-dir=${profile}`,'--window-size=900,700',`http://127.0.0.1:${server.address().port}/`],{stdio:['ignore','ignore','pipe'],detached:ownProcessGroup});
     child.stderr.on('data',b=>{stderr=(stderr+b.toString()).slice(-3000)});
     child.on('error',e=>resolveResult({ok:false,error:e.message}));
     child.on('exit',(code,signal)=>resolveResult({ok:false,error:`Browser exited: ${code}/${signal}`}));
@@ -141,8 +160,11 @@ try{
     assert.equal(outcome.ok,true,'Real framebuffer must distinguish the terrain trace and both heights at an unchanged camera');
 }finally{
     clearTimeout(timeout);
-    if(child&&!child.killed){const exited=new Promise(resolve=>child.once('exit',resolve));child.kill();await Promise.race([exited,new Promise(resolve=>setTimeout(resolve,1500))]);}
-    server.closeAllConnections();
-    server.close();
-    fs.rmSync(profile,{recursive:true,force:true,maxRetries:3});
+    try{await stopBrowser();}finally{
+        server.closeAllConnections();
+        server.close();
+        // Allow any in-flight filesystem operations to settle, but propagate
+        // persistent cleanup errors instead of masking the test result.
+        await fs.promises.rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:200});
+    }
 }
