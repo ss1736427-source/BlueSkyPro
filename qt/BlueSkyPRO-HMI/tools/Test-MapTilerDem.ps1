@@ -1,5 +1,7 @@
 # MapTiler transport diagnostic, Windows PowerShell 5.1 / PowerShell 7.
-# Makes three HTTPS GET requests to MapTiler. No key, URL query, response body
+# Makes three HTTPS GET requests to MapTiler after nonsecret input checks.
+# Clipboard mode reads only after the user explicitly copies the current key.
+# No key, URL query, response body
 # or raw exception is printed or stored. This does not validate flight safety.
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Net.Http
@@ -44,6 +46,12 @@ function Invoke-DemProbe {
                 $detail = 'POSSIBLE_QUOTA_OR_LIMIT'
             } elseif ($hint -match '(user.agent|origin|referer|referrer|restrict)') {
                 $detail = 'POSSIBLE_CLIENT_RESTRICTION'
+            } elseif ($hint -match '(invalid[\s-]+(?:api[\s-]+)?key|(?:api[\s-]+)?key\s+(?:is\s+)?invalid)') {
+                $detail = 'PROVIDER_INVALID_KEY_TEXT'
+            } elseif ($hint -match '(missing[\s-]+(?:api[\s-]+)?key|(?:api[\s-]+)?key\s+(?:is\s+)?missing)') {
+                $detail = 'PROVIDER_MISSING_KEY_TEXT'
+            } elseif ($hint -match '(expired[\s-]+(?:api[\s-]+)?key|(?:api[\s-]+)?key\s+(?:is\s+)?expired)') {
+                $detail = 'PROVIDER_EXPIRED_KEY_TEXT'
             } elseif ($hint -match '(invalid|missing|expired|unauthorized|forbidden|key)') {
                 $detail = 'POSSIBLE_AUTHORIZATION'
             } else { $detail = 'PROVIDER_ERROR_UNCLASSIFIED' }
@@ -65,13 +73,27 @@ $key = $null
 $handler = $null
 $client = $null
 try {
-    $secret = Read-Host 'Enter your existing MapTiler API key (hidden)' -AsSecureString
-    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret)
-    $key = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr).Trim()
-    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
-    $bstr = [IntPtr]::Zero
+    $mode = Read-Host 'Select input: 1 = hidden manual input, 2 = copy API key from MapTiler (recommended)'
+    if ($mode -eq '2') {
+        Write-Host 'Switch to MapTiler, copy ONLY the current key, then return to this window.'
+        $secret = Read-Host 'Press Enter without pasting the key' -AsSecureString
+        $key = ([string](Get-Clipboard -Raw)).Trim()
+    } elseif ($mode -eq '1') {
+        $secret = Read-Host 'Enter your existing MapTiler API key (hidden)' -AsSecureString
+        $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret)
+        $key = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr).Trim()
+        [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+        $bstr = [IntPtr]::Zero
+    } else {
+        Write-Host 'INPUT_CANCELLED'
+        return
+    }
+    # Length and shape are nonsecret sanity checks, not provider validation.
+    Write-Host ('KEY_LENGTH: {0}' -f $key.Length)
     if ([string]::IsNullOrWhiteSpace($key)) {
         Write-Host 'NO_KEY_ENTERED'
+    } elseif ($key.Length -lt 8 -or $key.Length -gt 256 -or $key -match '\s|https?://') {
+        Write-Host 'KEY_INPUT_SUSPECT: copy the API key itself, not a URL or one character. No request sent.'
     } else {
         $handler = [System.Net.Http.HttpClientHandler]::new()
         $handler.AllowAutoRedirect = $false
@@ -82,7 +104,8 @@ try {
         Invoke-DemProbe 'SATELLITE_METADATA' '/tiles/satellite-v2/tiles.json' 'application/json'
         Invoke-DemProbe 'DEM_METADATA' '/tiles/terrain-rgb-v2/tiles.json' 'application/json'
         Invoke-DemProbe 'DEM_TILE_14_8550_5792' '/tiles/terrain-rgb-v2/14/8550/5792.webp' 'image/webp'
-        Write-Host 'Share only the result lines, never the API key.'
+        Write-Host 'Share only KEY_LENGTH and the three result lines, never the API key.'
+        if ($mode -eq '2') { Write-Host 'Clear your clipboard when finished (clipboard is not modified automatically).' }
     }
 } catch {
     Write-Host 'PROBE_SETUP_ERROR'
