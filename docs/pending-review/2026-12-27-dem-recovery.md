@@ -75,3 +75,10 @@ User's independent Windows PowerShell probe, clipboard mode, KEY_LENGTH 20, same
 - No change to routing geometry, terrain sampling/decoding, flight approval, NOTAM validation or safety gates. External transport PASS; complete live application map and DEM profile acceptance pending. Status: UNIFIED_KEY_IMPLEMENTED / QT_CI_AND_LIVE_MAP_DEM_PENDING. No credential values recorded.
 
 Local verification: RouteHmiContractTest.mjs (all 8 contract groups) PASS; TerrainDownloadPolicyTest (C++17) PASS. Windows Qt build, credential persistence test and live app verification require CI/practical run.
+
+
+## Practical map recovery checkpoint (28.12.2026, 07:19 UTC)
+- CI for unified-key commit 869173a: build #1697 SUCCESS. User screenshot shows satellite/hybrid background, labels, compass, takeoff marker, working area, weather values and NOTAM counter 201 in MAP mode. Previously blank map is no longer blank in this session. Installed build is not independently identified by the screenshot.
+- Visual basemap recovery: PASS (user evidence). Visual 3D terrain, native 30 m DEM download/decoder/coverage, vertical mission profile and terrain-following trajectory remain NOT TESTED in this screenshot. Prior direct transport HTTP 200 remains separate evidence.
+- CHECKLIST OK refers to geometry/checklist, not overall release. Current ATC blocks are TASK_DESCRIPTION_REQUIRED and MISSION_OBJECTIVE_REQUIRED: mission task text/objective absent from the validated draft. MainContent.draftContext uses the entered task text for both fields; the default text is restricted to single-template virtual MT-01. User should enter a descriptive task in task creation, confirm the template and rebuild in V-FLT for simulation. If errors persist after explicit text entry, investigate propagation into the validated draft. Keep gates enabled; no automatic admission or real-flight authorization.
+- C2 loss and NOT READY remain visible. No changes to production code or horizontal algorithms in this evidence-only checkpoint.
