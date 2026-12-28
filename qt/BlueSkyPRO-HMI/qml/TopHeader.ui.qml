@@ -28,6 +28,11 @@ Item {
     property string timingLabel: "UTC"
     property string eta: "—"
     property bool ready: false
+    property string tripLabel: "TRIP"
+    property string readinessTitle: "READY"
+    property string readinessText: ""
+    property string readinessTone: ""
+    property bool readinessReviewEnabled: false
     property bool warningActive: true
     property int warningCount: 0
     property bool warningBlinkOn: true
@@ -199,7 +204,7 @@ Item {
             x: root.metricX("TRIP")
             width: centralComposition.width / Math.max(1, root.visibleMetricCount)
             height: parent.height
-            title: "TRIP"
+            title: root.tripLabel
             value: root.trip
             valueColor: root.secondary
             headingSize: root.headingSize
@@ -227,9 +232,12 @@ Item {
             x: root.metricX("READY")
             width: centralComposition.width / Math.max(1, root.visibleMetricCount)
             height: parent.height
-            title: "READY"
-            value: root.ready ? "READY" : "NOT READY"
-            valueColor: root.ready ? root.green : root.amber
+            title: root.readinessTitle
+            value: root.readinessText || (root.ready ? "READY" : "NOT READY")
+            valueColor: root.readinessTone === "active" ? root.accent
+                : root.readinessTone === "ready" ? root.green
+                : root.readinessTone === "blocked" ? root.amber
+                : root.ready ? root.green : root.amber
             headingSize: root.headingSize
             valueSize: root.valueSize
             headingValueGap: root.headingValueGap
@@ -253,6 +261,18 @@ Item {
 
     // WARNING is an actionable header control: open/close the map alert review.
     signal warningClicked()
+    signal readinessClicked()
+
+    MouseArea {
+        visible: readySector.visible && root.readinessReviewEnabled
+        x: centralComposition.x + root.metricX("READY")
+        y: 0
+        width: centralComposition.width / Math.max(1, root.visibleMetricCount)
+        height: parent.height
+        z: 80
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.readinessClicked()
+    }
 
     MouseArea {
         id: warningClickArea

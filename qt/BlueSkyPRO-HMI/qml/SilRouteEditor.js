@@ -328,18 +328,23 @@ function visualRouteElevationPayload(route, profile) {
 function localPreviewState(route, performance, schedule, terrainSnapshotId, terrainCurrent, terrainDiagnostic) {
     if (!performanceMatchesRoute(route,performance) || !schedule
             || !Number.isFinite(schedule.durationS) || Math.abs(schedule.durationS-performance.durationS)>1e-6)
-        return {available:false,reason:"ОЖИДАНИЕ РАСЧЁТА"}
+        return {available:false,reason:"ОЖИДАНИЕ РАСЧЁТА",issues:["ОЖИДАНИЕ РАСЧЁТА"]}
+    // The first blocking reason and eligibility are unchanged. Expose the
+    // additional known blockers so WARNING and START use the same assessment.
+    var issues = []
+    function add(reason) { if (issues.indexOf(reason)<0) issues.push(reason) }
     if (!terrainCurrent || !performance.terrainCapUsed || !terrainSnapshotId)
-        return {available:false,reason:localPreviewTerrainReason(terrainDiagnostic)}
+        add(localPreviewTerrainReason(terrainDiagnostic))
     if (!schedule.insideWindow)
-        return {available:false,reason:"РАСЧЁТНОЕ ВРЕМЯ ВНЕ ОКНА"}
+        add("РАСЧЁТНОЕ ВРЕМЯ ВНЕ ОКНА")
     if (!Number.isFinite(performance.remainingPercent) || performance.remainingPercent <= 0
             || !Number.isFinite(performance.requiredPercent) || performance.requiredPercent >= 100)
-        return {available:false,reason:"НЕДОСТАТОЧНО ЭНЕРГИИ"}
+        add("НЕДОСТАТОЧНО ЭНЕРГИИ")
     var limit = route.terrainFollowing ? Number(route.terrainFollowing.maxDurationS) : NaN
     if (!Number.isFinite(limit) || limit <= 0 || performance.durationS > limit)
-        return {available:false,reason:"ПРЕВЫШЕН ЛИМИТ ВРЕМЕНИ"}
-    return {available:true,reason:"ГОТОВ К ВИЗУАЛЬНОМУ ПРОИГРЫВАНИЮ",
+        add("ПРЕВЫШЕН ЛИМИТ ВРЕМЕНИ")
+    if (issues.length) return {available:false,reason:issues[0],issues:issues}
+    return {available:true,reason:"ГОТОВ К ВИЗУАЛЬНОМУ ПРОИГРЫВАНИЮ",issues:[],
             key:JSON.stringify([performance.missionId,performance.routeId,performance.routeVersion,
                 performance.inputVersion,terrainSnapshotId,schedule.startMs,schedule.etaMs,
                 performance.durationS,performance.requiredPercent])}
@@ -376,6 +381,65 @@ function localPreviewPosition(route, performance, seconds) {
 }
 
 
+// Header and aircraft card must use the same route identity and playhead.
+function replayMatchesRoute(route, performance, position, previewState) {
+    return !!position && performanceMatchesRoute(route,performance)
+        && String(position.routeVersion)===String(route.routeVersion)
+        && String(position.routeId)===String(route.routeId)
+        && String(position.inputVersion)===String(route.calculationInputVersion)
+        && String(position.missionId)===String(route.missionId)
+        && Number.isFinite(position.elapsedS) && position.elapsedS>=0
+        && position.elapsedS<=performance.durationS
+        && !!previewState && previewState.available===true
+}
+
+// Read-only presentation of the current scenario calculation. Local replay
+// readiness is explicitly separate from canonical VIRTUAL/PHYSICAL READY.
+function virtualHeaderPresentation(route, performance, schedule, departureUtc,
+                                   previewState, replayPosition, running, localMode, missionReady) {
+    var start = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(String(departureUtc || ""))
+        ? Date.parse(departureUtc) : NaN
+    var current = performanceMatchesRoute(route,performance)
+        && Number.isFinite(performance.durationS) && performance.durationS>0
+    var timingCurrent = current && schedule && Number.isFinite(start)
+        && schedule.startMs===start && Number.isFinite(schedule.durationS)
+        && Math.abs(schedule.durationS-performance.durationS)<=1e-6
+        && Number.isFinite(schedule.etaMs)
+        && Math.abs(schedule.etaMs-start-performance.durationS*1000)<1
+    var eligible = localMode && timingCurrent && previewState && previewState.available===true
+    var replay = eligible && replayMatchesRoute(route,performance,replayPosition,previewState)
+    var active = replay && running
+    var complete = replay && !running && replayPosition.elapsedS>=performance.durationS
+    var countdown = active || complete
+    var status = !localMode ? (missionReady ? "READY" : "NOT READY")
+        : complete ? "COMPLETE" : active ? "RUNNING" : eligible ? "READY" : "NOT READY"
+    return {etd:formatUtcClock(start),tot:timingCurrent?schedule.tot:"—",
+            eta:timingCurrent?schedule.eta:"—",
+            trip:current?formatElapsedHms(countdown
+                ? Math.max(0,performance.durationS-replayPosition.elapsedS) : performance.durationS):"—",
+            tripLabel:countdown?"REMAIN":"TRIP",
+            readinessTitle:localMode?"SIL PREVIEW":"SIL READY",
+            readinessText:status,
+            readinessTone:active?"active":(status==="READY" || complete)?"ready":"blocked"}
+}
+
+// Calculation blockers are live conditions, not dismissible mock telemetry.
+function virtualReadinessMessages(previewState, localMode, missionReady, lifecycleStatus) {
+    var reasons = []
+    if (localMode) {
+        if (previewState && !previewState.available)
+            reasons = previewState.issues || (previewState.reason ? [previewState.reason] : [])
+    } else if (!missionReady) {
+        reasons = [String(lifecycleStatus || "BLOCKED")]
+    }
+    return reasons.map(function(reason) {
+        return {id:"SIL-READY-"+reason,kind:"WARNING",title:reason,
+                detail:(localMode?"Условие локального визуального проигрывания не выполнено. "
+                    :"Регламентная готовность виртуальной миссии не подтверждена. ")+reason,
+                action:"",requiresIntervention:false,severity:"warning",persistent:true}
+    })
+}
+
 // One display-only card for the exact assigned SIL fixture. It neither stores
 // nor emits telemetry, commands, actual battery/motor readings or flight evidence.
 function virtualAircraftCard(reference, route, performance, timing, replayPosition, running, previewState) {
@@ -403,13 +467,7 @@ function virtualAircraftCard(reference, route, performance, timing, replayPositi
     card.telemetry = "SIL · РАСЧЁТ"
     if (!performanceMatchesRoute(route,performance)
             || performance.passportRevision !== String(reference.passport.revision || "")) return card
-    var validReplay = replayPosition && String(replayPosition.routeVersion)===String(route.routeVersion)
-            && String(replayPosition.routeId)===String(route.routeId)
-            && String(replayPosition.inputVersion)===String(route.calculationInputVersion)
-            && String(replayPosition.missionId)===String(route.missionId)
-            && Number.isFinite(replayPosition.elapsedS)
-            && replayPosition.elapsedS>=0 && replayPosition.elapsedS<=performance.durationS
-            && previewState && previewState.available===true
+    var validReplay = replayMatchesRoute(route,performance,replayPosition,previewState)
     var pos = validReplay ? replayPosition : localPreviewPosition(route,performance,0)
     if (!pos) return card
     var complete = validReplay && !running && pos.elapsedS>=performance.durationS

@@ -245,12 +245,13 @@ Item {
 
     // The playback is an isolated UI preview, never mission lifecycle state,
     // simulator telemetry, package release, flight authorization or evidence.
-    readonly property var virtualCalculatedTiming: root.virtualExecutionEnabled && missionProfileWindow.virtualRoutePerformance
+    readonly property var virtualCalculatedTiming: root.virtualExecutionEnabled
+        && SilEditor.performanceMatchesRoute(root.silPreview,missionProfileWindow.virtualRoutePerformance)
         ? SilEditor.calculatedSchedule(missionProfileWindow.plannedDepartureUtc,
             missionProfileWindow.virtualRoutePerformance.durationS,
             missionProfileWindow.plannedScreeningEndUtc, true) : null
     readonly property var displayedMissionTiming: root.virtualExecutionEnabled
-        ? root.virtualCalculatedTiming : missionProfileWindow.physicalCalculatedTiming
+        ? root.virtualHeader : missionProfileWindow.physicalCalculatedTiming
     readonly property bool localPreviewMode: root.virtualExecutionEnabled && !root.missionReleased
     readonly property var localPreviewState: {
         if (!root.localPreviewMode || root.activeTool === "ADMIN")
@@ -281,6 +282,14 @@ Item {
         && root.localPreviewKey === root.localPreviewState.key
         ? SilEditor.localPreviewPosition(root.silPreview,missionProfileWindow.virtualRoutePerformance,
                                          root.localPreviewElapsedS) : null
+    readonly property var virtualHeader: root.virtualExecutionEnabled
+        ? SilEditor.virtualHeaderPresentation(root.silPreview,missionProfileWindow.virtualRoutePerformance,
+            root.virtualCalculatedTiming,missionProfileWindow.plannedDepartureUtc,
+            root.localPreviewState,root.localReplayPosition,root.localPreviewRunning,
+            root.localPreviewMode,root.missionReady) : null
+    readonly property var virtualHeaderMessages: root.virtualExecutionEnabled
+        ? SilEditor.virtualReadinessMessages(root.localPreviewState,root.localPreviewMode,
+            root.missionReady,root.lifecycleReadinessStatus) : null
     // UI-only projection from the same immutable revision and replay position.
     // Never assign values from this card to the physical fleet or mission model.
     readonly property var virtualUavCard: root.virtualExecutionEnabled
@@ -387,6 +396,10 @@ Item {
     // Explicit header-triggered map review; independent of the right-panel Map Alerts toggle.
     property bool headerAlertsOpen: false
     readonly property int systemMessageCount: rightPanel.visibleSystemMessages().length
+    onSystemMessageCountChanged: {
+        if (root.virtualExecutionEnabled && root.systemMessageCount === 0)
+            root.headerAlertsOpen = false
+    }
     property int selectedUavIndex: -1
     property bool contextOverlayOpen: false
     readonly property var selectedUav: root.virtualExecutionEnabled ? root.virtualUavCard
@@ -779,6 +792,12 @@ Item {
         eta: root.displayedMissionTiming ? root.displayedMissionTiming.eta : "—"
         timingLabel: root.virtualExecutionEnabled ? "SIL · UTC" : "UTC"
         ready: root.missionReady
+        tripLabel: root.virtualHeader ? root.virtualHeader.tripLabel : "TRIP"
+        readinessTitle: root.virtualHeader ? root.virtualHeader.readinessTitle : "READY"
+        readinessText: root.virtualHeader ? root.virtualHeader.readinessText : ""
+        readinessTone: root.virtualHeader ? root.virtualHeader.readinessTone : ""
+        readinessReviewEnabled: root.virtualExecutionEnabled
+        onReadinessClicked: root.missionProfileOpen = true
         warningActive: root.systemMessageCount > 0
         warningCount: root.systemMessageCount
         onWarningClicked: {
@@ -1203,6 +1222,7 @@ Item {
             virtualPreviewAvailable: root.localPreviewState.available
             virtualPreviewRunning: root.localPreviewRunning
             virtualPreviewReason: root.localPreviewState.reason
+            virtualSystemMessages: root.virtualHeaderMessages
             onVirtualPreviewRequested: root.startOrStopLocalPreview()
             geometryUi: flightChart.geometryUi
             onGeometryCommand: function(command, value) { flightChart.geometryCommand(command, value) }
@@ -1549,8 +1569,9 @@ Item {
                         Text {
                             anchors.fill: parent
                             text: rightPanel.selectedInformationMessage
-                                  && rightPanel.selectedInformationMessage.requiresIntervention
-                                  && !rightPanel.interventionMode
+                                  && (rightPanel.selectedInformationMessage.persistent
+                                      || (rightPanel.selectedInformationMessage.requiresIntervention
+                                          && !rightPanel.interventionMode))
                                   ? "НАЗАД" : "ПОДТВЕРДИТЬ"
                             color: "#D8E4EF"
                             font.family: "Roboto"

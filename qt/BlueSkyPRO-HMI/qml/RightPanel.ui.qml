@@ -470,9 +470,24 @@ Item {
         { id: "SYS-WIND-001", kind: "WARNING", title: "Коррекция ветра требует подтверждения", detail: "Изменение ветровых условий повлияло на расчёт маршрута. Проверьте обновлённую коррекцию.", action: "Проверить коррекцию маршрута", requiresIntervention: true, severity: "warning", sourceTool: "WEATHER" },
         { id: "SYS-BAT-001", kind: "CHANGE", title: "Применена модель деградации батареи", detail: "Расчёт производительности учитывает деградацию аккумулятора.", action: "", requiresIntervention: false, severity: "info" }
     ]
+    // null preserves the physical-workspace message source. V-FLT supplies
+    // only live calculation conditions, never the physical demo fixtures.
+    property var virtualSystemMessages: null
+    readonly property var effectiveSystemMessages:
+        virtualSystemMessages !== null ? virtualSystemMessages : systemMessages
     property var acknowledgedMessageIds: []
     property var selectedInformationMessage: null
     property bool interventionMode: false
+    onVirtualSystemMessagesChanged: {
+        if (!selectedInformationMessage) return
+        if (virtualSystemMessages !== null || selectedInformationMessage.persistent) {
+            var current = (virtualSystemMessages || []).filter(function(message) {
+                return message.id === selectedInformationMessage.id
+            })
+            selectedInformationMessage = current.length ? current[0] : null
+            interventionMode = false
+        }
+    }
     signal pilotInterventionRequested(string messageId)
     // SET is a manual mission setup action only; automatic-mode validation has its own flow.
     property bool validationVisible: manualCreationMode
@@ -1000,11 +1015,11 @@ Item {
     // INFORMATION: acknowledgement hides an item from this overview only.
     // Source events remain in the system journal/audit trail.
     function visibleSystemMessages() {
-        return systemMessages.filter(function(message) {
+        return effectiveSystemMessages.filter(function(message) {
             var sourceRequiresAttention =
                     message.sourceTool === "WEATHER" ? root.weatherPilotAttentionRequired :
                     message.sourceTool === "NOTAM" ? root.notamPilotAttentionRequired : true
-            return acknowledgedMessageIds.indexOf(message.id) < 0 &&
+            return (message.persistent || acknowledgedMessageIds.indexOf(message.id) < 0) &&
                    sourceRequiresAttention &&
                    (message.requiresIntervention || message.severity === "critical" || message.severity === "warning")
         })
@@ -1015,19 +1030,21 @@ Item {
     }
 
     function hasUnacknowledgedCriticalMessage() {
-        return systemMessages.some(function(message) {
+        return effectiveSystemMessages.some(function(message) {
             return message.severity === "critical" &&
-                   acknowledgedMessageIds.indexOf(message.id) < 0
+                   (message.persistent || acknowledgedMessageIds.indexOf(message.id) < 0)
         })
     }
 
     function acknowledgeInformationMessage() {
         if (!selectedInformationMessage)
             return
-        var next = acknowledgedMessageIds.slice()
-        if (next.indexOf(selectedInformationMessage.id) < 0)
-            next.push(selectedInformationMessage.id)
-        acknowledgedMessageIds = next
+        if (!selectedInformationMessage.persistent) {
+            var next = acknowledgedMessageIds.slice()
+            if (next.indexOf(selectedInformationMessage.id) < 0)
+                next.push(selectedInformationMessage.id)
+            acknowledgedMessageIds = next
+        }
         selectedInformationMessage = null
         interventionMode = false
     }
@@ -1302,8 +1319,9 @@ Item {
                 Text {
                     anchors.fill: parent
                     text: root.selectedInformationMessage &&
-                          root.selectedInformationMessage.requiresIntervention &&
-                          !root.interventionMode ? "НАЗАД" : "ПОДТВЕРДИТЬ"
+                          (root.selectedInformationMessage.persistent ||
+                           (root.selectedInformationMessage.requiresIntervention && !root.interventionMode))
+                          ? "НАЗАД" : "ПОДТВЕРДИТЬ"
                     color: root.secondary
                     font.family: "Roboto"
                     font.pixelSize: 8

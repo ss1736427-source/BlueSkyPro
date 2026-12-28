@@ -339,6 +339,63 @@ assert.ok(rightQml.includes('else if (root.missionReleased)'));
 assert.ok(rightQml.includes('root.virtualPreviewRequested()'));
 console.log('UTC timing / local visual preview / revision and flight-release isolation PASS');
 
+// V-FLT header: one readiness assessment, planned UTC values and replay clock.
+vm.runInContext(`
+const headerDeparture='2026-12-27T10:30:00Z';
+function header(p=replayPerf,t=replayTiming,state=local,pos=null,running=false,
+                route=replayRoute,departure=headerDeparture,localMode=true,ready=false) {
+ return virtualHeaderPresentation(route,p,t,departure,state,pos,running,localMode,ready);
+}
+const headerMissing=header(null,null,{available:false});
+check(headerMissing.etd==='10:30' && headerMissing.tot==='—' && headerMissing.trip==='—'
+ && headerMissing.eta==='—' && headerMissing.readinessText==='NOT READY');
+check(header(null,null,{available:false},null,false,replayRoute,'local time').etd==='—');
+const headerPlanned=header();
+check(headerPlanned.readinessTitle==='SIL PREVIEW' && headerPlanned.readinessText==='READY'
+ && headerPlanned.readinessTone==='ready' && headerPlanned.tripLabel==='TRIP');
+check(headerPlanned.etd===replayTiming.etd && headerPlanned.tot===replayTiming.tot
+ && headerPlanned.trip===replayTiming.trip && headerPlanned.eta===replayTiming.eta);
+const headerActive=header(replayPerf,replayTiming,local,replayMid,true);
+check(headerActive.readinessText==='RUNNING' && headerActive.readinessTone==='active'
+ && headerActive.tripLabel==='REMAIN'
+ && headerActive.trip===formatElapsedHms(replayPerf.durationS-replayMid.elapsedS));
+const headerFinished=header(replayPerf,replayTiming,local,replayEnd);
+check(headerFinished.readinessText==='COMPLETE' && headerFinished.trip==='00:00:00'
+ && headerFinished.tripLabel==='REMAIN');
+const headerStale=header(replayPerf,replayTiming,local,replayMid,true,{...replayRoute,routeVersion:'v2'});
+check(headerStale.readinessText==='NOT READY' && headerStale.trip==='—' && headerStale.eta==='—');
+const headerStaleReplay=header(replayPerf,replayTiming,local,{...replayMid,inputVersion:'old'},true);
+check(headerStaleReplay.readinessText==='READY' && headerStaleReplay.tripLabel==='TRIP');
+const headerStaleTime=header(replayPerf,replayTiming,local,replayMid,true,replayRoute,'2026-12-27T10:45:00Z');
+check(headerStaleTime.etd==='10:45' && headerStaleTime.eta==='—'
+ && headerStaleTime.readinessText==='NOT READY' && headerStaleTime.tripLabel==='TRIP');
+const multiple=localPreviewState({...replayRoute,terrainFollowing:{maxDurationS:1}},
+ {...replayPerf,requiredPercent:100,remainingPercent:0},{...replayTiming,insideWindow:false},
+ '',false,terrainLimit);
+check(!multiple.available && multiple.reason==='ПРЕВЫШЕН ЛИМИТ ВРЕМЕНИ' && multiple.issues.length===3);
+const actualWarnings=virtualReadinessMessages(multiple,true,false,'BLOCKED');
+check(actualWarnings.length===3 && actualWarnings.every(m=>m.persistent && !m.requiresIntervention
+ && m.severity==='warning' && m.id.startsWith('SIL-READY-')));
+check(header(replayPerf,replayTiming,multiple,replayMid,true).readinessText==='NOT READY');
+check(virtualReadinessMessages(local,true,false,'BLOCKED').length===0);
+check(virtualReadinessMessages({available:false,reason:''},true,false,'BLOCKED').length===0);
+const admitted=header(replayPerf,replayTiming,local,replayMid,true,replayRoute,headerDeparture,false,true);
+check(admitted.readinessTitle==='SIL READY' && admitted.readinessText==='READY' && admitted.tripLabel==='TRIP');
+check(virtualReadinessMessages(null,false,true,'READY').length===0);
+check(virtualReadinessMessages(null,false,false,'BLOCKED').length===1);
+`,editor);
+const headerQml=fs.readFileSync(new URL('../qml/TopHeader.ui.qml',import.meta.url),'utf8');
+assert.ok(mainQml.includes('virtualSystemMessages: root.virtualHeaderMessages'));
+assert.ok(mainQml.includes('root.localPreviewState,root.localReplayPosition,root.localPreviewRunning'));
+assert.ok(mainQml.includes('onReadinessClicked: root.missionProfileOpen = true'));
+assert.ok(mainQml.includes('warningCount: root.systemMessageCount'));
+assert.ok(headerQml.includes('title: root.tripLabel') && headerQml.includes('title: root.readinessTitle'));
+assert.ok(rightQml.includes('virtualSystemMessages !== null ? virtualSystemMessages : systemMessages'));
+assert.ok(rightQml.includes('message.persistent || acknowledgedMessageIds.indexOf(message.id) < 0'));
+assert.ok(rightQml.includes('if (!selectedInformationMessage.persistent)'));
+console.log('V-FLT header readiness / replay countdown / active warning isolation PASS');
+
+
 // The UAV card is a read-only projection of the same calculation and playhead.
 vm.runInContext(`
 const cardRef={...reference,aircraft:{id:'SIL-MAVIC-3E',recordOrigin:'SIL_FIXTURE',
