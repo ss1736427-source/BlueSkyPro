@@ -3,6 +3,26 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const qml=fs.readFileSync(new URL('../qml/MapTilerWebMap.qml',import.meta.url),'utf8');
+
+// The embedded map uses its own genuine product token while preserving Chromium's UA.
+const uaDefinition=qml.match(/^    function mapClientUserAgent\(baseUserAgent\) \{[\s\S]*?^    \}/m);
+assert.ok(uaDefinition);
+const uaContext=vm.createContext({});
+vm.runInContext(uaDefinition[0],uaContext);
+const browserUa='Mozilla/5.0 Chromium/123.0';
+const mapAgent=uaContext.mapClientUserAgent(browserUa);
+assert.equal(mapAgent,browserUa+' BlueSkyPRO-MAP/1.0');
+assert.equal(uaContext.mapClientUserAgent(mapAgent),mapAgent);
+assert.equal(uaContext.mapClientUserAgent(''),'BlueSkyPRO-MAP/1.0');
+const nativePolicy=fs.readFileSync(new URL('../src/TerrainDownloadPolicy.h',import.meta.url),'utf8');
+const nativeAgent=nativePolicy.match(/terrainNativeUserAgent\s*=\s*"([^"]+)"/)?.[1];
+assert.ok(nativeAgent);
+assert.ok(nativeAgent.includes('BlueSkyPRO-') && mapAgent.includes('BlueSkyPRO-'));
+const mapProfileBinding='mapWebProfile.httpUserAgent = root.mapClientUserAgent(mapWebProfile.httpUserAgent)';
+assert.ok(qml.includes('profile: mapWebProfile'));
+assert.ok(qml.indexOf(mapProfileBinding)>=0 && qml.indexOf(mapProfileBinding)<qml.indexOf('loadHtml(root.buildHtml()'));
+console.log('MapTiler shared-key client User-Agent contract PASS');
+
 const definitions=qml.split('\n').filter(line=>/^\s*"function (routeScreenPoints|nearestRoutePoint|routeProgressFractions|routeContrastStops|routeToneForLuminance)\(/.test(line)).map(line=>JSON.parse(line.trim().replace(/,$/,'')));
 assert.equal(definitions.length,5);
 const context=vm.createContext({});

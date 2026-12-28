@@ -1,5 +1,5 @@
 # P0 — DEM recovery
-Status: BUILD_1692_CI_PASS / AUTHORIZATION_FIXED_FOR_NL_KEY / LIVE_TRANSPORT_PASS / APP_DECODE_AND_PROFILE_PENDING
+Status: LIVE_NATIVE_TRANSPORT_PASS / SHARED_KEY_MAP_CLIENT_FIX / QT_CI_AND_APP_RETEST_PENDING
 Evidence: TERRAIN_TILE_DOWNLOAD_FAILED during MT-01 V-FLT; horizontal route exists, terrain and altitude profile unavailable.
 Check current DEM provider and native 30 m resolution, authorization, HTTP status and response type, XYZ coordinates, decoding and no-data handling, cache validity. Never log credentials or substitute zero heights. Preserve horizontal geometry, NOTAM/weather logic and all safety gates. Acceptance: complete valid DEM coverage along route, terrain profile and altitude trajectory, verified failure blocking; CI and practical MT-01 test required.
 
@@ -55,3 +55,9 @@ User's independent Windows PowerShell probe, clipboard mode, KEY_LENGTH 20, same
 - Transport acceptance PASS for the three probes. This is not yet an app decoder or complete-route DEM acceptance: WebP signature is not a pixel/elevation validation; coverage/cache, vertical datum/provenance, route/profile synchronization, terrain-following, obstacles/NOTAM/weather and safety gates remain separate.
 - Next practical check: enter the exact tested credential in ADMIN → External integrations → DEM 30 m / MAPTILER, save, restart and repeat MT-01 V-FLT, preferably on the same AOI/route. Verify profile reports the actual DEM state, nonflat terrain where appropriate, Δh/altitude reference and complete coverage, 2D/3D consistency and no unexpected horizontal geometry changes; record failure diagnostics if any. Keep existing no-release/energy and other validation gates; do not use estimated values as real flight evidence.
 - No application source change was required for the demonstrated provider configuration mismatch; full application practical acceptance remains pending.
+
+## Shared key — map + native DEM (28.12.2026)
+- User reported map not loading after successful DEM transport probe and confirmed using the same key in both ADMIN fields. Existing map uses a separate Qt WebEngine profile without the native application token; the provider key currently admits only `BlueSkyPRO-DEM/1.0`. This explains the client mismatch; actual web-map HTTP response has not yet been captured.
+- Minimal fix: append genuine `BlueSkyPRO-MAP/1.0` token to the map's existing Chromium UA, only on its dedicated profile, before the initial HTML load. Native DEM continues to send its verified `BlueSkyPRO-DEM/1.0`. Configure the shared desktop key's Allowed User-Agent substring to **`BlueSkyPRO-`** (including hyphen); it matches both clients with case-sensitive matching. Keep Allowed HTTP origins empty for this desktop-only shared key; do not change a production web key or fake browser origins. Separate credentials remain supported.
+- ADMIN explains the shared and distinct key modes; credentials continue in separate vault slots, no automatic copying, no secret in Git. No route, NOTAM, DEM decoding or release-gate changes.
+- New Node regression covers preservation of browser UA, exact product token, no duplication, common prefix of both clients and assignment before loadHtml. Full live WebEngine HTTP and app DEM profile acceptance still pending; user must update MapTiler's allowed substring, allow propagation, install build, and restart.

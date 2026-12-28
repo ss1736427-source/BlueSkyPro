@@ -59,6 +59,15 @@ Item {
     onCompassEnabledChanged: if (htmlLoaded) webMap.runJavaScript("if(window.blueskySetCompassEnabled)window.blueskySetCompassEnabled(" + (compassEnabled ? "true" : "false") + ");")
     property bool htmlLoaded: false
 
+    // Identify the embedded map as BlueSky PRO without replacing the Chromium UA.
+    // Map and native DEM support the same provider-approved BlueSkyPRO- prefix.
+    function mapClientUserAgent(baseUserAgent) {
+        const marker = "BlueSkyPRO-MAP/1.0"
+        const agent = String(baseUserAgent || "").trim()
+        return agent.split(/\s+/).indexOf(marker) >= 0 ? agent
+            : (agent.length > 0 ? agent + " " : "") + marker
+    }
+
     function buildHtml() {
         var keyLiteral = JSON.stringify(root.apiKey)
         return [
@@ -712,6 +721,8 @@ Item {
             }
         }
         Component.onCompleted: {
+            // Set only this map profile, before the first HTML/network request.
+            mapWebProfile.httpUserAgent = root.mapClientUserAgent(mapWebProfile.httpUserAgent)
             console.warn("BLUESKY_WEBENGINE_VIEW_CREATED apiKeyLength=" + root.apiKey.length
                          + " webChannelEnabled=" + root.webChannelEnabled)
             if (root.apiKey.length > 0) {

@@ -642,7 +642,7 @@ Item {
                             id: mapNode
                             x: 12; y: 12; width: parent.width - 24; spacing: 7
                             Text { text: "MAP NODE / MAPTILER"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 11; font.bold: false }
-                            Text { text: "Ключ веб-карты MapTiler. Применяется после перезапуска, если не задан ключ в переменной окружения."; width: parent.width; color: root.muted; font.family: "Roboto"; font.pixelSize: 10; wrapMode: Text.Wrap }
+                            Text { text: "Ключ веб-карты MapTiler (User-Agent BlueSkyPRO-MAP/1.0). Для одного ключа карты и DEM: Allowed User-Agent = BlueSkyPRO-; HTTP-источники для настольного приложения не задавать. Применяется после перезапуска, если не задан ключ в переменной окружения."; width: parent.width; color: root.muted; font.family: "Roboto"; font.pixelSize: 10; wrapMode: Text.Wrap }
                             TextField {
                                 width: parent.width; height: 34
                                 text: root.mapTilerApiKey
@@ -673,7 +673,7 @@ Item {
                             id: demNode
                             x: 12; y: 12; width: parent.width - 24; spacing: 7
                             Text { text: "DEM 30 m / MAPTILER"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 11; font.bold: false }
-                            Text { text: "Отдельный ключ для нативных запросов рельефа (User-Agent BlueSkyPRO-DEM/1.0). Настройте разрешение у MapTiler, сохраните и перезапустите. Не меняет ключ карты."; width: parent.width; color: root.muted; font.family: "Roboto"; font.pixelSize: 10; wrapMode: Text.Wrap }
+                            Text { text: "Ключ для нативных запросов рельефа (User-Agent BlueSkyPRO-DEM/1.0). Можно использовать тот же ключ, что и для карты, с общим разрешением BlueSkyPRO-; отдельный DEM-ключ также поддерживается. Сохраните и перезапустите."; width: parent.width; color: root.muted; font.family: "Roboto"; font.pixelSize: 10; wrapMode: Text.Wrap }
                             TextField {
                                 width: parent.width; height: 34
                                 text: root.mapTilerDemApiKey
