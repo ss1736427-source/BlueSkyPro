@@ -2600,7 +2600,7 @@ Item {
                                          : "РЕЛЬЕФ: " + root.visualTerrainProfileStatus
                                            + ((root.visualTerrainProfileStatus.indexOf("TERRAIN_TILE_AUTHORIZATION_FAILED") >= 0
                                                || root.visualTerrainProfileStatus === "MAPTILER_CREDENTIAL_NOT_CONFIGURED")
-                                              ? " · ADMIN / DEM: " + root.terrainCredentialSource : "")))
+                                              ? " · ADMIN / MAPTILER: " + root.terrainCredentialSource : "")))
                                         + (root.transitSketch ? " · ЭСКИЗ: вылет " + (root.transitSketch.departureM/1000).toFixed(2)
                                             + " км / возврат к взлёту " + (root.transitSketch.returnM/1000).toFixed(2)
                                             + " км · НЕ ПРОВЕРЕНО" : "")

@@ -76,8 +76,7 @@ function Invoke-DemProbe {
 function Write-MapStartupSummary {
     try {
         $mapEnv = -not [string]::IsNullOrWhiteSpace($env:BLUESKY_MAPTILER_API_KEY)
-        $demEnv = -not [string]::IsNullOrWhiteSpace($env:BLUESKY_MAPTILER_DEM_API_KEY)
-        Write-Host ('MAP_ENV_OVERRIDE_PRESENT: {0}; DEM_ENV_OVERRIDE_PRESENT: {1}' -f $mapEnv,$demEnv)
+        Write-Host ('MAPTILER_ENV_OVERRIDE_PRESENT: {0}' -f $mapEnv)
         $log = Join-Path ([IO.Path]::GetTempPath()) 'BlueSkyPRO-startup-diagnostic.log'
         if (-not (Test-Path -LiteralPath $log -PathType Leaf)) {
             Write-Host 'MAP_LOG: NOT_FOUND'
@@ -93,6 +92,20 @@ function Write-MapStartupSummary {
             return
         }
         $recent = @($lines[$startIndex..($lines.Count - 1)])
+        $keySource = 'UNAVAILABLE'
+        $keyLength = 'UNAVAILABLE'
+        $profileUa = 'UNAVAILABLE'
+        $pageUa = 'UNAVAILABLE'
+        foreach ($line in $recent) {
+            if ($line -match 'MAPTILER_UNIFIED_KEY_SOURCE: (UNIFIED_ENV|UNIFIED_VAULT|MISSING); LENGTH: ([0-9]{1,4})') {
+                $keySource = $Matches[1]
+                $keyLength = $Matches[2]
+            }
+            if ($line -match 'BLUESKY_MAP_UA_PROFILE_MATCH=(true|false)') { $profileUa = $Matches[1].ToUpperInvariant() }
+            if ($line -match 'BLUESKY_MAP_UA_PAGE_MATCH=(true|false)') { $pageUa = $Matches[1].ToUpperInvariant() }
+        }
+        Write-Host ('MAP_LOG_KEY: SOURCE={0}; LENGTH={1}' -f $keySource,$keyLength)
+        Write-Host ('MAP_LOG_UA: PROFILE_MATCH={0}; PAGE_MATCH={1}' -f $profileUa,$pageUa)
         $errors = @($recent | Where-Object {
             $_ -match 'MapTiler map error:|MapTiler SDK load failed:|Map diagnostic:'
         })

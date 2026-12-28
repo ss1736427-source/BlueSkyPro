@@ -18,10 +18,30 @@ const nativePolicy=fs.readFileSync(new URL('../src/TerrainDownloadPolicy.h',impo
 const nativeAgent=nativePolicy.match(/terrainNativeUserAgent\s*=\s*"([^"]+)"/)?.[1];
 assert.ok(nativeAgent);
 assert.ok(nativeAgent.includes('BlueSkyPRO-') && mapAgent.includes('BlueSkyPRO-'));
-const mapProfileBinding='mapWebProfile.httpUserAgent = root.mapClientUserAgent(mapWebProfile.httpUserAgent)';
+const mapProfileBinding='httpUserAgent: root.mapClientUserAgent(WebEngine.defaultProfile.httpUserAgent)';
 assert.ok(qml.includes('profile: mapWebProfile'));
-assert.ok(qml.indexOf(mapProfileBinding)>=0 && qml.indexOf(mapProfileBinding)<qml.indexOf('loadHtml(root.buildHtml()'));
+assert.ok(qml.indexOf(mapProfileBinding)>=0 && qml.indexOf(mapProfileBinding)<qml.indexOf('WebEngineView {'));
+assert.ok(!qml.includes('mapWebProfile.httpUserAgent ='));
+assert.ok(qml.includes('BLUESKY_MAP_UA_PROFILE_MATCH=') && qml.includes('BLUESKY_MAP_UA_PAGE_MATCH='));
 console.log('MapTiler shared-key client User-Agent contract PASS');
+
+// The same startup context credential reaches both the map and the native DEM.
+const startupSource=fs.readFileSync(new URL('../src/main.cpp',import.meta.url),'utf8');
+const integrationQml=fs.readFileSync(new URL('../qml/IntegrationConsole.qml',import.meta.url),'utf8');
+const mapChartQml=fs.readFileSync(new URL('../qml/FlightChart.ui.qml',import.meta.url),'utf8');
+const unifiedMainQml=fs.readFileSync(new URL('../qml/MainContent.qml',import.meta.url),'utf8');
+const vaultSource=fs.readFileSync(new URL('../src/CredentialVault.cpp',import.meta.url),'utf8');
+assert.ok(startupSource.includes('qEnvironmentVariable("BLUESKY_MAPTILER_API_KEY").trimmed()'));
+assert.ok(startupSource.includes('credentialVault.readSecret(QStringLiteral("maptiler")).trimmed()'));
+assert.ok(startupSource.includes('setContextProperty(QStringLiteral("mapTilerApiKey"), mapTilerApiKey)'));
+assert.doesNotMatch(startupSource,/BLUESKY_MAPTILER_DEM_API_KEY|maptiler_dem|terrainNativeApiKey/);
+assert.doesNotMatch(vaultSource,/maptiler_dem/);
+assert.ok(mapChartQml.includes('apiKey: typeof mapTilerApiKey !== "undefined" ? mapTilerApiKey : ""'));
+assert.ok(unifiedMainQml.includes('terrainApiKey: typeof mapTilerApiKey !== "undefined" ? mapTilerApiKey : ""'));
+assert.equal((integrationQml.match(/text: root\.mapTilerApiKey\b/g)||[]).length,1);
+assert.doesNotMatch(integrationQml,/mapTilerDem|maptiler_dem|BLUESKY_MAPTILER_DEM_API_KEY/);
+console.log('Unified MapTiler credential / one ADMIN field / native and web bindings PASS');
+
 
 const definitions=qml.split('\n').filter(line=>/^\s*"function (routeScreenPoints|nearestRoutePoint|routeProgressFractions|routeContrastStops|routeToneForLuminance)\(/.test(line)).map(line=>JSON.parse(line.trim().replace(/,$/,'')));
 assert.equal(definitions.length,5);

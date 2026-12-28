@@ -21,12 +21,10 @@ Item {
     property string natsXmlSample: ""
     property string icaoApiKey: ""
     property string mapTilerApiKey: ""
-    property string mapTilerDemApiKey: ""
     property string wxCommercialApiKey: ""
     property bool notamSecretSaved: false
     property bool icaoSecretSaved: false
     property bool mapTilerSecretSaved: false
-    property bool mapTilerDemSecretSaved: false
     property bool wxSecretSaved: false
     property string credentialStoreStatus: "CHECKING"
     property string credentialStoreMessage: ""
@@ -53,13 +51,12 @@ Item {
     function credentialVaultAvailable() { return typeof credentialVault !== "undefined" && credentialVault !== null }
     function refreshCredentialStates() {
         if (!credentialVaultAvailable()) {
-            notamSecretSaved = false; icaoSecretSaved = false; mapTilerSecretSaved = false; mapTilerDemSecretSaved = false; wxSecretSaved = false
+            notamSecretSaved = false; icaoSecretSaved = false; mapTilerSecretSaved = false; wxSecretSaved = false
             credentialStoreStatus = "NATIVE VAULT UNAVAILABLE"; return
         }
         notamSecretSaved = credentialVault.hasSecret("notam")
         icaoSecretSaved = credentialVault.hasSecret("icao")
         mapTilerSecretSaved = credentialVault.hasSecret("maptiler")
-        mapTilerDemSecretSaved = credentialVault.hasSecret("maptiler_dem")
         wxSecretSaved = credentialVault.hasSecret("weather")
         credentialStoreStatus = credentialVault.backendStatus()
     }
@@ -74,25 +71,23 @@ Item {
         var candidate = ""
         if (provider === "notam") candidate = notamApiKey
         else if (provider === "icao") candidate = icaoApiKey
-        else if (provider === "maptiler") candidate = mapTilerApiKey
-        else if (provider === "maptiler_dem") candidate = mapTilerDemApiKey.trim()
+        else if (provider === "maptiler") candidate = mapTilerApiKey.trim()
         else if (provider === "weather") candidate = wxCommercialApiKey
         if (String(candidate || "").trim().length === 0) { credentialStoreMessage = "Enter a key before saving."; return }
         if (!credentialVault.saveSecret(provider, candidate)) { credentialStoreMessage = "SAVE FAILED: " + credentialVault.lastError; return }
         if (provider === "notam") notamApiKey = ""
         else if (provider === "icao") icaoApiKey = ""
         else if (provider === "maptiler") mapTilerApiKey = ""
-        else if (provider === "maptiler_dem") mapTilerDemApiKey = ""
         else if (provider === "weather") wxCommercialApiKey = ""
         credentialStoreMessage = provider.toUpperCase() + " key saved to " + credentialVault.backendStatus() + "."
-            + (provider === "maptiler_dem" ? " Restart BlueSky PRO; access is not yet verified." : "")
+            + (provider === "maptiler" ? " Restart BlueSky PRO; access is not yet verified." : "")
         refreshCredentialStates()
     }
     function deleteProviderSecret(provider) {
         if (!credentialVaultAvailable()) { credentialStoreMessage = "Native credential vault unavailable. No key deleted."; return }
         if (!credentialVault.deleteSecret(provider)) { credentialStoreMessage = "DELETE FAILED: " + credentialVault.lastError; return }
         credentialStoreMessage = provider.toUpperCase() + " saved key deleted."
-            + (provider === "maptiler_dem" ? " Restart BlueSky PRO to apply." : "")
+            + (provider === "maptiler" ? " Restart BlueSky PRO to apply." : "")
         refreshCredentialStates()
     }
 
@@ -641,19 +636,20 @@ Item {
                         Column {
                             id: mapNode
                             x: 12; y: 12; width: parent.width - 24; spacing: 7
-                            Text { text: "MAP NODE / MAPTILER"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 11; font.bold: false }
-                            Text { text: "Ключ веб-карты MapTiler (User-Agent BlueSkyPRO-MAP/1.0). Для одного ключа карты и DEM: Allowed User-Agent = BlueSkyPRO-; HTTP-источники для настольного приложения не задавать. Применяется после перезапуска, если не задан ключ в переменной окружения."; width: parent.width; color: root.muted; font.family: "Roboto"; font.pixelSize: 10; wrapMode: Text.Wrap }
+                            Text { text: "MAPTILER · КАРТА / DEM 30 м"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 11; font.bold: false }
+                            Text { text: "Один ключ для улиц, спутника, гибрида, 3D-рельефа и расчётного DEM. Установите в MapTiler Allowed User-Agent = BlueSkyPRO-; для настольного ключа не задавайте HTTP-источники. Сохраните и перезапустите BlueSky PRO."; width: parent.width; color: root.muted; font.family: "Roboto"; font.pixelSize: 10; wrapMode: Text.Wrap }
                             TextField {
                                 width: parent.width; height: 34
                                 text: root.mapTilerApiKey
                                 onTextChanged: root.mapTilerApiKey = text
                                 echoMode: TextInput.Password
                                 passwordCharacter: "•"
-                                placeholderText: "MapTiler API key"
+                                placeholderText: "Единый ключ MapTiler"
                                 color: root.text
                                 background: Rectangle { color: root.administratorStyle ? Theme.adminField : "#07111B"; border.color: parent.activeFocus ? root.cyan : root.line; radius: 4 }
                             }
-                            Text { text: root.mapTilerSecretSaved ? "KEY SAVED IN SYSTEM VAULT" : "NO SAVED KEY"; color: root.mapTilerSecretSaved ? root.green : root.muted; font.family: "Roboto"; font.pixelSize: 9 }
+                            Text { text: root.mapTilerSecretSaved ? "КЛЮЧ СОХРАНЁН · ДОСТУП НЕ ПРОВЕРЕН" : "КЛЮЧ НЕ СОХРАНЁН"; color: root.mapTilerSecretSaved ? root.amber : root.muted; font.family: "Roboto"; font.pixelSize: 9 }
+                            Text { text: (typeof mapTilerCredentialSource !== "undefined" && mapTilerCredentialSource === "UNIFIED_ENV") ? "ВНИМАНИЕ: переменная BLUESKY_MAPTILER_API_KEY имеет приоритет над сохранённым ключом." : "Ключ хранится в Windows Credential Manager. Применяется при следующем запуске."; width: parent.width; color: root.muted; font.family: "Roboto"; font.pixelSize: 10; wrapMode: Text.Wrap }
                             Row { width: parent.width; spacing: 8
                                 Rectangle { width: (parent.width - 8) / 2; height: 30; radius: 3; color: root.administratorStyle ? Theme.adminSelected : "#10283A"; border.color: root.cyan
                                     Text { anchors.centerIn: parent; text: "SAVE KEY"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 9; font.bold: false }
@@ -661,38 +657,6 @@ Item {
                                 Rectangle { width: (parent.width - 8) / 2; height: 30; radius: 3; color: "#241D20"; border.color: root.red
                                     Text { anchors.centerIn: parent; text: "DELETE KEY"; color: root.red; font.family: "Roboto"; font.pixelSize: 9; font.bold: false }
                                     MouseArea { anchors.fill: parent; onClicked: root.deleteProviderSecret("maptiler") } }
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        width: parent.width
-                        height: demNode.implicitHeight + 24
-                        color: root.administratorStyle ? Theme.adminField : "#101F2D"; border.color: root.line; radius: root.administratorStyle ? Theme.adminRadius : 4
-                        Column {
-                            id: demNode
-                            x: 12; y: 12; width: parent.width - 24; spacing: 7
-                            Text { text: "DEM 30 m / MAPTILER"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 11; font.bold: false }
-                            Text { text: "Ключ для нативных запросов рельефа (User-Agent BlueSkyPRO-DEM/1.0). Можно использовать тот же ключ, что и для карты, с общим разрешением BlueSkyPRO-; отдельный DEM-ключ также поддерживается. Сохраните и перезапустите."; width: parent.width; color: root.muted; font.family: "Roboto"; font.pixelSize: 10; wrapMode: Text.Wrap }
-                            TextField {
-                                width: parent.width; height: 34
-                                text: root.mapTilerDemApiKey
-                                onTextChanged: root.mapTilerDemApiKey = text
-                                echoMode: TextInput.Password
-                                passwordCharacter: "•"
-                                placeholderText: "MapTiler DEM API key"
-                                color: root.text
-                                background: Rectangle { color: root.administratorStyle ? Theme.adminField : "#07111B"; border.color: parent.activeFocus ? root.cyan : root.line; radius: 4 }
-                            }
-                            Text { text: root.mapTilerDemSecretSaved ? "КЛЮЧ СОХРАНЁН · ДОСТУП НЕ ПРОВЕРЕН" : "ОТДЕЛЬНЫЙ КЛЮЧ НЕ СОХРАНЁН"; color: root.amber; font.family: "Roboto"; font.pixelSize: 9 }
-                            Text { text: "Приоритет: BLUESKY_MAPTILER_DEM_API_KEY → сохранённый DEM-ключ → общий ключ (если отдельный не задан)."; width: parent.width; color: root.muted; font.family: "Roboto"; font.pixelSize: 10; wrapMode: Text.Wrap }
-                            Row { width: parent.width; spacing: 8
-                                Rectangle { width: (parent.width - 8) / 2; height: 30; radius: 3; color: root.administratorStyle ? Theme.adminSelected : "#10283A"; border.color: root.cyan
-                                    Text { anchors.centerIn: parent; text: "SAVE KEY"; color: root.cyan; font.family: "Roboto"; font.pixelSize: 9; font.bold: false }
-                                    MouseArea { anchors.fill: parent; onClicked: root.saveProviderSecret("maptiler_dem") } }
-                                Rectangle { width: (parent.width - 8) / 2; height: 30; radius: 3; color: "#241D20"; border.color: root.red
-                                    Text { anchors.centerIn: parent; text: "DELETE KEY"; color: root.red; font.family: "Roboto"; font.pixelSize: 9; font.bold: false }
-                                    MouseArea { anchors.fill: parent; onClicked: root.deleteProviderSecret("maptiler_dem") } }
                             }
                         }
                     }
@@ -730,7 +694,7 @@ Item {
 
                     Text {
                         width: parent.width
-                        text: "SECURITY: secrets are stored in Windows Credential Manager. They are not written to QSettings or the repository. ICAO and commercial-weather keys are stored for future adapter work but are not used by a live adapter yet. MapTiler map and native DEM credentials are loaded at startup from their separate vault entries when the corresponding environment-variable keys are absent."
+                        text: "SECURITY: secrets are stored in Windows Credential Manager. They are not written to QSettings or the repository. ICAO and commercial-weather keys are stored for future adapter work but are not used by a live adapter yet. All MapTiler clients use the same credential loaded at startup from BLUESKY_MAPTILER_API_KEY or the single MapTiler vault entry."
                         color: root.amber; font.family: "Roboto"; font.pixelSize: 10; wrapMode: Text.Wrap
                     }
                 }

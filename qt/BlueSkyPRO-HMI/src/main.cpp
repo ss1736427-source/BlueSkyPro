@@ -36,7 +36,6 @@
 namespace {
 QString gStartupDiagnosticLogPath;
 QString gStartupSensitiveValue;
-QString gStartupTerrainSensitiveValue;
 QMutex gStartupDiagnosticMutex;
 
 void startupDiagnosticMessageHandler(QtMsgType type,
@@ -47,8 +46,6 @@ void startupDiagnosticMessageHandler(QtMsgType type,
     QString safeMessage = message;
     if (!gStartupSensitiveValue.isEmpty())
         safeMessage.replace(gStartupSensitiveValue, QStringLiteral("[REDACTED]"));
-    if (!gStartupTerrainSensitiveValue.isEmpty())
-        safeMessage.replace(gStartupTerrainSensitiveValue, QStringLiteral("[REDACTED]"));
 
     const char *typeName = "unknown";
     switch (type) {
@@ -213,33 +210,22 @@ int main(int argc, char *argv[])
 
     const QString yandexMapsApiKey = qEnvironmentVariable("BLUESKY_YANDEX_MAPS_API_KEY");
     engine.rootContext()->setContextProperty(QStringLiteral("yandexMapsApiKey"), yandexMapsApiKey);
-    QString mapTilerApiKey = qEnvironmentVariable("BLUESKY_MAPTILER_API_KEY").trimmed();
-    if (mapTilerApiKey.isEmpty()) mapTilerApiKey = credentialVault.readSecret(QStringLiteral("maptiler")).trimmed();
-
-    // Native DEM requests can require a different permitted client than the browser map.
-    // Shared-key compatibility applies only when no dedicated key is configured; never
-    // switch credentials automatically in response to a provider rejection.
-    const QString demEnvironmentKey = qEnvironmentVariable("BLUESKY_MAPTILER_DEM_API_KEY").trimmed();
-    const QString demVaultKey = demEnvironmentKey.isEmpty()
-        ? credentialVault.readSecret(QStringLiteral("maptiler_dem")).trimmed() : QString();
-    const auto demSource = selectTerrainCredentialSource(
-        !demEnvironmentKey.isEmpty(), !demVaultKey.isEmpty(), !mapTilerApiKey.isEmpty());
-    QString terrainApiKey;
-    switch (demSource) {
-    case TerrainCredentialSource::DedicatedEnvironment: terrainApiKey = demEnvironmentKey; break;
-    case TerrainCredentialSource::DedicatedVault: terrainApiKey = demVaultKey; break;
-    case TerrainCredentialSource::SharedMapKey: terrainApiKey = mapTilerApiKey; break;
-    case TerrainCredentialSource::Missing: break;
-    }
+    // All MapTiler clients share one credential; legacy DEM-only settings are not read.
+    const QString mapEnvironmentKey = qEnvironmentVariable("BLUESKY_MAPTILER_API_KEY").trimmed();
+    const QString mapVaultKey = mapEnvironmentKey.isEmpty()
+        ? credentialVault.readSecret(QStringLiteral("maptiler")).trimmed() : QString();
+    const auto mapSource = selectMapTilerCredentialSource(
+        !mapEnvironmentKey.isEmpty(), !mapVaultKey.isEmpty());
+    const QString mapTilerApiKey = mapEnvironmentKey.isEmpty() ? mapVaultKey : mapEnvironmentKey;
+    const QString mapCredentialSource = QString::fromLatin1(mapTilerCredentialSourceLabel(mapSource));
     {
         QMutexLocker locker(&gStartupDiagnosticMutex);
         gStartupSensitiveValue = mapTilerApiKey;
-        gStartupTerrainSensitiveValue = terrainApiKey;
     }
     engine.rootContext()->setContextProperty(QStringLiteral("mapTilerApiKey"), mapTilerApiKey);
-    engine.rootContext()->setContextProperty(QStringLiteral("terrainNativeApiKey"), terrainApiKey);
-    engine.rootContext()->setContextProperty(QStringLiteral("terrainNativeCredentialSource"),
-        QString::fromLatin1(terrainCredentialSourceLabel(demSource)));
+    engine.rootContext()->setContextProperty(QStringLiteral("mapTilerCredentialSource"), mapCredentialSource);
+    writeStartupLog(QStringLiteral("MAPTILER_UNIFIED_KEY_SOURCE: %1; LENGTH: %2")
+        .arg(mapCredentialSource).arg(mapTilerApiKey.size()));
     const QString cartoApiKey = qEnvironmentVariable("BLUESKY_CARTO_API_KEY");
     engine.rootContext()->setContextProperty(QStringLiteral("cartoApiKey"), cartoApiKey);
     writeStartupLog(QStringLiteral("CHECKPOINT: map provider configuration loaded"));

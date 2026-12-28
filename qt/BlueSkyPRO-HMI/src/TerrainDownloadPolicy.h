@@ -3,24 +3,22 @@
 // Native DEM requests must be identifiable independently of browser map requests.
 inline constexpr const char *terrainNativeUserAgent = "BlueSkyPRO-DEM/1.0";
 
-enum class TerrainCredentialSource { DedicatedEnvironment, DedicatedVault, SharedMapKey, Missing };
+// One credential for all MapTiler requests; keep client UA identification distinct.
+enum class MapTilerCredentialSource { Environment, Vault, Missing };
 
-constexpr TerrainCredentialSource selectTerrainCredentialSource(
-    bool dedicatedEnvironment, bool dedicatedVault, bool sharedMapKey)
+constexpr MapTilerCredentialSource selectMapTilerCredentialSource(bool environment, bool vault)
 {
-    if (dedicatedEnvironment) return TerrainCredentialSource::DedicatedEnvironment;
-    if (dedicatedVault) return TerrainCredentialSource::DedicatedVault;
-    if (sharedMapKey) return TerrainCredentialSource::SharedMapKey;
-    return TerrainCredentialSource::Missing;
+    if (environment) return MapTilerCredentialSource::Environment;
+    if (vault) return MapTilerCredentialSource::Vault;
+    return MapTilerCredentialSource::Missing;
 }
 
-constexpr const char *terrainCredentialSourceLabel(TerrainCredentialSource source)
+constexpr const char *mapTilerCredentialSourceLabel(MapTilerCredentialSource source)
 {
     switch (source) {
-    case TerrainCredentialSource::DedicatedEnvironment: return "DEDICATED_ENV";
-    case TerrainCredentialSource::DedicatedVault: return "DEDICATED_VAULT";
-    case TerrainCredentialSource::SharedMapKey: return "SHARED_MAP";
-    case TerrainCredentialSource::Missing: return "MISSING";
+    case MapTilerCredentialSource::Environment: return "UNIFIED_ENV";
+    case MapTilerCredentialSource::Vault: return "UNIFIED_VAULT";
+    case MapTilerCredentialSource::Missing: return "MISSING";
     }
     return "MISSING";
 }

@@ -676,6 +676,8 @@ Item {
 
     WebEngineProfile {
         id: mapWebProfile
+        // Configure the dedicated profile before the WebEngineView is created.
+        httpUserAgent: root.mapClientUserAgent(WebEngine.defaultProfile.httpUserAgent)
         onDownloadRequested: function(download) {
             // Qt WebEngine rejects downloads unless the application explicitly accepts them.
             if (download && download.state === WebEngineDownloadRequest.DownloadRequested) {
@@ -709,6 +711,10 @@ Item {
         onLoadingChanged: function(request) {
             if (request.status === WebEngineView.LoadSucceededStatus) {
                 root.htmlLoaded = true
+                // A nonsecret diagnostic of the page-visible UA, not a network-header capture.
+                webMap.runJavaScript("String(navigator.userAgent || '').indexOf('BlueSkyPRO-MAP/1.0') >= 0", function(result) {
+                    console.warn("BLUESKY_MAP_UA_PAGE_MATCH=" + (result === true))
+                })
                 root.syncRouteCoordinates()
                 root.syncRouteElevation()
                 root.syncLocalReplay()
@@ -721,8 +727,7 @@ Item {
             }
         }
         Component.onCompleted: {
-            // Set only this map profile, before the first HTML/network request.
-            mapWebProfile.httpUserAgent = root.mapClientUserAgent(mapWebProfile.httpUserAgent)
+            console.warn("BLUESKY_MAP_UA_PROFILE_MATCH=" + (mapWebProfile.httpUserAgent.indexOf("BlueSkyPRO-MAP/1.0") >= 0))
             console.warn("BLUESKY_WEBENGINE_VIEW_CREATED apiKeyLength=" + root.apiKey.length
                          + " webChannelEnabled=" + root.webChannelEnabled)
             if (root.apiKey.length > 0) {
@@ -745,7 +750,7 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             color: "#FFD43B"
             font.family: "monospace"
-            text: "MAPTILER HYBRID V4\n\nSet BLUESKY_MAPTILER_API_KEY in the environment, then restart BlueSky PRO."
+            text: "MAPTILER HYBRID V4\n\nВведите единый ключ MapTiler в ADMIN и перезапустите BlueSky PRO."
         }
     }
 
