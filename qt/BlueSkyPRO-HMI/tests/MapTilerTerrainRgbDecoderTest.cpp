@@ -1,6 +1,9 @@
 #include "MapTilerTerrainRgbDecoder.h"
 
 #include <QCoreApplication>
+#include <QDebug>
+#include <QImageReader>
+#include <QStringList>
 #include <QUrlQuery>
 
 #include <cassert>
@@ -15,6 +18,50 @@ static QRgb encode(double elevationM, int alpha = 255)
 int main(int argc, char *argv[])
 {
     QCoreApplication app(argc, argv);
+    if (app.arguments().contains(QStringLiteral("--deployed-runtime")))
+        QCoreApplication::setLibraryPaths(QStringList{QCoreApplication::applicationDirPath()});
+
+    // Fixtures generated independently of Qt with libwebp in lossless mode.
+    // Four equally sized quadrants encode 100, 200, 300 and 400 m respectively.
+    // Unlike QImage-only tests, these exercise the actual installed WebP plugin.
+    const QByteArray tile256 = QByteArray::fromBase64(
+        "UklGRjYAAABXRUJQVlA4TCoAAAAv/8A/AB9wS/4JOAbQ/IdHBMgELJRUUkn3Eiyi/xNwfLj+E3jFg+s/gQc=");
+    const QByteArray tile512 = QByteArray::fromBase64(
+        "UklGRkoAAABXRUJQVlA4TD4AAAAv/8F/AB9wS/4JOAbQ/IdHBAyyjfSSL/mSDzCARvR/Aj5/ef7jP/7jP/7jP/5juM1Pnv/4j//4j//4j/8YDg==");
+    const QByteArray tile128 = QByteArray::fromBase64(
+        "UklGRjQAAABXRUJQVlA4TCcAAAAvf8AfAB9wS/4JOAbQ/IdHhIFIgMSTnvSkkQWUiP5PwPGw3xUH+x0A");
+    if (!QImageReader::supportedImageFormats().contains(QByteArrayLiteral("webp"))) {
+        qCritical("Qt Image Formats WebP runtime plugin unavailable");
+        return 1;
+    }
+    const QByteArray fixtures[] = {tile256, tile512};
+    for (int i = 0; i < 2; ++i) {
+        const int size = i == 0 ? 256 : 512;
+        QImage decoded;
+        QString decodeError;
+        if (!MapTilerTerrainRgbDecoder::decodeWebpTile(fixtures[i], &decoded, &decodeError)) {
+            qCritical() << "Native DEM WebP fixture decode failed:" << decodeError;
+            return 2;
+        }
+        assert(decoded.width() == size && decoded.height() == size);
+        assert(decoded.pixel(0, 0) == encode(100.0));
+        assert(decoded.pixel(size - 1, 0) == encode(200.0));
+        assert(decoded.pixel(0, size - 1) == encode(300.0));
+        assert(decoded.pixel(size - 1, size - 1) == encode(400.0));
+        double interpolated = 0.0;
+        assert(MapTilerTerrainRgbDecoder::sampleElevation(decoded, size / 2.0 - 0.5,
+                                                           size / 2.0 - 0.5, &interpolated, &decodeError));
+        assert(std::abs(interpolated - 250.0) <= 0.051);
+        assert(decodeError.isEmpty());
+    }
+    QImage rejected;
+    QString rejectedReason;
+    assert(!MapTilerTerrainRgbDecoder::decodeWebpTile(tile128, &rejected, &rejectedReason));
+    assert(rejectedReason.contains(QStringLiteral("256x256 or 512x512")));
+    assert(!MapTilerTerrainRgbDecoder::decodeWebpTile(QByteArrayLiteral("invalid-payload"), &rejected, &rejectedReason));
+    assert(rejectedReason.contains(QStringLiteral("payload invalid")));
+    assert(!MapTilerTerrainRgbDecoder::decodeWebpTile(QByteArray(), &rejected, &rejectedReason));
+    assert(rejectedReason.contains(QStringLiteral("payload is empty")));
 
     const double known = MapTilerTerrainRgbDecoder::decodeElevation(1, 134, 160);
     const double expected = -10000.0 + (1.0 * 65536.0 + 134.0 * 256.0 + 160.0) * 0.1;

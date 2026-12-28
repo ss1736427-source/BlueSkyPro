@@ -46,7 +46,7 @@ jobs:
           host: 'linux'
           target: 'desktop'
           arch: 'linux_gcc_64'
-          modules: 'qtshadertools qtlocation qtpositioning qtwebchannel qtwebengine'
+          modules: 'qtshadertools qtlocation qtpositioning qtwebchannel qtwebengine qtimageformats'
 
       - name: Configure
         working-directory: qt/BlueSkyPRO-HMI
@@ -216,7 +216,7 @@ jobs:
           host: 'windows'
           target: 'desktop'
           arch: 'win64_msvc2022_64'
-          modules: 'qtshadertools qtlocation qtpositioning qtwebchannel qtwebengine'
+          modules: 'qtshadertools qtlocation qtpositioning qtwebchannel qtwebengine qtimageformats'
 
       - name: Configure MSVC environment
         uses: ilammy/msvc-dev-cmd@v1
@@ -302,6 +302,13 @@ jobs:
         run: |
           & "$env:QT_ROOT_DIR\bin\windeployqt.exe" --release --compiler-runtime --qmldir qml build\appBlueSkyPRO.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Native DEM is decoded by QImage, not by Chromium. Deploy the WebP
+          # image I/O plugin from this exact Qt installation.
+          $webpSource = Join-Path $env:QT_ROOT_DIR "plugins\imageformats\qwebp.dll"
+          if (-not (Test-Path $webpSource -PathType Leaf)) { throw "Qt Image Formats WebP plugin not installed: qwebp.dll" }
+          $imageFormats = Join-Path $PWD "build\imageformats"
+          New-Item -ItemType Directory -Force -Path $imageFormats | Out-Null
+          Copy-Item -LiteralPath $webpSource -Destination (Join-Path $imageFormats "qwebp.dll") -Force
 
       - name: Enable Windows crash dump capture
         shell: pwsh
@@ -406,10 +413,24 @@ jobs:
           $required = @(
             (Join-Path $stageDir "appBlueSkyPRO.exe"),
             (Join-Path $stageDir "QtWebEngineProcess.exe"),
-            (Join-Path $stageDir "platforms\qwindows.dll")
+            (Join-Path $stageDir "platforms\qwindows.dll"),
+            (Join-Path $stageDir "imageformats\qwebp.dll"),
+            (Join-Path $stageDir "maptiler_terrain_rgb_decoder_test.exe")
           )
           foreach ($file in $required) {
             if (-not (Test-Path $file)) { throw "Required runtime file missing from package: $file" }
+          }
+
+          # Decode independent lossless Terrain-RGB WebP fixtures in the staged
+          # runtime. Do not silently use Qt plugins or DLLs from the developer SDK.
+          $savedPath = $env:PATH
+          try {
+            $env:PATH = "$stageDir;$env:SystemRoot\System32;$env:SystemRoot"
+            & (Join-Path $stageDir "maptiler_terrain_rgb_decoder_test.exe") --deployed-runtime
+            if ($LASTEXITCODE -ne 0) { throw "Packaged DEM WebP decode contract failed (exit $LASTEXITCODE)" }
+            Write-Host "Packaged DEM WebP plugin and lossless RGB decode contract passed."
+          } finally {
+            $env:PATH = $savedPath
           }
 
           $zipPath = Join-Path $env:GITHUB_WORKSPACE "BlueSkyPRO-Windows-x64.zip"

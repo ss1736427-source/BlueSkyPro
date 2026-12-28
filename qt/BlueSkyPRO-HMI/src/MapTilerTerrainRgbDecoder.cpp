@@ -1,5 +1,6 @@
 #include "MapTilerTerrainRgbDecoder.h"
 
+#include <QImageReader>
 #include <QUrlQuery>
 
 #include <algorithm>
@@ -56,7 +57,10 @@ bool MapTilerTerrainRgbDecoder::decodeWebpTile(const QByteArray &payload,
     }
     const QImage decoded = QImage::fromData(payload, "WEBP");
     if (decoded.isNull()) {
-        setError(error, QStringLiteral("WebP decoder unavailable or tile payload invalid"));
+        const bool webpAvailable = QImageReader::supportedImageFormats().contains(QByteArrayLiteral("webp"));
+        setError(error, webpAvailable
+            ? QStringLiteral("WebP tile payload invalid or unsupported by decoder")
+            : QStringLiteral("WebP runtime decoder unavailable (Qt Image Formats/qwebp)"));
         return false;
     }
     if ((decoded.width() != 256 && decoded.width() != 512)
