@@ -58,12 +58,13 @@ window.addEventListener('unhandledrejection',e=>done({ok:false,error:String(e.re
 const map=new maplibregl.Map({container:'map',style,center:[7.91,46.57],zoom:14,pitch:60,bearing:0,fadeDuration:0,attributionControl:false,canvasContextAttributes:{preserveDrawingBuffer:true,antialias:false}});
 ${production}
 routeVersionForElevation='fixture-v1';routeKeyForElevation='fixture-key';
-window.blueskySetRouteElevation({version:'fixture-v1',key:'fixture-key',mode:'ORIGINAL_PREVIEW',reason:'OK',points:points.map(p=>[...p,194])});
-function inspect(){
- if(finished)return;
- const label=document.getElementById('route-elevation-status');
- if(!map.getTerrain()||!label.title.startsWith('DRAWN')||!map.isStyleLoaded())return;
- // Read the real WebGL framebuffer after a complete frame, not a mock draw.
+const payload=height=>({version:'fixture-v1',key:'fixture-key',mode:'ORIGINAL_PREVIEW',reason:'OK',points:points.map(p=>[...p,height])});
+let phase='ELEVATED',elevated=null,higher=null,queued=false;
+const cameraSignature=()=>JSON.stringify([map.getCenter().lng,map.getCenter().lat,map.getZoom(),map.getPitch(),map.getBearing(),map.getCanvas().width,map.getCanvas().height]);
+window.blueskySetRouteElevation(payload(194));
+function pixelsInFrame(){
+ // Independent actual framebuffer masks. A dim red line at 0.22 opacity
+ // can fail the saturated-red threshold, even when it is visible.
  const src=map.getCanvas(),c=document.createElement('canvas');c.width=src.width;c.height=src.height;
  const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(src,0,0);
  const pixels=ctx.getImageData(0,0,c.width,c.height).data;
@@ -74,11 +75,46 @@ function inspect(){
    if(r>130&&g>170&&b>200&&b>r+30)blue.push(y);
  }
  const middle=a=>a.length?a[Math.floor(a.length/2)]:null;
- const delta=red.length&&blue.length?middle(red)-middle(blue):null;
- done({ok:red.length>10&&blue.length>10&&delta>=5,redPixels:red.length,bluePixels:blue.length,verticalSeparationPx:delta,status:label.title});
+ return {redPixels:red.length,bluePixels:blue.length,redY:middle(red),blueY:middle(blue)};
 }
-map.on('idle',()=>requestAnimationFrame(()=>{map.once('render',inspect);map.triggerRepaint();}));
-setTimeout(()=>done({ok:false,error:'Timed out before elevated draw',status:document.getElementById('route-elevation-status').title}),25000);
+function inspect(){
+ if(finished)return;
+ const label=document.getElementById('route-elevation-status'),opacity=map.getPaintProperty('bluesky-route-line','line-opacity');
+ if(!map.getTerrain()||!map.isStyleLoaded()||map.isMoving())return;
+ const groundM=[...points,[7.91,46.57]].map(p=>map.queryTerrainElevation(p));
+ // Require decoded actual DEM coverage rather than accepting a flat sea-level fallback.
+ if(!groundM.every(h=>Number.isFinite(h)&&Math.abs(h-100)<.5))return;
+ const raised=phase!=='GROUND';
+ if(raised?(!label.title.startsWith('DRAWN')||opacity!==.22):(!label.title.startsWith('PROFILE_NOT_READY')||opacity!==1))return;
+ const frame={...pixelsInFrame(),camera:cameraSignature(),opacity,groundM,status:label.title};
+ if(phase==='ELEVATED'){
+   if(frame.bluePixels<=10)return done({ok:false,phase,frame});
+   elevated=frame;phase='HIGHER';window.blueskySetRouteElevation(payload(294));return;
+ }
+ if(phase==='HIGHER'){
+   // The label and paint can still belong to the previous frame; the
+   // current draw must actually be for the newly submitted sample set.
+   if(elevatedRouteDrawn!==elevatedRoute||elevatedRoute[0][2]!==294)return;
+   higher=frame;phase='GROUND';window.blueskySetRouteElevation({reason:'PROFILE_NOT_READY',points:[]});return;
+ }
+ // With the elevated layer unavailable, the production HMI restores full
+ // ground-line opacity. Compare actual pixels at the identical camera.
+ const delta=frame.redY!==null&&elevated.blueY!==null?frame.redY-elevated.blueY:null;
+ const higherDelta=higher.blueY!==null&&elevated.blueY!==null?elevated.blueY-higher.blueY:null;
+ const fixedCamera=frame.camera===elevated.camera&&higher.camera===elevated.camera;
+ done({ok:fixedCamera&&frame.redPixels>10&&frame.bluePixels===0&&higher.bluePixels>10&&delta>=5&&higherDelta>=5,
+   phase,verticalSeparationPx:delta,additional100mSeparationPx:higherDelta,fixedCamera,elevated,higher,ground:frame});
+}
+map.on('idle',()=>{
+ if(finished||queued)return;
+ queued=true;
+ requestAnimationFrame(()=>{
+   if(finished)return;
+   map.once('render',()=>{queued=false;inspect();});
+   map.triggerRepaint();
+ });
+});
+setTimeout(()=>done({ok:false,error:'Timed out waiting for DEM / stable elevation frame',phase,groundM:typeof map.queryTerrainElevation==='function'?map.queryTerrainElevation([7.91,46.57]):null,status:document.getElementById('route-elevation-status').title,elevated,higher}),30000);
 </script>`;
 let resolveResult;
 const result=new Promise(resolve=>{resolveResult=resolve});
@@ -102,7 +138,7 @@ try{
     const outcome=await result;
     console.log('Route elevation real WebGL:',JSON.stringify(outcome));
     if(!outcome.ok)console.error(stderr);
-    assert.equal(outcome.ok,true,'The elevated route must produce visible pixels above the ground projection');
+    assert.equal(outcome.ok,true,'Real framebuffer must distinguish the terrain trace and both heights at an unchanged camera');
 }finally{
     clearTimeout(timeout);
     if(child&&!child.killed){const exited=new Promise(resolve=>child.once('exit',resolve));child.kill();await Promise.race([exited,new Promise(resolve=>setTimeout(resolve,1500))]);}
