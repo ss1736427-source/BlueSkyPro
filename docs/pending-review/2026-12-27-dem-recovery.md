@@ -1,5 +1,5 @@
 # P0 — DEM recovery
-Status: LIVE_NATIVE_TRANSPORT_PASS / SHARED_KEY_MAP_CLIENT_FIX / QT_CI_AND_APP_RETEST_PENDING
+Status: LIVE_NATIVE_TRANSPORT_PASS / BUILD_1695_CI_PASS / BLANK_MAP_REPORTED / MAP_STYLE_DIAGNOSTICS_PENDING
 Evidence: TERRAIN_TILE_DOWNLOAD_FAILED during MT-01 V-FLT; horizontal route exists, terrain and altitude profile unavailable.
 Check current DEM provider and native 30 m resolution, authorization, HTTP status and response type, XYZ coordinates, decoding and no-data handling, cache validity. Never log credentials or substitute zero heights. Preserve horizontal geometry, NOTAM/weather logic and all safety gates. Acceptance: complete valid DEM coverage along route, terrain profile and altitude trajectory, verified failure blocking; CI and practical MT-01 test required.
 
@@ -61,3 +61,8 @@ User's independent Windows PowerShell probe, clipboard mode, KEY_LENGTH 20, same
 - Minimal fix: append genuine `BlueSkyPRO-MAP/1.0` token to the map's existing Chromium UA, only on its dedicated profile, before the initial HTML load. Native DEM continues to send its verified `BlueSkyPRO-DEM/1.0`. Configure the shared desktop key's Allowed User-Agent substring to **`BlueSkyPRO-`** (including hyphen); it matches both clients with case-sensitive matching. Keep Allowed HTTP origins empty for this desktop-only shared key; do not change a production web key or fake browser origins. Separate credentials remain supported.
 - ADMIN explains the shared and distinct key modes; credentials continue in separate vault slots, no automatic copying, no secret in Git. No route, NOTAM, DEM decoding or release-gate changes.
 - New Node regression covers preservation of browser UA, exact product token, no duplication, common prefix of both clients and assignment before loadHtml. Full live WebEngine HTTP and app DEM profile acceptance still pending; user must update MapTiler's allowed substring, allow propagation, install build, and restart.
+
+## Blank map after shared-key change (28.12.2026, 06:48 UTC)
+- Build #1695 CI SUCCESS. User screenshot shows MAP mode with map controls/compass but blank basemap and WEATHER waiting for map. Actual installed version, current common provider substring and map credential startup source must be confirmed; do not assume the same HTTP 403 or a geometry regression.
+- Initial map URL is `/maps/hybrid-v4/style.json`; successful native DEM probe did not test that style or the map client token. Extended the Windows probe by one HTTPS GET using `BlueSkyPRO-MAP/1.0` on Hybrid style, retaining the prior three native probes. It also reports fixed nonsecret startup log error categories and whether current shell environment key overrides exist. No raw log, URL, credential or server body printed. The synthetic probe checks the provider's token, not the actual browser request. Validate the locally installed build, exact allowed substring `BlueSkyPRO-` and saved credentials; inspect the most recent app-session diagnostic status if style transport passes but map stays blank.
+- No changes to production map, profile, route algorithms or safety gates in this diagnostic checkpoint. New script execution pending on Windows.

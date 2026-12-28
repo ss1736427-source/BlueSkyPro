@@ -1,5 +1,6 @@
 # MapTiler transport diagnostic, Windows PowerShell 5.1 / PowerShell 7.
-# Makes three HTTPS GET requests to MapTiler after nonsecret input checks.
+# Makes four HTTPS GET requests to MapTiler after nonsecret input checks.
+# Also reports fixed diagnostic codes from the most recent local map startup.
 # Clipboard mode reads only after the user explicitly copies the current key.
 # No key, URL query, response body
 # or raw exception is printed or stored. This does not validate flight safety.
@@ -7,13 +8,13 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Net.Http
 
 function Invoke-DemProbe {
-    param([string]$Label, [string]$Path, [string]$Accept)
+    param([string]$Label, [string]$Path, [string]$Accept, [string]$UserAgent = 'BlueSkyPRO-DEM/1.0')
     $request = $null
     $response = $null
     try {
         $uri = 'https://api.maptiler.com' + $Path + '?key=' + [Uri]::EscapeDataString($key)
         $request = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::Get, [Uri]$uri)
-        $request.Headers.UserAgent.ParseAdd('BlueSkyPRO-DEM/1.0')
+        $request.Headers.UserAgent.ParseAdd($UserAgent)
         $request.Headers.Accept.ParseAdd($Accept)
         $response = $client.SendAsync($request).GetAwaiter().GetResult()
         $status = [int]$response.StatusCode
@@ -29,7 +30,11 @@ function Invoke-DemProbe {
         if ($status -eq 200 -and $Accept -eq 'application/json') {
             try {
                 $metadata = ConvertFrom-Json -InputObject ([Text.Encoding]::UTF8.GetString($bytes))
-                if ($metadata.tiles -and $metadata.tiles.Count -gt 0) {
+                if ($Label -eq 'MAP_STYLE_HYBRID') {
+                    if ($metadata.version -eq 8 -and $null -ne $metadata.sources -and $metadata.layers) {
+                        $detail = 'STYLE_JSON_OK'
+                    } else { $detail = 'STYLE_JSON_INVALID' }
+                } elseif ($metadata.tiles -and $metadata.tiles.Count -gt 0) {
                     $detail = 'TILEJSON_OK'
                 } else { $detail = 'TILEJSON_NO_TILES' }
             } catch { $detail = 'INVALID_JSON' }
@@ -67,6 +72,54 @@ function Invoke-DemProbe {
     }
 }
 
+# Local log can contain URLs: only emit a fixed summary, never raw lines.
+function Write-MapStartupSummary {
+    try {
+        $mapEnv = -not [string]::IsNullOrWhiteSpace($env:BLUESKY_MAPTILER_API_KEY)
+        $demEnv = -not [string]::IsNullOrWhiteSpace($env:BLUESKY_MAPTILER_DEM_API_KEY)
+        Write-Host ('MAP_ENV_OVERRIDE_PRESENT: {0}; DEM_ENV_OVERRIDE_PRESENT: {1}' -f $mapEnv,$demEnv)
+        $log = Join-Path ([IO.Path]::GetTempPath()) 'BlueSkyPRO-startup-diagnostic.log'
+        if (-not (Test-Path -LiteralPath $log -PathType Leaf)) {
+            Write-Host 'MAP_LOG: NOT_FOUND'
+            return
+        }
+        $lines = @(Get-Content -LiteralPath $log -Tail 4000)
+        $startIndex = -1
+        for ($i = 0; $i -lt $lines.Count; $i++) {
+            if ($lines[$i] -match 'START: main entered') { $startIndex = $i }
+        }
+        if ($startIndex -lt 0) {
+            Write-Host 'MAP_LOG: LATEST_SESSION_NOT_IDENTIFIED'
+            return
+        }
+        $recent = @($lines[$startIndex..($lines.Count - 1)])
+        $errors = @($recent | Where-Object {
+            $_ -match 'MapTiler map error:|MapTiler SDK load failed:|Map diagnostic:'
+        })
+        $uaWarnings = @($recent | Where-Object {
+            $_ -match 'httpUserAgent|mapClientUserAgent' -and $_ -match 'Error|WARNING|TypeError'
+        })
+        $codeList = @()
+        foreach ($line in $errors) {
+            $detail = ($line -split 'MapTiler map error:|MapTiler SDK load failed:|Map diagnostic:',2)[-1]
+            if ($detail -match '403|Forbidden') { $codeList += 'HTTP_403_OR_FORBIDDEN' }
+            elseif ($detail -match '401|Unauthorized') { $codeList += 'HTTP_401_OR_UNAUTHORIZED' }
+            elseif ($detail -match '429|Too Many Requests') { $codeList += 'HTTP_429_OR_RATE_LIMIT' }
+            elseif ($detail -match '404|Not Found') { $codeList += 'HTTP_404_OR_NOT_FOUND' }
+            elseif ($detail -match 'CORS|Cross-Origin|Access-Control-Allow-Origin') { $codeList += 'CORS' }
+            elseif ($detail -match 'style has not finished loading') { $codeList += 'STYLE_TIMEOUT' }
+            elseif ($detail -match 'tiles are still loading') { $codeList += 'TILES_LOADING' }
+            elseif ($detail -match 'Failed to fetch|NetworkError|net::ERR_') { $codeList += 'NETWORK_ERROR' }
+            else { $codeList += 'UNCLASSIFIED' }
+        }
+        $started = @($recent | Where-Object { $_ -match 'BLUESKY_WEBENGINE_HTML_LOAD_STARTED' }).Count -gt 0
+        Write-Host ('MAP_LOG: HTML_START={0}; ERROR_COUNT={1}; UA_WARNING_COUNT={2}' -f $started,$errors.Count,$uaWarnings.Count)
+        if ($codeList.Count -gt 0) {
+            Write-Host ('MAP_LOG_CODES: ' + (($codeList | Sort-Object -Unique) -join ','))
+        } else { Write-Host 'MAP_LOG_CODES: NONE' }
+    } catch { Write-Host 'MAP_LOG: LOCAL_READ_ERROR' }
+}
+
 $secret = $null
 $bstr = [IntPtr]::Zero
 $key = $null
@@ -100,11 +153,13 @@ try {
         $client = [System.Net.Http.HttpClient]::new($handler)
         $client.Timeout = [TimeSpan]::FromSeconds(20)
         $client.MaxResponseContentBufferSize = 2097152
-        Write-Host 'MapTiler transport probe - no flight authorization'
+        Write-Host 'MapTiler map + DEM transport probe - no flight authorization'
+        Invoke-DemProbe 'MAP_STYLE_HYBRID' '/maps/hybrid-v4/style.json' 'application/json' 'BlueSkyPRO-MAP/1.0'
         Invoke-DemProbe 'SATELLITE_METADATA' '/tiles/satellite-v2/tiles.json' 'application/json'
         Invoke-DemProbe 'DEM_METADATA' '/tiles/terrain-rgb-v2/tiles.json' 'application/json'
         Invoke-DemProbe 'DEM_TILE_14_8550_5792' '/tiles/terrain-rgb-v2/14/8550/5792.webp' 'image/webp'
-        Write-Host 'Share only KEY_LENGTH and the three result lines, never the API key.'
+        Write-MapStartupSummary
+        Write-Host 'Share only KEY_LENGTH, the HTTP results and MAP_LOG summary, never the API key or raw log.'
         if ($mode -eq '2') { Write-Host 'Clear your clipboard when finished (clipboard is not modified automatically).' }
     }
 } catch {
