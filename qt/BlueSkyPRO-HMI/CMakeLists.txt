@@ -77,6 +77,8 @@ qt_add_executable(appBlueSkyPRO
     src/MapTilerTerrainRgbDecoder.h
     src/TerrainRgbTileMatrix.cpp
     src/TerrainRgbTileMatrix.h
+    src/SilTransitService.cpp
+    src/SilTransitService.h
     src/TerrainDataService.cpp
     src/TerrainDataService.h
     src/TerrainRgbRouteSampler.cpp
@@ -174,6 +176,15 @@ endif()
 enable_testing()
 
 # HMI CI disables standalone planning tests; run the same decoder contract here.
+foreach(contract IN ITEMS vertical_launch_recovery vertical_route_builder sil_transit)
+    add_executable(${contract}_test ../../04_SOFTWARE/PLANNING/${contract}_test.cpp)
+    target_link_libraries(${contract}_test PRIVATE bluesky_planning)
+    target_compile_options(${contract}_test PRIVATE
+        "$<$<CXX_COMPILER_ID:GNU,Clang>:-UNDEBUG>"
+        "$<$<CXX_COMPILER_ID:MSVC>:/UNDEBUG>")
+    add_test(NAME ${contract}_contract COMMAND ${contract}_test)
+endforeach()
+
 add_executable(maptiler_buildings_decoder_test ../../04_SOFTWARE/PLANNING/maptiler_buildings_decoder_test.cpp)
 target_link_libraries(maptiler_buildings_decoder_test PRIVATE bluesky_planning)
 target_compile_options(maptiler_buildings_decoder_test PRIVATE

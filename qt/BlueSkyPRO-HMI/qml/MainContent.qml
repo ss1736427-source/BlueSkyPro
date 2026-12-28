@@ -271,7 +271,8 @@ Item {
         return SilEditor.localPreviewState(preview,p,root.virtualCalculatedTiming,
                                            missionProfileWindow.visualTerrainProfileSnapshotId,!!current,
                                            {matchesRoute:!!matchesRoute, profileStatus:profileStatus,
-                                            followingStatus:followingStatus})
+                                            followingStatus:followingStatus, transitRequired:true,
+                                            transitReason:missionProfileWindow.transitSummary})
     }
     property bool localPreviewRunning: false
     property string localPreviewKey: ""
@@ -926,6 +927,7 @@ Item {
                     inputVersion:missionProfileWindow.visualTerrainProfileInputVersion,
                     snapshotId:missionProfileWindow.visualTerrainProfileSnapshotId,
                     followingStatus:plan ? plan.status : "",
+                    transit:missionProfileWindow.transitPlan,
                     samples:missionProfileWindow.visualTerrainProfileSamples
                 })
             }
@@ -957,6 +959,7 @@ Item {
             routeController: canonicalRouteController
             simulationPreview: root.silPreview
             transitSketch: root.silTransitSketch
+            transitService: typeof silTransitServiceContext !== "undefined" ? silTransitServiceContext : null
             virtualPerformanceReference: root.silPreview ? root.virtualMapping : null
             localReplayPosition: root.localReplayPosition
             simulationLateralAlternatives: root.silPreview && !root.silPreview.manualDraft

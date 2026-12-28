@@ -9,7 +9,13 @@ int main(){
  i.recovery_profile=i.launch_profile;i.recovery_profile.point=i.recovery;
  auto r=VerticalRouteBuilder::build(i,"VRT-1");
  assert(r.feasible);assert(r.route.waypoints.size()==6);assert(r.route.segments.size()==5);
- assert(r.route.waypoints[1].altitude_m==50.0);assert(r.route.waypoints[4].altitude_m==50.0);
+ assert(r.route.waypoints[1].altitude_m==40.0);assert(r.route.waypoints[4].altitude_m==40.0);
+ for (const auto &w:r.route.waypoints) assert(w.altitude_reference==AltitudeReference::AGL);
+ assert(r.route.waypoints[2].altitude_m==130.0);
+ i.cruise_altitude_m=201;assert(!VerticalRouteBuilder::build(i,"VRT-1").feasible);
+ i.cruise_altitude_m=150;i.launch.latitude_deg+=0.1;
+ assert(!VerticalRouteBuilder::build(i,"VRT-1").feasible);
+ i.launch=i.launch_profile.point;
  i.cruise_altitude_m=40;auto bad=VerticalRouteBuilder::build(i,"VRT-1");assert(!bad.feasible);
  return 0;
 }

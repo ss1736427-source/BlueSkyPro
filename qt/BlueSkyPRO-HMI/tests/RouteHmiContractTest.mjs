@@ -440,3 +440,54 @@ assert.ok(fleetQml.includes('running: !root.virtualMode && root.uavModel.some'))
 assert.ok(fleetQml.includes('root.virtualCard ? root.virtualCardSlot : []'));
 assert.ok(fleetForm.includes('root.virtualDisplayCard || modelData'));
 console.log('SIL UAV card assignment / live calculation / completion / stale and physical isolation PASS');
+
+// Full preview with native-shaped, visual-only connectors. Work XY stays intact.
+vm.runInContext(`
+{
+ const route={...replayRoute,constraints:{minimumClearanceM:20,maximumAltitudeM:150},
+    terrainFollowing:{policyId:'MAVIC-3E-SIL-TERRAIN-1',evidenceClass:'DERIVED_SCENARIO',
+      maxSpeedMps:15,minSpeedMps:1,maxClimbMps:3,maxDescentMps:3,maxVerticalAccelerationMps2:1,maxDurationS:2700}};
+ const before=JSON.stringify(route);
+ const visual={...candidateProfile,samples:[a,b,c].map(w=>({...w,snapshotId:sid,evidenceClass:'VISUAL_ONLY',
+            elevationM:100,followingElevationM:150,terrainFollowingStatus:'CANDIDATE'}))};
+ const following={status:'CANDIDATE',speedMps:2};
+ const input=transitRequest(route,transit,reference,visual,following);
+ check(input && input.speed===2 && input.padLat===origin.latitudeDeg);
+ check(!transitRequest({...route,generatorId:'PHYSICAL'},transit,reference,visual,following));
+ check(!transitRequest(route,transit,reference,{...visual,routeVersion:'old'},following));
+ const point=(w,z,x,t)=>({longitudeDeg:w.longitudeDeg,latitudeDeg:w.latitudeDeg,groundM:100,
+                      elevationM:z,distanceM:x,elapsedS:t});
+ const result={status:'CANDIDATE',key:input.key,evidenceClass:'VISUAL_ONLY',
+    departure:{durationS:85,distanceM:110,transitionAglM:70,points:[point(origin,100,0,0),
+       point(origin,170,0,20),point(a,170,110,75),point(a,150,110,85)]},
+    recovery:{durationS:185,distanceM:330,transitionAglM:50,points:[
+       point(c,150,0,0),point(origin,150,330,165),point(origin,100,330,185)]}};
+ const shifted=transitRequest(route,{...transit,origin:[7.001,origin.latitudeDeg]},reference,visual,following);
+ check(!currentTransit(shifted,result));
+ check(!currentTransit(input,{...result,status:'OUT_PAD_BLOCKED'}));
+ check(!currentTransit(input,{...result,departure:{...result.departure,durationS:0}}));
+ const plan=currentTransit(input,result);
+ check(plan);
+ const full=estimateVirtualRoutePerformance(route,reference,2,plan);
+ check(Math.abs(full.durationS-replayPerf.durationS-270)<1e-6 && full.rows[0].elapsedS===85);
+ check(full.rows[0].distanceM===110 && Math.abs(full.distanceM-replayPerf.distanceM-440)<1e-6);
+ check(full.consumptionWh>replayPerf.consumptionWh && full.remainingPercent<full.rows[2].remainingPercent);
+ const launch=localPreviewPosition(route,full,10);
+ const land=localPreviewPosition(route,full,full.durationS);
+ check(launch.altitudeM===35 && launch.speedMps===0 && launch.latitudeDeg===origin.latitudeDeg);
+ check(land.altitudeM===0 && land.progress===1 && land.latitudeDeg===origin.latitudeDeg);
+ const xyz=visualRouteElevationPayload(route,{...visual,transit:plan}).points;
+ check(xyz.length===8 && xyz[0][2]===100 && xyz[1][2]===170 && xyz[7][2]===100);
+ check(JSON.stringify(route)===before);
+ const diag={transitRequired:true,transitReason:'PAD_BLOCKED'};
+ check(!localPreviewState(route,replayPerf,replayTiming,sid,true,diag).available);
+ const timing=calculatedSchedule('2026-12-27T10:30:00Z',full.durationS,'2026-12-27T11:30:00Z',true);
+ check(localPreviewState(route,full,timing,sid,true,diag).available);
+ check(!localPreviewState(route,full,timing,sid,false,diag).available);
+ check(!localPreviewState({...route,terrainFollowing:{...route.terrainFollowing,maxDurationS:full.durationS-1}},
+        full,timing,sid,true,diag).available);
+}
+`,editor);
+assert.ok(unifiedMainQml.includes('transitRequired:true'));
+assert.ok(unifiedMainQml.includes('transit:missionProfileWindow.transitPlan'));
+console.log('MT-01 SIL vertical departure and return / stale pad / totals / XYZ / replay gates PASS');

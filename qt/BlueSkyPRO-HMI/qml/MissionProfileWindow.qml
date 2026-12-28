@@ -862,7 +862,10 @@ Item {
     property var terrainDataService: null
     property string terrainApiKey: ""
     property string terrainCredentialSource: "MISSING"
-    onTerrainApiKeyChanged: Qt.callLater(root.requestVisualTerrainProfile)
+    onTerrainApiKeyChanged: {
+        Qt.callLater(root.requestVisualTerrainProfile)
+        Qt.callLater(root.refreshTransit)
+    }
     onTerrainDataServiceChanged: Qt.callLater(root.requestVisualTerrainProfile)
     property var visualTerrainProfileSamples: []
     property string visualTerrainProfileSnapshotId: ""
@@ -881,6 +884,43 @@ Item {
 
     property var simulationPreview: null
     property var transitSketch: null
+    property var transitService: null
+    readonly property var transitInput: {
+        var preview = root.simulationPreview
+        if (!preview || String(preview.missionId) !== root.missionId
+                || root.validatedTerrainProfileSamples.length >= 2 || !root.terrainApiKey) return null
+        var following = root.terrainFollowingProfile
+        return SilEditor.transitRequest(preview,root.transitSketch,root.virtualPerformanceReference,{
+            missionId:root.visualTerrainProfileMissionId, routeId:root.visualTerrainProfileRouteId,
+            routeVersion:root.visualTerrainProfileRouteVersion, inputVersion:root.visualTerrainProfileInputVersion,
+            snapshotId:root.visualTerrainProfileSnapshotId, status:root.visualTerrainProfileStatus,
+            followingStatus:following ? following.status : "", samples:root.visualTerrainProfileSamples
+        },following)
+    }
+    readonly property string transitKey: root.transitInput ? root.transitInput.key : ""
+    onTransitKeyChanged: Qt.callLater(root.refreshTransit)
+    onTransitServiceChanged: Qt.callLater(root.refreshTransit)
+    function refreshTransit() {
+        if (root.transitService) root.transitService.request(root.transitInput || ({}),root.terrainApiKey)
+    }
+    readonly property var transitResult: root.transitService && root.transitInput
+        && root.transitService.result.key === root.transitKey ? root.transitService.result : null
+    readonly property var transitPlan: SilEditor.currentTransit(root.transitInput,root.transitResult)
+    readonly property string transitSummary: {
+        var plan = root.transitPlan
+        if (!root.transitSketch) return "НЕ ЗАДАНА ПЛОЩАДКА"
+        if (!plan) {
+            var code = !root.transitInput || !root.transitService ? "INVALID_INPUT"
+                : root.transitResult ? root.transitResult.status : "LOADING"
+            return SilEditor.transitReason(code === "CANDIDATE" ? "INVALID_INPUT" : code)
+        }
+        function label(leg) {
+            return (leg.distanceM/1000).toFixed(2) + " км / " + leg.transitionAglM.toFixed(1)
+                   + " м" + (leg.raisedForBuildings ? " ↑ здания" : "")
+        }
+        return "SIL · взлёт " + label(plan.departure) + " · возврат " + label(plan.recovery)
+                + " · AGL над площадкой · только DEM и здания"
+    }
     property var virtualPerformanceReference: null
     property var localReplayPosition: null
     onVisibleChanged: if (root.visible && profileCanvas) profileCanvas.requestPaint()
@@ -895,7 +935,7 @@ Item {
                 && root.visualTerrainProfileInputVersion === String(preview.calculationInputVersion)
                 && root.visualTerrainProfileMissionId === String(preview.missionId)
         return SilEditor.estimateVirtualRoutePerformance(preview, root.virtualPerformanceReference,
-                                                         currentTerrain ? following.speedMps : null)
+                                                         currentTerrain ? following.speedMps : null,root.transitPlan)
     }
     onVirtualRoutePerformanceChanged: Qt.callLater(root.rebuildTableRows)
     property var simulationLateralAlternatives: []
@@ -1002,7 +1042,7 @@ Item {
                 routeTable.positionViewAtIndex(i, ListView.Contain)
                 var p = Number(root.tableRows[i].progress)
                 if (Number.isFinite(p) && (root.profileFraction(p) < 0 || root.profileFraction(p) > 1))
-                    root.setProfileView(root.profileZoom, p - 0.5 / root.profileZoom)
+                    root.setProfileView(root.profileZoom, root.fullProgress(p) - 0.5 / root.profileZoom)
                 break
             }
         }
@@ -1506,7 +1546,8 @@ Item {
                 pointName: source.pointName,
                 coordinates: source.coordinates,
                 course: source.course,
-                distance: bound ? distanceAtProgress(bound.progress).toFixed(3) : source.distance,
+                distance: estimate ? (estimate.distanceM/1000).toFixed(3)
+                    : bound ? distanceAtProgress(bound.progress).toFixed(3) : source.distance,
                 altitude: bound ? String(bound.altitude) : source.altitude,
                 airspeed: estimate ? estimate.speedMps.toFixed(1) : source.airspeed,
                 groundspeed: estimate ? estimate.speedMps.toFixed(1) : (advisory ? plan.speedMps.toFixed(1) : source.groundspeed),
@@ -1572,6 +1613,8 @@ Item {
     function distanceAtProgress(progress) {
         if (routeModel.count < 2) return 0
         var p = Math.max(0, Math.min(1, Number(progress)))
+        if (root.virtualRoutePerformance && root.virtualRoutePerformance.transit)
+            return root.fullProgress(p)*root.plannedDistanceKm
         if (root.previewDistances.length) return p * root.previewDistances[root.previewDistances.length-1] / 1000
         var scaled = p * (routeModel.count - 1)
         var index = Math.min(routeModel.count - 2, Math.floor(scaled))
@@ -1674,7 +1717,15 @@ Item {
     property var previewDistances: []
     property real profileZoom: 1
     property real profileViewStart: 0
-    function profileFraction(progress) { return (Number(progress) - root.profileViewStart) * root.profileZoom }
+    // Selection and editing keep normalized work-route progress. Only drawing
+    // and the distance axis include the non-editable transit sections.
+    function fullProgress(progress) {
+        var p = root.virtualRoutePerformance
+        return p && p.transit ? (p.transit.departure.distanceM + Number(progress)*p.coverageDistanceM)/p.distanceM
+                             : Number(progress)
+    }
+    function fullFraction(progress) { return (Number(progress) - root.profileViewStart) * root.profileZoom }
+    function profileFraction(progress) { return fullFraction(fullProgress(progress)) }
     function setProfileView(zoom, start) {
         root.profileZoom = Math.max(1, Math.min(32, zoom))
         root.profileViewStart = Math.max(0, Math.min(1 - 1 / root.profileZoom, start))
@@ -2601,9 +2652,7 @@ Item {
                                            + ((root.visualTerrainProfileStatus.indexOf("TERRAIN_TILE_AUTHORIZATION_FAILED") >= 0
                                                || root.visualTerrainProfileStatus === "MAPTILER_CREDENTIAL_NOT_CONFIGURED")
                                               ? " · ADMIN / MAPTILER: " + root.terrainCredentialSource : "")))
-                                        + (root.transitSketch ? " · ЭСКИЗ: вылет " + (root.transitSketch.departureM/1000).toFixed(2)
-                                            + " км / возврат к взлёту " + (root.transitSketch.returnM/1000).toFixed(2)
-                                            + " км · НЕ ПРОВЕРЕНО" : "")
+                                        + (root.simulationPreview ? " · " + root.transitSummary : "")
                                 color: root.validatedTerrainProfileSamples.length >= 2 ? "#8FCB78"
                                        : (root.visualTerrainProfileSamples.length >= 2 ? root.muted : "#FFD339")
                                 font.family: "Roboto"
@@ -2615,11 +2664,12 @@ Item {
                                 visible: !!root.virtualRoutePerformance
                                 text: {
                                     var p = root.virtualRoutePerformance
-                                    return p ? "SIL · РАСЧЁТ БЕЗ ВЕТРА / ТОЛЬКО МАРШРУТ · "
+                                    return p ? (p.transit ? "SIL · ВЗЛЁТ–ПОСАДКА / БЕЗ ВЕТРА · "
+                                                           : "SIL · РАСЧЁТ БЕЗ ВЕТРА / ТОЛЬКО МАРШРУТ · ")
                                             + (p.durationS/60).toFixed(1) + " мин · " + p.consumptionWh.toFixed(1)
                                             + " Вт·ч / " + p.requiredPercent.toFixed(1) + "% · "
                                             + (p.requiredPercent >= 100 ? "ДЕФИЦИТ ЭНЕРГИИ / АКБ 0%" : "ОСТАТОК " + p.remainingPercent.toFixed(1) + "%")
-                                            + " · БЕЗ РЕЗЕРВА И ПОСАДКИ" : ""
+                                            + (p.transit ? " · БЕЗ РЕЗЕРВА" : " · БЕЗ РЕЗЕРВА И ПОСАДКИ") : ""
                                 }
                                 color: root.virtualRoutePerformance && root.virtualRoutePerformance.requiredPercent >= 100 ? "#FF3548" : root.muted
                                 font.family: "Roboto"
@@ -2639,6 +2689,7 @@ Item {
                                     // the current progress-sorted route nodes during onPaint.
                                     function onMandatoryPointsChanged() { profileCanvas.requestPaint() }
                                     function onTerrainProfileSamplesChanged() { profileCanvas.requestPaint() }
+                                    function onVirtualRoutePerformanceChanged() { profileCanvas.requestPaint() }
                                     function onVisualTerrainProfileSamplesChanged() { profileCanvas.requestPaint() }
                                     function onTerrainProfileSnapshotIdChanged() { profileCanvas.requestPaint() }
                                     function onTerrainProfileVerticalDatumChanged() { profileCanvas.requestPaint() }
@@ -2694,6 +2745,16 @@ Item {
                                                 }
                                             }
                                         }
+                                        var perf = root.virtualRoutePerformance
+                                        var legs = compareVisual && perf && perf.transit
+                                                ? [perf.transit.departure, perf.transit.recovery] : []
+                                        for (var li=0; li<legs.length; ++li) {
+                                            var series = legs[li].points
+                                            for (var si=0; si<series.length; ++si) {
+                                                terrainMin = Math.min(terrainMin,series[si].groundM)
+                                                terrainMax = Math.max(terrainMax,series[si].elevationM)
+                                            }
+                                        }
                                         var terrainSpan = Math.max(1, terrainMax - terrainMin)
                                         var terrainPad = Math.max(5, terrainSpan * 0.10)
                                         terrainMin -= terrainPad
@@ -2742,7 +2803,7 @@ Item {
                                                            terrainY(terrain[0].followingElevationM))
                                                 for (var fi = 1; fi < terrain.length; ++fi) {
                                                     var f0 = terrain[fi - 1], f1 = terrain[fi]
-                                                    var dx = plotW * root.profileZoom * (f1.progress - f0.progress)
+                                                    var dx = xAt(f1.progress)-xAt(f0.progress)
                                                     var ds = f1.distanceM - f0.distanceM
                                                     var x0 = xAt(f0.progress)
                                                     ctx.bezierCurveTo(x0 + dx/3, terrainY(f0.followingElevationM + f0.followingSlope*ds/3),
@@ -2751,6 +2812,23 @@ Item {
                                                 }
                                                 ctx.strokeStyle = "#6CDDD9"
                                                 ctx.lineWidth = 1.15
+                                                ctx.stroke()
+                                            }
+                                        }
+                                        for (var legIndex=0; legIndex<legs.length; ++legIndex) {
+                                            var leg = legs[legIndex]
+                                            var offset = legIndex===0 ? 0 : perf.distanceM-leg.distanceM
+                                            for (var layer=0; layer<2; ++layer) {
+                                                ctx.beginPath()
+                                                for (var j=0; j<leg.points.length; ++j) {
+                                                    var sample = leg.points[j]
+                                                    var sx = left+plotW*root.fullFraction((offset+sample.distanceM)/perf.distanceM)
+                                                    var sy = terrainY(layer ? sample.elevationM : sample.groundM)
+                                                    if (j===0) ctx.moveTo(sx,sy)
+                                                    else ctx.lineTo(sx,sy)
+                                                }
+                                                ctx.strokeStyle = layer ? "#FFD166" : "#8FCB78"
+                                                ctx.lineWidth = 1.5
                                                 ctx.stroke()
                                             }
                                         }
@@ -2878,7 +2956,8 @@ Item {
                                     ctx.fillText(String(altitudeScale), left - 32, top + 4)
                                     for (var tick = 0; tick <= 8; ++tick) {
                                         var at = root.profileViewStart + tick / (8 * root.profileZoom)
-                                        ctx.fillText(root.distanceAtProgress(at).toFixed(2),
+                                        ctx.fillText((root.virtualRoutePerformance && root.virtualRoutePerformance.transit
+                                                ? at*root.plannedDistanceKm : root.distanceAtProgress(at)).toFixed(2),
                                             Math.min(right - 25, left + plotW * tick / 8), bottom + 14)
                                     }
 
@@ -2896,7 +2975,7 @@ Item {
                                         var markerAlt = replay ? replay.altitudeM : root.liveFlightActive && root.liveAltitudeM > 0
                                                         ? root.liveAltitudeM
                                                         : (root.liveFlightActive ? routeAlt : root.previewAltitudeM)
-                                        var aircraftX = xAt(progress)
+                                        var aircraftX = left+plotW*root.fullFraction(progress)
                                         var aircraftY = bottom - (markerAlt / altitudeScale) * plotH
 
                                         if (aircraftX < left || aircraftX > right) return

@@ -19,6 +19,9 @@ add_library(bluesky_planning
     coverage_path_planner.cpp
     notam_geometry_adapter.cpp
     maptiler_buildings_decoder.cpp
+    vertical_launch_recovery.cpp
+    vertical_route_builder.cpp
+    sil_transit.cpp
     mt01_mapping_pipeline.cpp
     mt01_kinematic_geometry_builder.cpp
     variable_speed_profile.cpp
@@ -79,6 +82,15 @@ target_compile_features(bluesky_planning PUBLIC cxx_std_20)
 option(BLUESKY_BUILD_PLANNING_TESTS "Build standalone planning test executables" ON)
 if(BLUESKY_BUILD_PLANNING_TESTS)
     enable_testing()
+
+foreach(contract IN ITEMS vertical_launch_recovery vertical_route_builder sil_transit)
+    add_executable(${contract}_test ${contract}_test.cpp)
+    target_link_libraries(${contract}_test PRIVATE bluesky_planning)
+    target_compile_options(${contract}_test PRIVATE
+        "$<$<CXX_COMPILER_ID:GNU,Clang>:-UNDEBUG>"
+        "$<$<CXX_COMPILER_ID:MSVC>:/UNDEBUG>")
+    add_test(NAME ${contract}_contract COMMAND ${contract}_test)
+endforeach()
 
 add_executable(maptiler_buildings_decoder_test maptiler_buildings_decoder_test.cpp)
 target_link_libraries(maptiler_buildings_decoder_test PRIVATE bluesky_planning)

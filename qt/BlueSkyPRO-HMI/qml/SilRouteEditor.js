@@ -158,13 +158,100 @@ function transitSketch(route, missionJson) {
 }
 
 
+// A connector is specific to a pad, the exact visual DEM revision and the SIL
+// flight envelope. It is never appended to the editable coverage waypoints.
+function transitRequest(route, sketch, reference, visual, following) {
+    if (!sketch || !visual || !visual.samples || !following || !route || !route.constraints) return null
+    var limits = route.terrainFollowing
+    if (!limits || limits.policyId !== "MAVIC-3E-SIL-TERRAIN-1"
+            || limits.evidenceClass !== "DERIVED_SCENARIO") return null
+    var work = estimateVirtualRoutePerformance(route,reference,
+                    following.status==="CANDIDATE" ? following.speedMps : null)
+    if (!work) return null
+    var payload = visualRouteElevationPayload(route,visual)
+    if (!payload.points.length) return null
+    var first = payload.points[0], last = payload.points[payload.points.length-1]
+    function aligned(p,w) {
+        return Math.abs(p[0]-w.longitudeDeg)<1e-8 && Math.abs(p[1]-w.latitudeDeg)<1e-8
+    }
+    if (!aligned(first,route.waypoints[0]) || !aligned(last,route.waypoints[route.waypoints.length-1])) return null
+    var req = {padLon:sketch.origin[0],padLat:sketch.origin[1],
+        firstLon:first[0],firstLat:first[1],firstZ:first[2],
+        lastLon:last[0],lastLat:last[1],lastZ:last[2],
+        clearance:route.constraints.minimumClearanceM, ceiling:route.constraints.maximumAltitudeM,
+        speed:Math.min(work.rows[0].speedMps,work.rows[work.rows.length-1].speedMps,limits.maxSpeedMps),
+        climb:limits.maxClimbMps,descent:limits.maxDescentMps,acceleration:limits.maxVerticalAccelerationMps2}
+    for (var field in req) if (!Number.isFinite(req[field])) return null
+    if (req.speed<limits.minSpeedMps || req.clearance<=0 || req.ceiling<req.clearance) return null
+    req.key = JSON.stringify([payload.key,visual.snapshotId,payload.mode,work.passportRevision,req])
+    return req
+}
+
+function currentTransit(req, result) {
+    if (!req || !result || result.key!==req.key || result.status!=="CANDIDATE"
+            || result.evidenceClass!=="VISUAL_ONLY") return null
+    function valid(leg,reverse) {
+        if (!leg || !leg.points || leg.points.length<2 || leg.points.length>2000
+                || !Number.isFinite(leg.transitionAglM) || leg.transitionAglM<=0) return false
+        var pts=leg.points, last=pts[pts.length-1]
+        var pad=reverse ? last : pts[0], wp=reverse ? pts[0] : last
+        if (pad.longitudeDeg!==req.padLon || pad.latitudeDeg!==req.padLat || pad.elevationM!==pad.groundM
+                || wp.longitudeDeg!==(reverse?req.lastLon:req.firstLon)
+                || wp.latitudeDeg!==(reverse?req.lastLat:req.firstLat)
+                || Math.abs(wp.elevationM-(reverse?req.lastZ:req.firstZ))>1e-6) return false
+        for (var i=0;i<pts.length;i++) {
+            var p=pts[i]
+            if (!Number.isFinite(p.elevationM) || !Number.isFinite(p.groundM)
+                    || !Number.isFinite(p.latitudeDeg) || !Number.isFinite(p.longitudeDeg)
+                    || !Number.isFinite(p.distanceM) || !Number.isFinite(p.elapsedS)
+                    || p.elevationM<p.groundM || p.elevationM-p.groundM>req.ceiling+1e-6
+                    || (i>0 && (p.elapsedS<=pts[i-1].elapsedS || p.distanceM<pts[i-1].distanceM))) return false
+        }
+        return pts[0].elapsedS===0 && pts[0].distanceM===0
+            && last.elapsedS===leg.durationS && last.distanceM===leg.distanceM
+    }
+    return valid(result.departure,false) && valid(result.recovery,true) ? result : null
+}
+
+function transitReason(code) {
+    var prefix = code.indexOf("RETURN_")===0 ? "ВОЗВРАТ" : code.indexOf("OUT_")===0 ? "ВЗЛЁТ" : "ВЫЛЕТ И ВОЗВРАТ"
+    var reason = code.replace(/^(RETURN_|OUT_)/,"")
+    var labels = {LOADING:"ПРОВЕРКА ЗДАНИЙ И DEM",PAD_BLOCKED:"ПЛОЩАДКА ПЕРЕКРЫТА",
+        WAYPOINT_BLOCKED:"ПРЕПЯТСТВИЕ У ТОЧКИ",WAYPOINT_LIMIT:"ВЫСОТА ТОЧКИ ВНЕ ПРЕДЕЛОВ",
+        AGL_LIMIT:"ПРЕВЫШЕН ПРЕДЕЛ AGL",UNKNOWN_HEIGHT:"НЕИЗВЕСТНА ВЫСОТА ЗДАНИЯ",
+        BUILDINGS_GAP:"НЕТ ПОКРЫТИЯ ЗДАНИЯМИ",DEM_GAP:"НЕПОЛНЫЙ DEM",AREA_LIMIT:"ЛИМИТ ОБЛАСТИ",
+        DEM_FOOTPRINT_GAP:"НЕТ DEM ПОД ЗДАНИЕМ",TIMEOUT:"ИСТЕКЛО ВРЕМЯ ЗАГРУЗКИ",
+        INVALID_INPUT:"НЕТ ДАННЫХ ДЛЯ РАСЧЁТА",KEY_MISSING:"НЕТ КЛЮЧА MAPTILER"}
+    return prefix+" · "+(labels[reason] || reason)
+}
+
+function transitPosition(route,performance,elapsed,returning) {
+    var rows=performance.rows, end=rows[rows.length-1]
+    var leg=returning ? performance.transit.recovery : performance.transit.departure
+    var at=elapsed-(returning ? end.elapsedS : 0)
+    var pts=leg.points, hi=1
+    while (hi<pts.length-1 && pts[hi].elapsedS<at) ++hi
+    var a=pts[hi-1], b=pts[hi], dt=b.elapsedS-a.elapsedS
+    var t=Math.max(0,Math.min(1,(at-a.elapsedS)/dt))
+    function mix(x,y) {return x+t*(y-x)}
+    var dist=(returning ? end.distanceM : 0)+mix(a.distanceM,b.distanceM)
+    return {routeVersion:String(route.routeVersion),routeId:String(route.routeId),
+            inputVersion:String(route.calculationInputVersion),missionId:String(route.missionId),
+            phase:returning ? "ВОЗВРАТ" : "ВЫЛЕТ",headingDeg:bearing(a,b),
+            speedMps:(b.distanceM-a.distanceM)/dt, distanceM:dist,elapsedS:elapsed,
+            latitudeDeg:mix(a.latitudeDeg,b.latitudeDeg),longitudeDeg:mix(a.longitudeDeg,b.longitudeDeg),
+            progress:dist/performance.distanceM,
+            altitudeM:mix(a.elevationM-a.groundM,b.elevationM-b.groundM),
+            remainingPercent:Math.max(0,100*(1-performance.powerW*elapsed/(3600*performance.batteryWh)))}
+}
+
 // Representative, no-wind route estimate. The only supported passport fixture
 // is the bound MT-01 Mavic 3E; it is never an approved vehicle/energy model.
 // Constant speed on each leg, capped by a matching terrain-following candidate;
 // average reference consumption = battery Wh / published reference duration.
-// No transit sketch, takeoff/landing, dwell, payload, wind or battery ageing.
+// Includes both connectors only with a current SIL plan. No dwell, payload, wind or ageing.
 // A depleted battery remains depleted; excess energy demand is not hidden.
-function estimateVirtualRoutePerformance(route, reference, terrainSpeedMps) {
+function estimateVirtualRoutePerformance(route, reference, terrainSpeedMps, transit) {
     if (!route || route.generatorId !== "MT01-SIL-PREVIEW" || !reference
             || !reference.vehicle || !reference.passport
             || reference.vehicle.vehicleId !== "SIL-MAVIC-3E"
@@ -185,6 +272,10 @@ function estimateVirtualRoutePerformance(route, reference, terrainSpeedMps) {
         && Number.isFinite(cap) && cap > 0
     var powerW = battery * 3600 / duration
     var rows = [], elapsed = 0, distanceM = 0
+    if (transit) {
+        elapsed = transit.departure.durationS
+        distanceM = transit.departure.distanceM
+    }
     function row(id, speed) {
         var consumptionWh = powerW * elapsed / 3600
         return {waypointId:String(id), speedMps:speed, elapsedS:elapsed,
@@ -205,8 +296,14 @@ function estimateVirtualRoutePerformance(route, reference, terrainSpeedMps) {
         if (!Number.isFinite(elapsed) || !Number.isFinite(distanceM)) return null
         rows.push(row(b.waypointId, speed))
     }
-    var last = rows[rows.length-1]
-    return {modelId:"MAVIC-3E-SIL-REFERENCE-ENERGY-001",
+    var coverageDistanceM = distanceM-rows[0].distanceM
+    if (transit) {
+        elapsed += transit.recovery.durationS
+        distanceM += transit.recovery.distanceM
+    }
+    var last = row("",0)
+    return {transit:transit || null, coverageDistanceM:coverageDistanceM,
+            modelId:"MAVIC-3E-SIL-REFERENCE-ENERGY-001",
             evidenceClass:"DERIVED_SCENARIO", routeId:String(route.routeId),
             routeVersion:String(route.routeVersion), inputVersion:String(route.calculationInputVersion),
             missionId:String(route.missionId), passportRevision:String(passport.revision || ""),
@@ -319,6 +416,13 @@ function visualRouteElevationPayload(route, profile) {
             return unavailable("PROFILE_HEIGHT_INVALID")
         points.push([p.longitudeDeg,p.latitudeDeg,p[altitudeField]])
     }
+    if (profile.transit) {
+        function xyz(p) { return [p.longitudeDeg,p.latitudeDeg,p.elevationM] }
+        var out=toArray(profile.transit.departure.points), back=toArray(profile.transit.recovery.points)
+        if (!out || !back || out.length+back.length+points.length-2>100000)
+            return unavailable("PROFILE_SAMPLES_INVALID")
+        points=out.slice(0,-1).map(xyz).concat(points,back.slice(1).map(xyz))
+    }
     return {version:String(route.routeVersion),key:key,
             mode:candidate?"FOLLOWING_CANDIDATE":"ORIGINAL_PREVIEW",points:points,reason:"OK"}
 }
@@ -335,6 +439,8 @@ function localPreviewState(route, performance, schedule, terrainSnapshotId, terr
     function add(reason) { if (issues.indexOf(reason)<0) issues.push(reason) }
     if (!terrainCurrent || !performance.terrainCapUsed || !terrainSnapshotId)
         add(localPreviewTerrainReason(terrainDiagnostic))
+    if (terrainDiagnostic && terrainDiagnostic.transitRequired && !performance.transit)
+        add(terrainDiagnostic.transitReason || "ОЖИДАНИЕ ВЫЛЕТА И ВОЗВРАТА")
     if (!schedule.insideWindow)
         add("РАСЧЁТНОЕ ВРЕМЯ ВНЕ ОКНА")
     if (!Number.isFinite(performance.remainingPercent) || performance.remainingPercent <= 0
@@ -347,13 +453,15 @@ function localPreviewState(route, performance, schedule, terrainSnapshotId, terr
     return {available:true,reason:"ГОТОВ К ВИЗУАЛЬНОМУ ПРОИГРЫВАНИЮ",issues:[],
             key:JSON.stringify([performance.missionId,performance.routeId,performance.routeVersion,
                 performance.inputVersion,terrainSnapshotId,schedule.startMs,schedule.etaMs,
-                performance.durationS,performance.requiredPercent])}
+                performance.durationS,performance.requiredPercent,performance.transit ? performance.transit.key : ""])}
 }
 function localPreviewPosition(route, performance, seconds) {
     if (!performanceMatchesRoute(route,performance) || !Number.isFinite(seconds) || performance.rows.length<2
             || !Number.isFinite(performance.durationS) || performance.durationS<=0) return null
     var elapsed = Math.max(0,Math.min(performance.durationS,seconds))
     var rows = performance.rows, points = route.waypoints
+    if (performance.transit && elapsed<rows[0].elapsedS) return transitPosition(route,performance,elapsed,false)
+    if (performance.transit && elapsed>rows[rows.length-1].elapsedS) return transitPosition(route,performance,elapsed,true)
     var lo=0, hi=rows.length-1
     while (hi-lo>1) {
         var mid=Math.floor((lo+hi)/2)
@@ -486,7 +594,7 @@ function virtualAircraftCard(reference, route, performance, timing, replayPositi
     card.energyDeficit = Number.isFinite(performance.requiredPercent) && performance.requiredPercent>=100
     card.wind = "0 м/с · доп."
     card.heading = !complete && Number.isFinite(pos.headingDeg) ? String(Math.round(pos.headingDeg)%360) : "—"
-    card.wp = Number.isFinite(pos.waypointNumber) ? String(pos.waypointNumber)+"/"+String(route.waypoints.length) : "—"
+    card.wp = Number.isFinite(pos.waypointNumber) ? String(pos.waypointNumber)+"/"+String(route.waypoints.length) : (pos.phase || "—")
     card.range = (Math.max(0,performance.distanceM-pos.distanceM)/1000).toFixed(2)+" км"
     card.eet = formatElapsedHms(pos.elapsedS)
     card.trip = formatElapsedHms(performance.durationS)

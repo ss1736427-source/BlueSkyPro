@@ -170,6 +170,16 @@ bool TerrainRgbRouteSampler::sampleRoute(const QVariantMap &routeSnapshot,
     }
 
     QHash<QString, QImage> tiles;
+    if (!loadVisualTiles(tileManifest, zoom, tiles, error)) return false;
+    return sampleRouteFromDecodedTiles(routeSnapshot, zoom, tiles, samples,
+                                        error, maximumSpacingM, maximumSamples);
+}
+
+bool TerrainRgbRouteSampler::loadVisualTiles(const QVariantList &tileManifest, int zoom,
+                                              QHash<QString,QImage> &tiles, QString *error)
+{
+    tiles.clear();
+    if (zoom < 0 || zoom > 14) return false;
     int tileSize = 0;
     for (const QVariant &entry : tileManifest) {
         const QVariantMap metadata = entry.toMap();
@@ -205,8 +215,36 @@ bool TerrainRgbRouteSampler::sampleRoute(const QVariantMap &routeSnapshot,
         setError(error, QStringLiteral("TERRAIN_TILE_SET_EMPTY"));
         return false;
     }
-    return sampleRouteFromDecodedTiles(routeSnapshot, zoom, tiles, samples,
-                                        error, maximumSpacingM, maximumSamples);
+    return true;
+}
+
+bool TerrainRgbRouteSampler::visualRange(const QHash<QString,QImage> &tiles, int zoom,
+                                         double south, double west, double north, double east,
+                                         double &low, double &high)
+{
+    if (tiles.isEmpty() || zoom<0 || zoom>14 || !(south>=-85 && north<=85 && south<=north)
+            || !(west>=-180 && east<=180 && west<=east)) return false;
+    const int size=tiles.constBegin().value().width();
+    if (size!=256 && size!=512) return false;
+    if (south==north && west==east) {
+        if (!sampleCoordinate({south,west},zoom,size,tiles,&low)) return false;
+        high=low;
+        return true;
+    }
+    const double world=double(1<<zoom)*size;
+    const auto x=[world](double lon){return int(std::floor((lon+180)/360*world));};
+    const auto y=[world](double lat){return int(std::floor((1-std::asinh(std::tan(radians(lat)))/kPi)*0.5*world));};
+    const int x0=x(west), x1=x(east)+1, y0=y(north), y1=y(south)+1;
+    if (qint64(x1-x0+1)*(y1-y0+1)>1000000) return false;
+    low=std::numeric_limits<double>::infinity();
+    high=-low;
+    for (int j=y0;j<=y1;++j) for (int i=x0;i<=x1;++i) {
+        double z;
+        if (!sampleWorldPixel(zoom,size,tiles,i,j,&z)) return false;
+        low=std::min(low,z);
+        high=std::max(high,z);
+    }
+    return true;
 }
 
 bool TerrainRgbRouteSampler::sampleRouteFromDecodedTiles(

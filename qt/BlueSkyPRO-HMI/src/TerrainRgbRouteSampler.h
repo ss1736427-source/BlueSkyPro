@@ -9,6 +9,13 @@
 class TerrainRgbRouteSampler final
 {
 public:
+    static bool loadVisualTiles(const QVariantList &manifest, int zoom,
+                                QHash<QString,QImage> &tiles, QString *error = nullptr);
+    // Point queries use the same bilinear sampler as the work route. For
+    // areas, include all four support pixels of every overlapping DEM cell.
+    static bool visualRange(const QHash<QString,QImage> &tiles, int zoom,
+                            double south, double west, double north, double east,
+                            double &low, double &high);
     // Samples a canonical EPSG:4326 route against cached MapTiler Terrain RGB tiles.
     // Output is visual context only and is not DEM or clearance evidence.
     // Comparable AGL routes also include advisory sampled trajectory elevation,
