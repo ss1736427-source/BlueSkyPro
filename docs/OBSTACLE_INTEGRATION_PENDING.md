@@ -1,0 +1,23 @@
+# Obstacle integration — pending implementation
+
+Status: PENDING_IMPLEMENTATION. Diagnostic only; not flight evidence.
+
+2026-12-28 probe, Lauterbrunnen bounds [7.9,46.585,7.915,46.6], z15: Buildings 6/6 tiles, 929 fragments, zero invalid geometries reported, height and height_min present on all 929, height range 1–15 m. Planet v4 38 accepted fragments, v3 6. DEM representative samples 973 across datasets. Counts are fragments, not unique buildings. Height provenance, vertical datum, completeness and rendered-map correspondence remain unverified.
+
+Use existing MapTiler key and BlueSkyPRO- User-Agent; never store credentials in repository.
+
+## Pending P0 acceptance tasks
+- OBS-01 Buildings source independent of viewport.
+- OBS-02 Merge tile fragments with geometry and identity checks.
+- OBS-03 Cache with coverage and freshness metadata.
+- OBS-04 Conservative terrain bounds under footprints, common vertical datum.
+- OBS-05 Protective volumes with uncertainty and UAV clearance.
+- OBS-06 Continuous trajectory corridor collision validation.
+- OBS-07 Vertical avoidance within vehicle and airspace limits.
+- OBS-08 Horizontal avoidance within mission and vehicle limits.
+- OBS-09 Combined avoidance and feasible candidate ranking.
+- OBS-10 Synchronized map and vertical profile.
+- OBS-11 Invalidate READY and revalidate after edits.
+- OBS-12 Recalculate energy, time, GSD and coverage.
+
+SIL only until source quality and coverage are validated. Missing data must not be interpreted as obstacle absence. No runtime implementation or build verification is claimed by this document.
