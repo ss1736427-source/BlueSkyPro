@@ -179,6 +179,25 @@ const replayTiming=calculatedSchedule('2026-12-27T10:30:00Z',replayPerf.duration
 const local=localPreviewState(replayRoute,replayPerf,replayTiming,'visual-snapshot-1',true);
 check(local.available && local.key);
 check(!localPreviewState(replayRoute,replayPerf,replayTiming,'visual-snapshot-1',false).available);
+// Missing, failed, obsolete and infeasible terrain remain blocked. Only the
+// user-visible reason may differ for a current, completed profile.
+const terrainLimit={matchesRoute:true,profileStatus:'READY_VISUAL_ONLY',followingStatus:'DURATION_CONFLICT'};
+const blockedTerrain=localPreviewState(replayRoute,replayPerf,replayTiming,'visual-snapshot-1',false,terrainLimit);
+check(!blockedTerrain.available && blockedTerrain.reason==='ПРЕВЫШЕН ЛИМИТ ВРЕМЕНИ');
+const staleTerrain=localPreviewState(replayRoute,replayPerf,replayTiming,'visual-snapshot-1',false,{...terrainLimit,matchesRoute:false});
+check(!staleTerrain.available && staleTerrain.reason==='ОЖИДАНИЕ ПРОФИЛЯ РЕЛЬЕФА');
+const fetchingTerrain=localPreviewState(replayRoute,replayPerf,replayTiming,'',false,{...terrainLimit,profileStatus:'ACQUIRING_VISUAL_TERRAIN'});
+check(!fetchingTerrain.available && fetchingTerrain.reason==='ОЖИДАНИЕ ПРОФИЛЯ РЕЛЬЕФА');
+const failedTerrain=localPreviewState(replayRoute,replayPerf,replayTiming,'',false,{...terrainLimit,profileStatus:'FAILED: TERRAIN_TILE_DECODE_FAILED'});
+check(!failedTerrain.available && failedTerrain.reason==='ОШИБКА ПРОФИЛЯ РЕЛЬЕФА');
+const speedTerrain=localPreviewState(replayRoute,replayPerf,replayTiming,'visual-snapshot-1',false,{...terrainLimit,followingStatus:'SPEED_CONFLICT'});
+check(!speedTerrain.available && speedTerrain.reason==='ЛИМИТ ВЕРТИКАЛЬНОЙ ДИНАМИКИ');
+const altitudeTerrain=localPreviewState(replayRoute,replayPerf,replayTiming,'visual-snapshot-1',false,{...terrainLimit,followingStatus:'ALTITUDE_CONFLICT'});
+check(!altitudeTerrain.available && altitudeTerrain.reason==='ПРЕВЫШЕН ЛИМИТ ВЫСОТЫ');
+const mappingTerrain=localPreviewState(replayRoute,replayPerf,replayTiming,'visual-snapshot-1',false,{...terrainLimit,followingStatus:'MAPPING_ALTITUDE_CONFLICT'});
+check(!mappingTerrain.available && mappingTerrain.reason==='ТРЕБУЕТСЯ ПЕРЕРАСЧЁТ GSD');
+const missingTerrainCap=localPreviewState(replayRoute,{...replayPerf,terrainCapUsed:false},replayTiming,'visual-snapshot-1',true,{...terrainLimit,followingStatus:'CANDIDATE'});
+check(!missingTerrainCap.available && missingTerrainCap.reason==='ОЖИДАНИЕ РАСЧЁТА С РЕЛЬЕФОМ');
 check(!localPreviewState(replayRoute,replayPerf,replayTiming,'',true).available);
 check(!localPreviewState(replayRoute,{...replayPerf,requiredPercent:100,remainingPercent:0},replayTiming,'visual-snapshot-1',true).available);
 check(!localPreviewState(replayRoute,{...replayPerf,evidenceClass:'PHYSICAL_LIVE'},replayTiming,'visual-snapshot-1',true).available);

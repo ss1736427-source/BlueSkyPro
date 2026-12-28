@@ -259,14 +259,35 @@ function performanceMatchesRoute(route, performance) {
         && String(route.missionId) === String(performance.missionId)
         && route.waypoints && performance.rows && route.waypoints.length === performance.rows.length
 }
+// Explain the terrain gate only for the current route revision. This text
+// never participates in eligibility, simulation admission or mission release.
+function localPreviewTerrainReason(diagnostic) {
+    if (!diagnostic || !diagnostic.matchesRoute)
+        return "ОЖИДАНИЕ ПРОФИЛЯ РЕЛЬЕФА"
+    var state = String(diagnostic.profileStatus || "")
+    if (state.indexOf("FAILED") === 0 || state.indexOf("REQUEST_REJECTED") === 0
+            || state === "MAPTILER_CREDENTIAL_NOT_CONFIGURED" || state === "TERRAIN_SERVICE_UNAVAILABLE")
+        return "ОШИБКА ПРОФИЛЯ РЕЛЬЕФА"
+    if (state !== "READY_VISUAL_ONLY")
+        return "ОЖИДАНИЕ ПРОФИЛЯ РЕЛЬЕФА"
+    switch (String(diagnostic.followingStatus || "")) {
+    case "DURATION_CONFLICT": return "ПРЕВЫШЕН ЛИМИТ ВРЕМЕНИ"
+    case "SPEED_CONFLICT": return "ЛИМИТ ВЕРТИКАЛЬНОЙ ДИНАМИКИ"
+    case "ALTITUDE_CONFLICT": return "ПРЕВЫШЕН ЛИМИТ ВЫСОТЫ"
+    case "MAPPING_ALTITUDE_CONFLICT": return "ТРЕБУЕТСЯ ПЕРЕРАСЧЁТ GSD"
+    case "CANDIDATE": return "ОЖИДАНИЕ РАСЧЁТА С РЕЛЬЕФОМ"
+    default: return "ОГИБАНИЕ НЕ РАССЧИТАНО"
+    }
+}
+
 // This is a local visualization eligibility check, NOT READY/RELEASED,
 // simulator admission, a package, or an execution command.
-function localPreviewState(route, performance, schedule, terrainSnapshotId, terrainCurrent) {
+function localPreviewState(route, performance, schedule, terrainSnapshotId, terrainCurrent, terrainDiagnostic) {
     if (!performanceMatchesRoute(route,performance) || !schedule
             || !Number.isFinite(schedule.durationS) || Math.abs(schedule.durationS-performance.durationS)>1e-6)
         return {available:false,reason:"ОЖИДАНИЕ РАСЧЁТА"}
     if (!terrainCurrent || !performance.terrainCapUsed || !terrainSnapshotId)
-        return {available:false,reason:"ОЖИДАНИЕ ПРОФИЛЯ РЕЛЬЕФА"}
+        return {available:false,reason:localPreviewTerrainReason(terrainDiagnostic)}
     if (!schedule.insideWindow)
         return {available:false,reason:"РАСЧЁТНОЕ ВРЕМЯ ВНЕ ОКНА"}
     if (!Number.isFinite(performance.remainingPercent) || performance.remainingPercent <= 0

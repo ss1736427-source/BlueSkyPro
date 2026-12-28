@@ -257,15 +257,20 @@ Item {
             return {available:false,reason:""}
         var preview = root.silPreview
         var p = missionProfileWindow.virtualRoutePerformance
-        var current = preview && missionProfileWindow.visualTerrainProfileStatus === "READY_VISUAL_ONLY"
-            && missionProfileWindow.terrainFollowingProfile
-            && missionProfileWindow.terrainFollowingProfile.status === "CANDIDATE"
+        var matchesRoute = preview
             && missionProfileWindow.visualTerrainProfileMissionId === String(preview.missionId)
             && missionProfileWindow.visualTerrainProfileRouteId === String(preview.routeId)
             && missionProfileWindow.visualTerrainProfileRouteVersion === String(preview.routeVersion)
             && missionProfileWindow.visualTerrainProfileInputVersion === String(preview.calculationInputVersion)
+        var profileStatus = missionProfileWindow.visualTerrainProfileStatus
+        var plan = missionProfileWindow.terrainFollowingProfile
+        var followingStatus = plan ? plan.status : ""
+        var current = matchesRoute && profileStatus === "READY_VISUAL_ONLY"
+            && plan && followingStatus === "CANDIDATE"
         return SilEditor.localPreviewState(preview,p,root.virtualCalculatedTiming,
-                                           missionProfileWindow.visualTerrainProfileSnapshotId,!!current)
+                                           missionProfileWindow.visualTerrainProfileSnapshotId,!!current,
+                                           {matchesRoute:!!matchesRoute, profileStatus:profileStatus,
+                                            followingStatus:followingStatus})
     }
     property bool localPreviewRunning: false
     property string localPreviewKey: ""
